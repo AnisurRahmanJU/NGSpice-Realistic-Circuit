@@ -113,9 +113,9 @@
           else if (w && w.t === 'pulse' && w.a[6] > 0) f = f ? Math.min(f, 1 / w.a[6]) : 1 / w.a[6];
         });
         if (!tv && RS.tran && RS.tran.X && RS.tran.X.length > 8 && oscillates(RS.tran.X)) {
-          tvF = RS.tran.X;                                         /* play the oscillation in real time (looped), up to 8 s long */
+          tvF = RS.tran.X;                                         /* play the oscillation in real time (looped), up to 40 s long */
           const T = RS.tran.t[RS.tran.t.length - 1];
-          tvP = T >= 1 && T <= 8 ? T * 1000 : 8000;
+          tvP = T >= 1 && T <= 40 ? T * 1000 : 8000;   /* real time up to 40 s (was 8 s: a longer run was squeezed into 8 s = too fast, e.g. example 196 letters A-U) */
         }
         if (tv) {
           if (RS.tran && RS.tran.X && RS.tran.X.length > 1) tvF = RS.tran.X;
