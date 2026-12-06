@@ -83,7 +83,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-head h2{margin:6px 0 8px;color:var(--rg-ink)}
 #resistor .eyebrow{color:var(--rg-acc)}
 #resistor .rg-head .sub{margin:0 auto;color:var(--rg-mut)}
-#resistor .rg-grid{max-width:680px;margin:0 auto;padding:0 14px}
+#resistor .rg-grid{width:100%;max-width:820px;margin:0 auto;padding:0}
 #resistor .rg-card{background:var(--rg-card);border:1px solid var(--rg-line);border-radius:16px;padding:0 16px 14px;box-shadow:var(--rg-sh);min-width:0}
 #resistor .rg-stick{position:sticky;top:var(--rg-top,64px);z-index:5;background:var(--rg-card);padding:14px 0 8px;border-bottom:1px solid var(--rg-line);border-radius:16px 16px 0 0}
 #resistor .rg-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}
@@ -128,7 +128,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-s:hover{filter:brightness(1.12)}
 #resistor .rg-s:focus-visible{outline:2.5px solid var(--rg-acc);outline-offset:1px}
 #resistor .rg-s.on{outline:2.5px solid #1e8ee1;outline-offset:1px;box-shadow:0 0 0 1px var(--rg-card),0 0 8px #1e8ee1}
-@media(max-width:420px){#resistor{padding:30px 0 36px}#resistor .rg-grid{padding:0 8px}#resistor .rg-card{padding:0 10px 10px}#resistor .rg-t td.nm{font-size:10.5px}#resistor .rg-btn{padding:8px 6px;font-size:13px}#resistor .rg-btn i{display:none}}
+@media(max-width:420px){#resistor{padding:30px 0 36px}#resistor .rg-grid{padding:0}#resistor .rg-card{padding:0 10px 10px}#resistor .rg-t td.nm{font-size:10.5px}#resistor .rg-btn{padding:8px 6px;font-size:13px}#resistor .rg-btn i{display:none}}
 @media(prefers-reduced-motion:reduce){#resistor .rg-win{animation:none}}
 
 /* floating solution window */
@@ -150,7 +150,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 @media(max-width:600px){#rgSol{right:12px;left:12px;width:auto;bottom:12px}}
 </style>
 
-<section id="resistor" aria-labelledby="rgTitle"><div class="wrap" style="max-width:1280px">
+<section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
  <div class="rg-head"><div class="eyebrow">Resistor Game</div><h2 id="rgTitle">Build the Resistor</h2>
  <p class="sub">A value is given. Build that resistor by picking the right color for every band. Match it to win. If you get stuck, open the solution, but a round where you looked at the solution is not a win.</p></div>
  <div class="rg-grid">
