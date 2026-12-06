@@ -385,6 +385,9 @@ function bjt(pnp){const arrow=pnp?`<path d="M3-9L10.8-9.9 7-15.7Z" fill="var(--s
   return `<circle cx="8" cy="0" r="27" ${FIL}stroke="var(--sym)" stroke-width="1.6"/><path d="M-30 0H0M0-14V14M0-7L20-20V-30M0 7L20 20V30" ${STY}/>`+(pnp?`<path d="M0-7L20-20" ${STY}/>`:'')+arrow}
 function diodeBase(){return `<path d="M-30 0H-8M8 0H30" ${STY}/><path d="M-8-12V12L8 0Z" ${FIL}stroke="var(--sym)" stroke-width="2" stroke-linejoin="round"/>`}
 const ar=(x,y)=>`<path d="M${x} ${y}l8-8" ${STY}/><path d="M${x+8} ${y-8}l-5.5 1 4.5 4.5Z" fill="var(--sym)"/>`;
+/* LED colour from its value (RED_LED, BLUE_LED ...): drawn into the schematic symbol itself so SVG / PNG export keeps the right colour */
+const LED_FILL={red:'#ff3b30',green:'#34c759',blue:'#2f7bff',yellow:'#ffd60a',orange:'#ff9500',white:'#f2f4f7',amber:'#ffb000'};
+const ledKeyOf=v=>{v=String(v||'').toLowerCase();return Object.keys(LED_FILL).find(k=>v.indexOf(k)>=0)||'yellow'};
 const SYMS={
 R:{pre:'R',fmt:'two',pins:two,bb:[-2,-1,2,1],def:'1k',name:'Resistor',cat:'Passive',
   draw:()=>resIEC.on?`<path d="M-30 0H-20M20 0H30" ${STY}/><rect x="-20" y="-7" width="40" height="14" ${FIL}stroke="var(--sym)" stroke-width="2"/>`:`<path d="M-30 0H-21L-17.5-8-10.5 8-3.5-8 3.5 8 10.5-8 17.5 8 21 0H30" ${STY}/>`},
@@ -405,7 +408,7 @@ D:{pre:'D',fmt:'two',pins:[['1',-3,0],['2',3,0]],bb:[-2,-2,2,2],def:'1N4148',nam
 ZEN:{pre:'D',fmt:'two',pins:two,bb:[-2,-2,2,2],def:'BZX5V1',name:'Zener diode',cat:'Semiconductors',mdl:'D(Is=1n N=1 Bv=5.1 Ibv=1m)',
   draw:()=>diodeBase()+`<path d="M4-14L8-12V12L12 14" ${STY}/>`},
 LED:{pre:'D',fmt:'two',pins:two,bb:[-2,-3,2,2],def:'LED',name:'LED',cat:'Semiconductors',lbl:p=>valOnly(p.v),mdl:'D(Is=1e-18 N=2)',
-  draw:p=>`<circle${hk(p,'ledhalo')} cx="0" cy="-10" r="34" fill="url(#rc-halo-yellow)" opacity="${fxs(p).l}" pointer-events="none"/>`+diodeBase()+`<path${hk(p,'ledlit')} d="M-8-12V12L8 0Z" fill="#ffd60a" opacity="${fxs(p).l}"/><path d="M8-12V12" ${STY}/>`+ar(-2,-14)+ar(6,-18)},
+  draw:p=>{const lk=ledKeyOf(p.v);return `<circle${hk(p,'ledhalo')} cx="0" cy="-10" r="34" fill="url(#rc-halo-${lk})" opacity="${fxs(p).l}" pointer-events="none"/>`+diodeBase()+`<path${hk(p,'ledlit')} d="M-8-12V12L8 0Z" fill="${LED_FILL[lk]}" opacity="${fxs(p).l}"/><path d="M8-12V12" ${STY}/>`+ar(-2,-14)+ar(6,-18)}},
 QN:{pre:'Q',fmt:'Q',pins:[['b',-3,0],['c',2,-3],['e',2,3]],bb:[-2,-2,2,2],def:'2N2222',name:'NPN transistor',cat:'Semiconductors',mdl:'NPN(Is=1e-14 Bf=200)',draw:()=>bjt(0)},
 QP:{pre:'Q',fmt:'Q',pins:[['b',-3,0],['c',2,3],['e',2,-3]],bb:[-2,-2,2,2],def:'2N2907',name:'PNP transistor',cat:'Semiconductors',mdl:'PNP(Is=1e-14 Bf=100)',draw:()=>bjt(1)},
 MN:{pre:'M',fmt:'M',pins:[['g',-3,0],['d',2,-3],['s',2,3]],bb:[-2,-2,2,2],def:'NM W=10u L=1u',name:'N-MOSFET',cat:'Semiconductors',mdl:'NMOS(Vto=1 Kp=100u Lambda=0.02)',draw:()=>mos(0,0)},
