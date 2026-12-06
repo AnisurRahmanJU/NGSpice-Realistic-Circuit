@@ -86,7 +86,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-head h2{color:#f2f8fd}
 #resistor .rg-btn.p{color:#06192a}
 #resistor .rg-btn.s{color:#f0c27a}
-#resistor .rg-msg.ok{color:#6ee7a1}#resistor .rg-msg.bad{color:#ff9b9b}#resistor .rg-msg.warn{color:#ffc065}
+#resistor .rg-msg.ok{color:#ff9a2e!important;background:rgba(255,140,30,.14)!important;border:1.5px solid #ff8c1a!important;box-shadow:0 0 14px rgba(255,140,20,.22)}#resistor .rg-msg.bad{color:#ff5a5a!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}#resistor .rg-msg.warn{color:#f5d36b!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important}
 #resistor .rg-head{text-align:center;max-width:760px;margin:0 auto 30px}
 #resistor .rg-head h2{margin:6px 0 8px;color:var(--rg-ink)}
 #resistor .eyebrow{color:var(--rg-acc)}
@@ -156,6 +156,14 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #rgSol .calc{font-size:13.5px;border-radius:8px;padding:9px 11px;background:var(--rg-in);border:1px solid var(--rg-line)}
 #rgSol .note{font-size:12.5px;color:#a8691a;margin:10px 0 0;font-weight:600}
 @media(max-width:600px){#rgSol{right:12px;left:12px;width:auto;bottom:12px}}
+/* Solution window: always dark, like the game */
+#rgSol,:root[data-theme="light"] #rgSol,:root[data-theme="dark"] #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
+#rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
+#rgSol .sh button{color:#f2f8fd}
+#rgSol i{border-color:rgba(255,255,255,.35)}
+#rgSol .note{color:#f0b35a}
+#rgSol .calc{color:var(--rg-ink)}
+
 </style>
 
 <section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
