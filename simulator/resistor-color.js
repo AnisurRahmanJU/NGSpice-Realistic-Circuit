@@ -19,6 +19,9 @@
         multiplier      black x1 ... white x1G,  gold x0.1,  silver x0.01
         tolerance       brown ±1, red ±2, green ±0.5, blue ±0.25, violet ±0.1, grey ±0.05, gold ±5, silver ±10 %
 
+   ALTERNATIVES: under the table an "Alternative : N" block lists every other digits x multiplier pair with the same resistance (1k = 10 x100 or 01 x1k);
+   click one and its bands are set on the part.
+
    MANUAL BANDS: the colours you click are stored on the part (p.dg digits, p.me multiplier) and are never re-normalized from the resistance, so 1st = black,
    2nd = 5, MUL = x100 stays exactly that.  RANDOM TOLERANCE (checkbox + Roll): the resistance written to the netlist is nominal x (1 + rf x tol%) with a random
    rf between -1 and +1, e.g. 1k +/-5 % -> 957 ... 1.05k; the Properties show nominal, actual and the deviation in %.
@@ -178,6 +181,37 @@
     return h + '</tbody></table>';
   }
 
+
+  /* ---------- ALTERNATIVE color codes (auto generated) ----------
+     Every (digits, multiplier) pair at the current band count that gives the SAME resistance, e.g. 1 kΩ with 2 digits: 10 ×100 or 01 ×1k;
+     with 3 digits (5 / 6 bands): 100 ×10, 010 ×100, 001 ×1k.  Click one = those bands are set on the part. */
+  function alternatives(s) {
+    if (!s.ok || !(s.val > 0)) return [];
+    const out = [], lim = pw(s.nd);
+    for (let n = 0; n < lim; n++) {
+      const dg = []; let t = n;
+      for (let k = 0; k < s.nd; k++) { dg.unshift(t % 10); t = Math.floor(t / 10); }
+      for (let me = -2; me <= 9; me++) if (value(dg, me) === s.val) out.push({ dg, me });
+    }
+    out.sort((a, b) => (a.dg.join('') < b.dg.join('') ? 1 : -1));                  /* fewest leading zeros first */
+    return out;
+  }
+  function altBlock(s) {
+    const all = alternatives(s);
+    if (!all.length) return '';
+    const sameAs = (a) => a.me === s.me && a.dg.join('') === s.dg.join('');
+    const n = all.filter((a) => !sameAs(a)).length;
+    if (!n) return `<div class="rcc-alt"><div class="rcc-alth">Alternative : 0</div><p class="hint">Only one color code gives ${esc(format(s.val))} with ${s.nb} bands.</p></div>`;
+    let h = `<div class="rcc-alt"><div class="rcc-alth">Alternative : ${n}</div>`;
+    all.forEach((a) => {
+      const cur = sameAs(a);
+      const sw = a.dg.map((d) => `<i style="background:${COL[d].c}" title="${esc(COL[d].k)}"></i>`).join('') + `<i style="background:${COL[mulIdx(a.me)].c}" title="${esc(COL[mulIdx(a.me)].k)}"></i>`;
+      h += `<button type="button" class="rcc-a${cur ? ' on' : ''}" data-rcca="1" data-dg="${a.dg.join(',')}" data-me="${a.me}" aria-pressed="${cur}" title="${esc(a.dg.map((d) => COL[d].k).join(' · ') + ' · ' + COL[mulIdx(a.me)].k)}">` +
+        `<span class="rcc-sw">${sw}</span><span class="rcc-at"><b>${a.dg.join('')}</b> ${esc(MULLAB[mulIdx(a.me)])} = ${esc(format(s.val))}</span><span class="rcc-ac">${cur ? 'in use' : 'use'}</span></button>`;
+    });
+    return h + '<p class="hint">All of these color codes are the same resistance. Click one to use it.</p></div>';
+  }
+
   let note = '';                                                                   /* one-shot message under the table */
   function inner(p) {
     const s = state(p), b = bands(s);
@@ -189,6 +223,7 @@
     if (s.ok) h += `<div class="rcc-sub">${esc(names)}${s.nb === 6 ? ' · ' + s.tc + ' ppm/K' : ''}<br>${esc(lo)} … ${esc(hi)}</div>`;
     h += `<label class="rcc-nb">Number of bands<select id="rccNb">${[3, 4, 5, 6].map((n) => `<option value="${n}" ${n === s.nb ? 'selected' : ''}>${n} Bands</option>`).join('')}</select></label>`;
     h += '<div class="rcc-click">Click Color Box</div>' + table(s);
+    h += altBlock(s);
     h += `<div class="rcc-rt"><label><input type="checkbox" id="rccRt" ${s.rt ? 'checked' : ''}> Random tolerance</label><button type="button" id="rccRoll" ${s.manual || s.ok ? '' : 'disabled'} title="Pick a new random value inside the tolerance">🎲 Roll</button></div>`;
     if (s.rt) h += `<div class="rcc-act">Actual resistance <b>${esc(format(s.act))}</b> <span class="${s.dev < 0 ? 'neg' : 'pos'}">${s.dev >= 0 ? '+' : ''}${+s.dev.toFixed(2)}%</span> <small>(nominal ${esc(format(s.val))}, allowed ±${s.tol}%)</small></div>`;
     if (note) { h += `<p class="hint rcc-warn">${esc(note)}</p>`; note = ''; }
@@ -221,6 +256,15 @@
 #pProp .rcc-b{display:block;width:100%;height:22px;padding:0;border:1px solid rgba(0,0,0,.35);border-radius:5px;font:700 10px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 1px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden}
 #pProp .rcc-b:hover{filter:brightness(1.12)}
 #pProp .rcc-b.on{outline:2.5px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 1px #fff,0 0 8px var(--accent)}
+#pProp .rcc-alt{margin:10px 0 2px;padding:8px;border:1px dashed var(--line);border-radius:8px}
+#pProp .rcc-alth{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:6px}
+#pProp .rcc-a{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 5px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--code);color:var(--ink);font:600 12px system-ui,sans-serif;cursor:pointer;text-align:left}
+#pProp .rcc-a:hover{filter:brightness(1.08)}
+#pProp .rcc-a.on{outline:2px solid var(--accent);outline-offset:1px}
+#pProp .rcc-sw{display:flex;gap:2px;flex:none}
+#pProp .rcc-sw i{display:block;width:10px;height:20px;border-radius:2px;border:1px solid rgba(0,0,0,.4)}
+#pProp .rcc-at{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+#pProp .rcc-ac{font-size:10.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
 #pProp .rcc-warn{color:var(--warn)}
 #pProp .rcc-rt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 2px;font-size:12px;color:var(--ink)}
 #pProp .rcc-rt label{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
@@ -230,7 +274,7 @@
 #pProp .rcc-act{font-size:12px;color:var(--ink);margin:4px 0 0;line-height:1.5}
 #pProp .rcc-act small{color:var(--mut)}
 #pProp .rcc-act .pos{color:var(--ok);font-weight:700}#pProp .rcc-act .neg{color:var(--err);font-weight:700}
-html.ng-guest #pProp .rcc-b,html.ng-guest #pProp #rccNb{cursor:not-allowed}`;
+html.ng-guest #pProp .rcc-b,html.ng-guest #pProp .rcc-a,html.ng-guest #pProp #rccNb{cursor:not-allowed}`;
     document.head.appendChild(st);
   })();
 
@@ -296,6 +340,8 @@ html.ng-guest #pProp .rcc-b,html.ng-guest #pProp #rccNb{cursor:not-allowed}`;
     if (guest()) return;
     const roll = e.target.closest && e.target.closest('#rccRoll');
     if (roll) { const q = sel(); if (q) set(q, { reroll: true }); return; }
+    const alt = e.target.closest && e.target.closest('[data-rcca]');
+    if (alt) { const q = sel(); if (q) set(q, { dg: alt.getAttribute('data-dg').split(',').map(Number), me: +alt.getAttribute('data-me') }); return; }
     const b = e.target.closest && e.target.closest('.rcc-b'); if (!b) return;
     const p = sel(); if (!p) return;
     clickBand(p, b.getAttribute('data-rcc'), +b.getAttribute('data-ci'));
