@@ -571,6 +571,12 @@ function extract(M){
   M.wires.forEach(w=>{if(w.net&&w.pts.length){const o=g(find(K(w.pts[0][0],w.pts[0][1])));if(!o.hint)o.hint=w.net}});
   const name=new Map(),used=new Set(['0']);let ai=0;
   const roots=[];pins.forEach(([,,k])=>{const r=find(k);if(!roots.includes(r))roots.push(r)});segs.forEach(s=>{const r=find(K(s.a[0],s.a[1]));if(!roots.includes(r))roots.push(r)});
+  /* Every wire end and every AWG wire-resistor end needs a node name too. Before, only the START point of a segment was named, so the far end of a wire
+     that is not a part pin got no name and was written as the node 'undefined' in the netlist: all those ends collapsed into ONE node, which shorted
+     the circuit and made Ammeter / Voltmeter / DMM read wrong values as soon as a wire gauge (AWG) was selected. Appended AFTER the old roots so the
+     node numbers of circuits with ideal wires do not change. */
+  segs.forEach(s=>{const r=find(K(s.b[0],s.b[1]));if(!roots.includes(r))roots.push(r)});
+  wireRes.forEach(w=>[w.a,w.b].forEach(k=>{const r=find(k);if(!roots.includes(r))roots.push(r)}));
   roots.forEach(r=>{const o=g(r);if(o.gnd)name.set(r,'0');else if(o.lbl&&!used.has(o.lbl)){name.set(r,o.lbl);used.add(o.lbl)}});
   roots.forEach(r=>{if(name.has(r))return;const o=g(r);if(o.hint&&!used.has(o.hint)){name.set(r,o.hint);used.add(o.hint)}});
   roots.forEach(r=>{if(name.has(r))return;let n;do n='n'+(++ai);while(used.has(n));name.set(r,n);used.add(n)});
