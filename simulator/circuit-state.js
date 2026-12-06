@@ -30,8 +30,13 @@
     try {
       if (!S.M.parts.some(isSwT)) return false;
       const X = extract(S.M), cnt = new Map();
-      S.M.parts.forEach((p) => { if (!SYMS[p.t]) return; partPins(p).forEach((q) => { const n = X.pin[p.id + '.' + q.name]; if (n != null) cnt.set(n, (cnt.get(n) || 0) + 1); }); });
-      const con = (p, q) => { const n = X.pin[p.id + '.' + q.name]; return n != null && (n === '0' || cnt.get(n) > 1); };
+      /* An AWG wire is a RWIRE resistor between two nets (wire resistance).  For the "is the switch wired in?" test those nets are ONE connection,
+         so join them first (union-find); otherwise every wire end looks like a lone pin and the circuit is wrongly switched OFF. */
+      const par = new Map(), fd = (a) => { if (!par.has(a)) par.set(a, a); while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+      (X.resistors || []).forEach((r) => { if (r.a != null && r.b != null) par.set(fd(r.a), fd(r.b)); });
+      const gnd0 = fd('0'), norm = (n) => fd(n);
+      S.M.parts.forEach((p) => { if (!SYMS[p.t]) return; partPins(p).forEach((q) => { const n = X.pin[p.id + '.' + q.name]; if (n != null) cnt.set(norm(n), (cnt.get(norm(n)) || 0) + 1); }); });
+      const con = (p, q) => { const n = X.pin[p.id + '.' + q.name]; return n != null && (norm(n) === gnd0 || cnt.get(norm(n)) > 1); };
       return S.M.parts.some((p) => {
         if (!isSwT(p)) return false;
         const pins = partPins(p);
