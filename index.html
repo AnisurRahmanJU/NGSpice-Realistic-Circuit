@@ -83,20 +83,22 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-head h2{margin:6px 0 8px;color:var(--rg-ink)}
 #resistor .eyebrow{color:var(--rg-acc)}
 #resistor .rg-head .sub{margin:0 auto;color:var(--rg-mut)}
-#resistor .rg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;max-width:1140px;margin:0 auto;padding:0 22px;align-items:stretch}
-#resistor .rg-card{background:var(--rg-card);border:1px solid var(--rg-line);border-radius:16px;padding:20px 22px;box-shadow:var(--rg-sh);min-width:0}
-#resistor .rg-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;margin-bottom:12px}
+#resistor .rg-grid{max-width:680px;margin:0 auto;padding:0 14px}
+#resistor .rg-card{background:var(--rg-card);border:1px solid var(--rg-line);border-radius:16px;padding:0 16px 14px;box-shadow:var(--rg-sh);min-width:0}
+#resistor .rg-stick{position:sticky;top:var(--rg-top,64px);z-index:5;background:var(--rg-card);padding:14px 0 8px;border-bottom:1px solid var(--rg-line);border-radius:16px 16px 0 0}
+#resistor .rg-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}
 #resistor .rg-top label{font-size:13px;color:var(--rg-mut);font-weight:600;display:flex;align-items:center;gap:8px}
 #resistor select{padding:6px 10px;border:1px solid var(--rg-line);border-radius:7px;background:var(--rg-in);color:var(--rg-ink);font-weight:600;font-size:14px;font-family:inherit}
 #resistor .rg-stats{display:flex;gap:8px;flex-wrap:wrap}
 #resistor .rg-stats span{font-size:12.5px;font-weight:700;border:1px solid var(--rg-line);border-radius:99px;padding:3px 11px;color:var(--rg-mut);background:var(--rg-in)}
 #resistor .rg-stats b{color:var(--rg-acc)}
 #resistor .rg-ask{text-align:center;margin:6px 0 4px;color:var(--rg-mut);font-size:14px}
-#resistor .rg-val{text-align:center;font-size:clamp(34px,5vw,48px);font-weight:800;line-height:1.1;color:var(--rg-ink);letter-spacing:-.01em}
+#resistor .rg-val{text-align:center;font-size:clamp(28px,7vw,40px);font-weight:800;line-height:1.1;color:var(--rg-ink);letter-spacing:-.01em}
 #resistor .rg-val small{font-size:.5em;font-weight:700;color:var(--rg-acc);margin-left:8px}
-#resistor .rg-pv{display:block;width:100%;max-height:150px;margin:12px 0 6px}
-#resistor .rg-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}
-#resistor .rg-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;border:1px solid var(--rg-line);background:var(--rg-in);color:var(--rg-ink);font-weight:700;font-size:14.5px;font-family:inherit;cursor:pointer}
+#resistor .rg-pv{display:block;width:100%;max-height:84px;margin:4px 0 2px}
+#resistor .rg-names{text-align:center;font-size:12.5px;color:var(--rg-mut);min-height:18px}
+#resistor .rg-row{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#resistor .rg-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;border:1px solid var(--rg-line);background:var(--rg-in);color:var(--rg-ink);font-weight:700;font-size:14px;flex:1;justify-content:center;white-space:nowrap;font-family:inherit;cursor:pointer}
 #resistor .rg-btn:hover{border-color:var(--rg-acc)}
 #resistor .rg-btn.p{background:var(--rg-acc);border-color:var(--rg-acc);color:#fff}
 #resistor .rg-btn.p:hover{background:var(--rg-acc2);border-color:var(--rg-acc2)}
@@ -104,7 +106,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-btn.s{color:#9a5f10}
 :root[data-theme="dark"] #resistor .rg-btn.s{color:#f0c27a}
 #resistor .rg-btn:disabled{opacity:.5;cursor:default}
-#resistor .rg-msg{margin-top:14px;min-height:48px;padding:11px 14px;border-radius:10px;font-size:14.5px;line-height:1.5;border:1px solid var(--rg-line);color:var(--rg-mut);background:var(--rg-in)}
+#resistor .rg-msg{margin-top:8px;padding:7px 11px;border-radius:10px;font-size:13.5px;line-height:1.4;border:1px solid var(--rg-line);color:var(--rg-mut);background:var(--rg-in)}
 #resistor .rg-msg.ok{color:#146c3a;background:rgba(31,157,85,.12);border-color:rgba(31,157,85,.5)}
 #resistor .rg-msg.bad{color:#a32424;background:rgba(214,48,48,.10);border-color:rgba(214,48,48,.45)}
 #resistor .rg-msg.warn{color:#8a5300;background:rgba(240,138,28,.13);border-color:rgba(240,138,28,.5)}
@@ -114,20 +116,19 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #resistor .rg-msg.ok{color:#6ee7a1}:root:not([data-theme="light"]) #resistor .rg-msg.bad{color:#ff9b9b}:root:not([data-theme="light"]) #resistor .rg-msg.warn{color:#ffc065}}
 #resistor .rg-win{animation:rgwin .9s ease-out 1}
 @keyframes rgwin{0%{box-shadow:0 0 0 0 rgba(31,157,85,.7)}100%{box-shadow:0 0 0 22px rgba(31,157,85,0)}}
-#resistor .rg-pick h3{margin:0 0 4px;font-size:18px}
-#resistor .rg-pick h3{color:var(--rg-ink)}
-#resistor .rg-pick .hint{margin:0 0 12px;font-size:13px;color:var(--rg-mut)}
-#resistor .rg-band{padding:9px 0;border-top:1px dashed var(--rg-line)}
-#resistor .rg-band:first-of-type{border-top:0}
-#resistor .rg-bl{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--rg-mut);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
-#resistor .rg-band.wrong .rg-bl{color:#d63030}
-#resistor .rg-band.wrong .rg-bl::after{content:"check this band";text-transform:none;letter-spacing:0;font-weight:600}
-#resistor .rg-sw{display:flex;flex-wrap:wrap;gap:5px}
-#resistor .rg-s{min-width:38px;height:30px;padding:0 6px;border:1px solid rgba(0,0,0,.4);border-radius:6px;font:700 11px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 1px rgba(0,0,0,.25)}
+#resistor .rg-pick{padding-top:10px}
+#resistor .rg-click{background:#1e8ee1;color:#fff;font-weight:800;text-align:center;border-radius:9px;padding:9px;font-size:15px;margin:0 0 8px}
+#resistor table.rg-t{width:100%;border-collapse:separate;border-spacing:4px 3px;table-layout:fixed}
+#resistor .rg-t th{font:600 12px ui-monospace,Menlo,Consolas,monospace;color:var(--rg-mut);padding:2px 0 4px;border-bottom:1px solid var(--rg-line)}
+#resistor .rg-t th.wrong{color:#d63030;border-bottom-color:#d63030}
+#resistor .rg-t th:first-child,#resistor .rg-t td:first-child{width:23%;text-align:left}
+#resistor .rg-t td{padding:0;height:30px}
+#resistor .rg-t td.nm{font:700 11.5px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;text-transform:uppercase;overflow:hidden;text-overflow:clip}
+#resistor .rg-s{display:block;width:100%;height:100%;min-height:28px;padding:0;border:1px solid rgba(0,0,0,.4);border-radius:6px;font:700 12.5px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 1px rgba(0,0,0,.25);touch-action:manipulation}
 #resistor .rg-s:hover{filter:brightness(1.12)}
-#resistor .rg-s:focus-visible{outline:2.5px solid var(--rg-acc);outline-offset:2px}
-#resistor .rg-s.on{outline:2.5px solid var(--rg-acc);outline-offset:2px;box-shadow:0 0 0 1px var(--rg-card),0 0 8px var(--rg-acc)}
-@media(max-width:900px){#resistor .rg-grid{grid-template-columns:minmax(0,1fr)}}
+#resistor .rg-s:focus-visible{outline:2.5px solid var(--rg-acc);outline-offset:1px}
+#resistor .rg-s.on{outline:2.5px solid #1e8ee1;outline-offset:1px;box-shadow:0 0 0 1px var(--rg-card),0 0 8px #1e8ee1}
+@media(max-width:420px){#resistor{padding:30px 0 36px}#resistor .rg-grid{padding:0 8px}#resistor .rg-card{padding:0 10px 10px}#resistor .rg-t td.nm{font-size:10.5px}#resistor .rg-btn{padding:8px 6px;font-size:13px}#resistor .rg-btn i{display:none}}
 @media(prefers-reduced-motion:reduce){#resistor .rg-win{animation:none}}
 
 /* floating solution window */
@@ -154,24 +155,25 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
  <p class="sub">A value is given. Build that resistor by picking the right color for every band. Match it to win. If you get stuck, open the solution, but a round where you looked at the solution is not a win.</p></div>
  <div class="rg-grid">
   <div class="rg-card">
-   <div class="rg-top">
-    <label>Bands <select id="rgNb" aria-label="Number of bands"><option value="3">3 bands</option><option value="4" selected>4 bands</option><option value="5">5 bands</option><option value="6">6 bands</option></select></label>
-    <div class="rg-stats"><span>Wins <b id="rgWins">0</b></span><span>Streak <b id="rgStreak">0</b></span><span>Best <b id="rgBest">0</b></span><span>Tries <b id="rgTries">0</b></span></div>
+   <div class="rg-stick">
+    <div class="rg-top">
+     <label>Bands <select id="rgNb" aria-label="Number of bands"><option value="3">3 bands</option><option value="4" selected>4 bands</option><option value="5">5 bands</option><option value="6">6 bands</option></select></label>
+     <div class="rg-stats"><span>Wins <b id="rgWins">0</b></span><span>Streak <b id="rgStreak">0</b></span><span>Best <b id="rgBest">0</b></span><span>Tries <b id="rgTries">0</b></span></div>
+    </div>
+    <div class="rg-val" id="rgVal" aria-live="polite">–</div>
+    <svg class="rg-pv" id="rgPv" viewBox="-34 -10 68 20" role="img" aria-label="Your resistor"></svg>
+    <div class="rg-names" id="rgNames"></div>
+    <div class="rg-row">
+     <button type="button" class="rg-btn p" id="rgCheck"><i class="fa-solid fa-check"></i> Check</button>
+     <button type="button" class="rg-btn" id="rgNew"><i class="fa-solid fa-dice"></i> New</button>
+     <button type="button" class="rg-btn s" id="rgSolBtn"><i class="fa-solid fa-lightbulb"></i> Solution</button>
+    </div>
+    <div class="rg-msg" id="rgMsg" role="status" aria-live="polite">Pick a color for each band, then press Check.</div>
    </div>
-   <div class="rg-ask">Build the Resistor</div>
-   <div class="rg-val" id="rgVal" aria-live="polite">–</div>
-   <svg class="rg-pv" id="rgPv" viewBox="-34 -10 68 20" role="img" aria-label="Your resistor"></svg>
-   <div class="rg-row">
-    <button type="button" class="rg-btn p" id="rgCheck"><i class="fa-solid fa-check"></i> Check</button>
-    <button type="button" class="rg-btn" id="rgNew"><i class="fa-solid fa-dice"></i> New random resistor</button>
-    <button type="button" class="rg-btn s" id="rgSolBtn"><i class="fa-solid fa-lightbulb"></i> Solution</button>
+   <div class="rg-pick">
+    <div class="rg-click">Click Color Box</div>
+    <div id="rgPick"></div>
    </div>
-   <div class="rg-msg" id="rgMsg" role="status" aria-live="polite">Pick a color for each band, then press Check.</div>
-  </div>
-  <div class="rg-card rg-pick">
-   <h3>Choose the band colors</h3>
-   <p class="hint">Click a color box for each band. The resistor on the left follows your choice.</p>
-   <div id="rgPick"></div>
   </div>
  </div>
 </div></section>
@@ -248,19 +250,23 @@ function resistorSvg(ids,nb,withLead){
 function drawPv(){
  var rs=roles(G.nb),ids=rs.map(function(r){return G.P[r]==null?null:G.P[r]});
  $('rgPv').innerHTML=resistorSvg(ids,G.nb);
+ $('rgNames').textContent=ids.map(function(i){return i==null?'…':COL[i].k.toLowerCase()}).join(' · ');
 }
+var HEAD={d1:'1st',d2:'2nd',d3:'3rd',mul:'MUL',tol:'TOL',tc:'TCR'};
 function drawPick(){
- var h='';
- roles(G.nb).forEach(function(r){
-  h+='<div class="rg-band'+(G.wrong[r]?' wrong':'')+'" data-role="'+r+'"><div class="rg-bl"><span>'+RLAB[r]+'</span></div><div class="rg-sw">';
-  COL.forEach(function(c,i){
-   if(!allowed(r,i))return;
+ var rs=roles(G.nb),h='<table class="rg-t"><thead><tr><th>NAME</th>';
+ rs.forEach(function(r){h+='<th class="'+(G.wrong[r]?'wrong':'')+'" title="'+RLAB[r]+(G.wrong[r]?' - check this band':'')+'">'+HEAD[r]+'</th>'});
+ h+='</tr></thead><tbody>';
+ COL.forEach(function(c,i){
+  h+='<tr><td class="nm" style="color:'+(i===0||i===9?'var(--rg-ink)':c.c)+'">'+c.k+'</td>';
+  rs.forEach(function(r){
+   if(!allowed(r,i)){h+='<td></td>';return}
    var on=G.P[r]===i;
-   h+='<button type="button" class="rg-s'+(on?' on':'')+'" data-r="'+r+'" data-i="'+i+'" style="background:'+c.c+';color:'+c.t+'" title="'+c.k+': '+lab(r,i)+'" aria-label="'+c.k+' ('+lab(r,i)+')" aria-pressed="'+on+'">'+lab(r,i)+'</button>';
+   h+='<td><button type="button" class="rg-s'+(on?' on':'')+'" data-r="'+r+'" data-i="'+i+'" style="background:'+c.c+';color:'+c.t+'" title="'+c.k+': '+lab(r,i)+'" aria-label="'+RLAB[r]+': '+c.k+' ('+lab(r,i)+')" aria-pressed="'+on+'">'+lab(r,i)+'</button></td>';
   });
-  h+='</div></div>';
+  h+='</tr>';
  });
- $('rgPick').innerHTML=h;
+ $('rgPick').innerHTML=h+'</tbody></table>';
 }
 function stats(){$('rgWins').textContent=G.wins;$('rgStreak').textContent=G.streak;$('rgBest').textContent=G.best;$('rgTries').textContent=G.tries}
 function msg(t,cls){var m=$('rgMsg');m.className='rg-msg'+(cls?' '+cls:'');m.innerHTML=t}
@@ -287,8 +293,8 @@ function check(){
   $('rgCheck').disabled=true;
   if(G.revealed){drawPick();msg('<b>Correct</b> ('+fmt(v)+' ±'+tolU+'%), but you looked at the solution, so this round is <b>not a win</b>. Press <b>New random resistor</b> to try again.','warn');return}
   G.wins++;G.streak++;if(G.streak>G.best)G.best=G.streak;save();stats();drawPick();
-  msg('<b>Success!</b> You built '+fmt(v)+' ±'+tolU+'% in '+G.tries+(G.tries===1?' try':' tries')+'. Press <b>New random resistor</b> for the next one.','ok');
-  var c=document.querySelector('#resistor .rg-grid .rg-card');c.classList.remove('rg-win');void c.offsetWidth;c.classList.add('rg-win');
+  msg('<b>Success!</b> You built '+fmt(v)+' ±'+tolU+'% in '+G.tries+(G.tries===1?' try':' tries')+'. Press <b>New</b> for the next one.','ok');
+  var c=document.querySelector('#resistor .rg-card');c.classList.remove('rg-win');void c.offsetWidth;c.classList.add('rg-win');
   return;
  }
  if(!G.revealed){G.streak=0;save()}
@@ -353,6 +359,8 @@ $('rgSolBtn').addEventListener('click',openSol);
 $('rgSolX').addEventListener('click',closeSol);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSol()});
 
+function setTop(){var h=document.querySelector('header.site');$('resistor').style.setProperty('--rg-top',(h?h.getBoundingClientRect().height:0)+'px')}
+setTop();window.addEventListener('resize',setTop);
 newRound();
 })();
 </script>
