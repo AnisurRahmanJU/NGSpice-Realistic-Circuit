@@ -731,7 +731,7 @@ function drawScene(M,o){o=o||{};let s='';const rw=!!(window.RC&&RC.on&&window.wi
   const interior=(x,y)=>X.segs.some(g=>{const[x1,y1]=g.a,[x2,y2]=g.b;if(x1===x2)return x===x1&&y>Math.min(y1,y2)&&y<Math.max(y1,y2);if(y1===y2)return y===y1&&x>Math.min(x1,x2)&&x<Math.max(x1,x2);return false});
   /* net highlight */
   M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w,nt=o.selNet&&w.net&&w.net===o.selNet,sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
-    const stroke=hi?'var(--accent)':sh?'#ee2b2b':nt?'var(--accent)':'#0d8a66';
+    const insC=(window.WIRE_INSULATION&&window.WIRE_INSULATION[w.ins])?window.WIRE_INSULATION[w.ins][1]:null;const stroke=hi?'var(--accent)':sh?'#ee2b2b':nt?'var(--accent)':(insC||'#0d8a66');
     s+=`<path d="M${w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="${stroke}" stroke-width="${hi?3.2:sh?3:nt?2.8:2.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"${rw?' stroke-opacity="0"':''}/>`});
   if(rw)M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w,nt=o.selNet&&w.net&&w.net===o.selNet,sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
     s+=window.wireRealisticSVG(w,{U,halo:hi||nt?'var(--accent)':sh?'#ee2b2b':'',bare:(x,y)=>pinPts.some(([,q])=>q.x===x&&q.y===y)||(ends.get(K(x,y))||0)<=1})});
