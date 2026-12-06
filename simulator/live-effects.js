@@ -463,6 +463,7 @@
     const w = wObj[i], n = wNet[i];
     if (w && w.ch) return SOOT;
     if (orig === '#ee2b2b' || (n != null && shortNets.has(n))) return HOT;   /* short circuit: hot wire + fire, not red */
+    if (w && window.WIRE_INSULATION && window.WIRE_INSULATION[w.ins]) return window.WIRE_INSULATION[w.ins][1];   /* colour chosen in Wire Properties wins in the schematic too */
     if (n == null) return null;
     const P = pol, c = P.col && P.col.get(n);
     if (c === 'p') return RED;   /* wire on a source + terminal (and through resistor / fuse / switch ... from it) */
