@@ -79,6 +79,14 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 :root[data-theme="dark"] #resistor,:root[data-theme="dark"] #rgSol{--rg-bg1:#12212d;--rg-bg2:#142633;--rg-card:#1a2f3f;--rg-in:#162938;--rg-line:#2b4659;--rg-ink:#dce9f3;--rg-mut:#94aebf;--rg-acc:#7bbfe8;--rg-acc2:#5aa6d6;--rg-head:#10202a;--rg-sh:0 10px 28px rgba(0,0,0,.35)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #resistor,:root:not([data-theme="light"]) #rgSol{--rg-bg1:#12212d;--rg-bg2:#142633;--rg-card:#1a2f3f;--rg-in:#162938;--rg-line:#2b4659;--rg-ink:#dce9f3;--rg-mut:#94aebf;--rg-acc:#7bbfe8;--rg-acc2:#5aa6d6;--rg-head:#10202a;--rg-sh:0 10px 28px rgba(0,0,0,.35)}}
 #resistor{scroll-margin-top:72px;padding:56px 0 60px;background:linear-gradient(160deg,var(--rg-bg1),var(--rg-bg2));color:var(--rg-ink);border-bottom:1px solid var(--rg-line)}
+/* Resistor game: always a dark, glowing "night circuit board" look (light and dark site themes) */
+#resistor,:root[data-theme="light"] #resistor,:root[data-theme="dark"] #resistor{--rg-bg1:#0b1a2a;--rg-bg2:#0e2236;--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;--rg-acc2:#4fa6dc;--rg-sh:0 18px 48px rgba(0,0,0,.55),0 0 0 1px rgba(111,192,240,.08),0 0 60px rgba(31,143,224,.10);--rg-grid:rgba(111,192,240,.055);position:relative;overflow:hidden;border-bottom:1px solid #1d3448;color:var(--rg-ink);background:radial-gradient(700px 320px at 10% 0%,rgba(31,143,224,.28),transparent 70%),radial-gradient(640px 320px at 92% 100%,rgba(0,200,200,.16),transparent 70%),radial-gradient(520px 260px at 60% 40%,rgba(120,90,230,.10),transparent 70%),linear-gradient(var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(160deg,#07121e 0%,#0b1d2f 50%,#08141f 100%)}
+#resistor>.wrap{position:relative;z-index:1}
+#resistor .eyebrow{color:#6fc0f0}
+#resistor .rg-head h2{color:#f2f8fd}
+#resistor .rg-btn.p{color:#06192a}
+#resistor .rg-btn.s{color:#f0c27a}
+#resistor .rg-msg.ok{color:#6ee7a1}#resistor .rg-msg.bad{color:#ff9b9b}#resistor .rg-msg.warn{color:#ffc065}
 #resistor .rg-head{text-align:center;max-width:760px;margin:0 auto 30px}
 #resistor .rg-head h2{margin:6px 0 8px;color:var(--rg-ink)}
 #resistor .eyebrow{color:var(--rg-acc)}
