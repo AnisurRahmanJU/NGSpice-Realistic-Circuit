@@ -130,10 +130,10 @@
       'Inside the decoder every letter has one voltage-controlled switch that passes its row line only while its column line is high (an AND gate), followed by a diode matrix that sets the segments; ' +
       'because that wiring is inside the part, the counters connect to it with just nine plain wires. 7 resistors (220 ohm) feed a common cathode display. ' +
       'Turn the power switch ON: the display writes A, b, C, d, E, F, G, H, I, J, L, n, O, p, q, r, S, t, U, u ' +
-      '(about 0.5 s per letter) and begins again after the 20th letter. The clock time is T = 0.693 x (R1 + 2 R2) x C1 = 0.53 s: make C1 smaller to speed it up. Plot v(clk), v(q4), v(r1).',
-      ['* 555 timer: letters A-U change automatically'].concat(POWER, clock('10k', '33k'), counter('q5'),
+      '(slow speed, about 1.5 s per letter, so one full A-U round takes about 29 s) and begins again after the 20th letter. The clock time is T = 0.693 x (R1 + 2 R2) x C1 = 0.693 x 210k x 10u = 1.45 s: make R2 or C1 smaller to speed it up. Plot v(clk), v(q4), v(r1).',
+      ['* 555 timer: letters A-U change automatically'].concat(POWER, clock('10k', '100k'), counter('q5'),
         ['XU2 q4 r4 vcc 0 ' + RN.join(' ') + ' CD4017'],
-        decoder(MALPHA, MIN, 's', 3, PINS), ['XDISP1 a b c d e f g 0 0 0 SEG7CC', '.tran 5m 11 uic']),
+        decoder(MALPHA, MIN, 's', 3, PINS), ['XDISP1 a b c d e f g 0 0 0 SEG7CC', '.tran 10m 32 uic']),
       'v(clk) v(q4) v(r1)'),
 
     /* ---------------------------------------------------------------- 197 */
