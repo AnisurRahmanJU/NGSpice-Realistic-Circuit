@@ -482,6 +482,17 @@
       const c = wireColour(i, o) || o;
       if (el.getAttribute('stroke') !== c) el.setAttribute('stroke', c);
     }
+    /* Realistic view: auto-coloured jumper insulation follows the same polarity colour (+ red, - green, hot = orange) */
+    const rg = sc.querySelectorAll('g.rwire');
+    for (let i = 0; i < n && i < rg.length; i++) {
+      const g = rg[i]; if (!g.dataset.auto || g.dataset.burnt) continue;
+      const el = sc.children[i]; if (!el) continue;
+      const c = el.getAttribute('stroke'); if (!c || c.charAt(0) !== '#' || g.dataset.c === c) continue;
+      g.dataset.c = c;
+      const ec = window.wireShade ? window.wireShade(c, 0.5) : c;
+      g.querySelectorAll('.wb').forEach((q) => q.setAttribute(q.tagName === 'circle' ? 'fill' : 'stroke', c));
+      g.querySelectorAll('.we').forEach((q) => q.setAttribute(q.tagName === 'circle' ? 'fill' : 'stroke', ec));
+    }
   }
   /* ---------- status bar message ---------- */
   let bmsg = '';

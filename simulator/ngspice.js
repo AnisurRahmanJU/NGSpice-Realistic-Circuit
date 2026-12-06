@@ -717,7 +717,7 @@ function shortCircuit(P){
   return out}
 const shortMsg=sc=>'Short circuit: '+sc.names.join(', ')+' has no resistance in its loop (the wires of the loop are red). Remove the wire loop or add a resistor / load.';
 /* render.js — draws the schematic: wires, junction dots, parts, net names */
-function drawScene(M,o){o=o||{};let s='';const X=extract(M),sel=o.sel||new Set();
+function drawScene(M,o){o=o||{};let s='';const rw=!!(window.RC&&RC.on&&window.wireRealisticSVG);const X=extract(M),sel=o.sel||new Set();
   const ends=new Map(),inc=(x,y)=>{const k=K(x,y);ends.set(k,(ends.get(k)||0)+1)};
   M.wires.forEach(w=>{for(let i=0;i+1<w.pts.length;i++){inc(w.pts[i][0],w.pts[i][1]);inc(w.pts[i+1][0],w.pts[i+1][1])}});
   const pinPts=[];M.parts.forEach(p=>partPins(p).forEach(q=>{inc(q.x,q.y);pinPts.push([p,q])}));
@@ -725,7 +725,9 @@ function drawScene(M,o){o=o||{};let s='';const X=extract(M),sel=o.sel||new Set()
   /* net highlight */
   M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w,nt=o.selNet&&w.net&&w.net===o.selNet,sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
     const stroke=hi?'var(--accent)':sh?'#ee2b2b':nt?'var(--accent)':'#0d8a66';
-    s+=`<path d="M${w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="${stroke}" stroke-width="${hi?3.2:sh?3:nt?2.8:2.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`});
+    s+=`<path d="M${w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="${stroke}" stroke-width="${hi?3.2:sh?3:nt?2.8:2.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"${rw?' stroke-opacity="0"':''}/>`});
+  if(rw)M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w,nt=o.selNet&&w.net&&w.net===o.selNet,sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
+    s+=window.wireRealisticSVG(w,{U,halo:hi||nt?'var(--accent)':sh?'#ee2b2b':'',bare:(x,y)=>pinPts.some(([,q])=>q.x===x&&q.y===y)||(ends.get(K(x,y))||0)<=1})});
   ends.forEach((n,k)=>{const[x,y]=k.split(',').map(Number);const pins=pinPts.filter(([,q])=>q.x===x&&q.y===y).length,wc=n-pins,it=interior(x,y);
     if(n>=3&&(wc>0||pins>1)||(it&&n>=1))s+=`<circle cx="${x*U}" cy="${y*U}" r="3.4" fill="var(--wire)"/>`});
   if(o.pins!==false)pinPts.forEach(([p,q])=>{const k=K(q.x,q.y),n=ends.get(k),pins=pinPts.filter(([,z])=>z.x===q.x&&z.y===q.y).length;
@@ -1007,7 +1009,7 @@ function dropAutoModel(M,p,old){const D=SYMS[p.t];if(!D||!D.mdl||!old)return;con
   const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp('^\\.model\\s+'+esc(old)+'\\s+'+esc(D.mdl)+'\\s*$','i');
   const i=M.dirs.findIndex(d=>re.test(d.trim()));if(i>=0)M.dirs.splice(i,1)}
 function mutate(fn,key,keep){const now=Date.now();if(!(key&&key===S.lastKey&&now-S.lastT<900)){S.hist.push(JSON.stringify(S.M));if(S.hist.length>120)S.hist.shift()}S.fut=[];S.lastKey=key||'';S.lastT=now;fn();afterEdit(keep)}
-window.WIRE_API={setAWG:function(value){if(!S.selW)return;const awg=Number(value);mutate(()=>{if(awg>=10&&awg<=30)S.selW.awg=awg;else delete S.selW.awg;},'wire-awg');needRun();}};
+window.WIRE_API={setInsulation:function(key){if(!S.selW)return;mutate(()=>{window.wireSetInsulation(S.selW,key)},'wire-ins')},setAWG:function(value){if(!S.selW)return;const awg=Number(value);mutate(()=>{if(awg>=10&&awg<=30)S.selW.awg=awg;else delete S.selW.awg;},'wire-awg');needRun();}};
 /* ---------- automatic initial conditions (.ic) ----------
    * every capacitor gets a start voltage:  .ic v(node)=value
        value = the capacitor's own IC= if it has one;

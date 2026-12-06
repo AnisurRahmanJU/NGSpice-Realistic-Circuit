@@ -36,6 +36,76 @@
     const perM = awg == null ? 0 : OHM_PER_M[awg];
     return perM ? perM * global.wireLengthM(wire) : 0;
   };
+
+  /* ---------- Realistic jumper wire (Realistic view) ----------
+     Blue insulated jumper with bare silver ends, the same wire the DMM wire-test picture shows.
+     Colour is a per-wire property (wire.ins). Geometry follows wire.pts exactly, so pins, nets,
+     the netlist, the DMM continuity test and the electron flow are NOT affected by the view. */
+  const INS = {
+    blue:   ['Blue',   '#2f6fdf', '#173a7a'],
+    red:    ['Red',    '#e23b3b', '#7a1717'],
+    black:  ['Black',  '#2b2f36', '#0a0b0d'],
+    green:  ['Green',  '#2fae5f', '#14582e'],
+    yellow: ['Yellow', '#f2c230', '#8a6a06'],
+    orange: ['Orange', '#f08a24', '#8a4608'],
+    white:  ['White',  '#eceff3', '#8b939d']
+  };
+  global.WIRE_INSULATION = INS;
+  global.WIRE_DEFAULT_INS = 'auto';   /* auto = + wire red, - wire green (live-effects.js paints it) */
+  const AUTO = ['Auto (+ red / - green)', '#2e9e46', '#14582e'];
+  global.wireShade = function (hex, f) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#14582e';
+    const n = parseInt(m[1], 16), k = f == null ? 0.5 : f;
+    const h = (v) => ('0' + Math.round(v * k).toString(16)).slice(-2);
+    return '#' + h(n >> 16 & 255) + h(n >> 8 & 255) + h(n & 255);
+  };
+  const R2 = (n) => Math.round(n * 100) / 100;
+  /* o = { U, halo: css colour of a selection / net / short-circuit halo or '' } */
+  global.wireRealisticSVG = function (wire, o) {
+    if (!wire || !Array.isArray(wire.pts) || wire.pts.length < 2) return '';
+    o = o || {};
+    const U = o.U || 10;
+    const P = wire.pts.map((q) => [q[0] * U, q[1] * U]);
+    const auto = !INS[wire.ins], c = INS[wire.ins] || AUTO;
+    const burnt = !!wire.ch;
+    const body = burnt ? '#3a2d25' : c[1], edge = burnt ? '#120d0a' : c[2];
+    /* bare copper only where the wire meets a component pin or has a free end; where two wires meet (junction)
+       the insulation simply continues with a round cap, so joints look continuous */
+    const bare = typeof o.bare === 'function' ? o.bare : () => true;
+    const n = P.length;
+    const bare0 = !!bare(wire.pts[0][0], wire.pts[0][1]), bare1 = !!bare(wire.pts[n-1][0], wire.pts[n-1][1]);
+    const toward = (a, b, L) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return len ? [R2(a[0] + (b[0] - a[0]) / len * L), R2(a[1] + (b[1] - a[1]) / len * L)] : a;
+    };
+    const dPts = (A) => 'M' + A.map((q) => q[0] + ' ' + q[1]).join('L');
+    const copper = (d) => `<path d="${d}" fill="none" stroke="#8f4f1d" stroke-width="3.4" stroke-linecap="butt" stroke-linejoin="round"/>` +
+                          `<path d="${d}" fill="none" stroke="#f2b56b" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>`;
+    let total = 0;
+    for (let i = 0; i + 1 < n; i++) total += Math.hypot(P[i+1][0] - P[i][0], P[i+1][1] - P[i][1]);
+    let s = '<g class="rwire" pointer-events="none"' + (auto ? ' data-auto="1"' : '') + (burnt ? ' data-burnt="1"' : '') + '>';
+    if (o.halo) s += `<path d="${dPts(P)}" fill="none" stroke="${o.halo}" stroke-opacity=".45" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+    /* very short wire (auto-routed stub, under 2.5 grid units): plain bare copper between pin and junction */
+    if (total < 25 && (bare0 || bare1)) return s + copper(dPts(P)) + '</g>';
+    const first = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+    const last = Math.hypot(P[n-1][0] - P[n-2][0], P[n-1][1] - P[n-2][1]);
+    const L0 = bare0 ? Math.min(9, first * 0.45) : 0, L1 = bare1 ? Math.min(9, last * 0.45) : 0;
+    const Q = P.slice();
+    Q[0] = toward(P[0], P[1], L0);
+    Q[n-1] = toward(P[n-1], P[n-2], L1);
+    const d = dPts(Q);
+    /* bare copper first, the insulation (round cap at BOTH ends) is drawn over its inner part */
+    if (L0 > 0) s += copper(`M${P[0][0]} ${P[0][1]}L${Q[0][0]} ${Q[0][1]}`);
+    if (L1 > 0) s += copper(`M${P[n-1][0]} ${P[n-1][1]}L${Q[n-1][0]} ${Q[n-1][1]}`);
+    s += `<path d="${d}" class="we" fill="none" stroke="${edge}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` +
+         `<path d="${d}" class="wb" fill="none" stroke="${body}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+         `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(-.5 -1)"/>`;
+    return s + '</g>';
+  };
+  global.wireSetInsulation = function (wire, key) {
+    if (!wire) return;
+    if (INS[key]) wire.ins = key; else delete wire.ins;
+  };
   global.wirePropertiesHTML = function (wire) {
     const rawSelected = wire && wire.awg != null ? Number(wire.awg) : 0;
     const selected = rawSelected >= 10 && rawSelected <= 30 ? rawSelected : 0;
@@ -45,10 +115,17 @@
       options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${awg===30?'0.0509':area.toString()} mm² · ${OHM_PER_M[awg]} Ω/m)</option>`);
     });
     const length = global.wireLengthM(wire), resistance = global.wireResistance(wire);
-    return `<div class="field">Wire gauge (AWG)<select id="wireAwg">${options.join('')}</select></div>
+    const insSel = wire && INS[wire.ins] ? wire.ins : 'auto';
+    const insOpts = `<option value="auto" ${insSel==='auto'?'selected':''}>${AUTO[0]}</option>` + Object.keys(INS).map((k) => `<option value="${k}" ${insSel===k?'selected':''}>${INS[k][0]}</option>`).join('');
+    return `<div class="field">Insulation colour (Realistic view)<select id="wireIns">${insOpts}</select></div><div class="field">Wire gauge (AWG)<select id="wireAwg">${options.join('')}</select></div>
       <p class="hint">Length: ${length.toFixed(3)} m · Resistance: <b>${resistance < 1 ? (resistance*1000).toFixed(3)+' mΩ' : resistance.toFixed(6)+' Ω'}</b><br>New wires are ideal connections by default. Select AWG 10–30 to enable physical resistance in NGSpice and DMM Ω / continuity measurements. Grid scale: 10 mm per grid unit.</p>`;
   };
   document.addEventListener('change', function (event) {
+    if (event.target && event.target.id === 'wireIns') {
+      const api = global.WIRE_API;
+      if (api && typeof api.setInsulation === 'function') api.setInsulation(event.target.value);
+      return;
+    }
     if (event.target && event.target.id === 'wireAwg') {
       const api = global.WIRE_API;
       if (api && typeof api.setAWG === 'function') api.setAWG(event.target.value);
