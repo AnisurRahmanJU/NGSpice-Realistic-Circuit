@@ -1751,8 +1751,17 @@ function simBlock(cw){
       s+=`<path d="M0 ${y+20.5}H${cwid.reduce((a,b)=>a+b,0)}" stroke="#d9e2ec"/>`;y+=21});
     y+=14});
   return y>30?{h:y,body:s}:null}
+/* Export: copy the colours that are painted on screen (red + / green - polarity, chosen wire colour, hot wire) into the exported wires,
+   in both the Schematic view and the Realistic view (jumper insulation), so SVG / PNG look like the screen. */
+function exLive(str){try{const sc=document.getElementById('scene');if(!sc)return str;const n=S.M.wires.length,NS='http://www.w3.org/2000/svg',t=document.createElementNS(NS,'svg');t.innerHTML=str;
+  const kids=[...t.children];
+  kids.filter(e=>e.tagName==='path').slice(0,n).forEach((e,i)=>{const l=sc.children[i];if(!l||l.tagName.toLowerCase()!=='path')return;const c=l.getAttribute('stroke');if(c&&c.charAt(0)==='#')e.setAttribute('stroke',c)});
+  const lg=sc.querySelectorAll('g.rwire');
+  kids.filter(e=>e.tagName==='g'&&e.classList.contains('rwire')).forEach((g,i)=>{const l=lg[i];if(!l)return;
+    ['wb','we'].forEach(cl=>{const a=l.querySelectorAll('.'+cl),b=g.querySelectorAll('.'+cl);b.forEach((q,k)=>{const o=a[k];if(!o)return;const at=q.tagName==='circle'?'fill':'stroke',c=o.getAttribute(at);if(c&&c.charAt(0)==='#')q.setAttribute(at,c)})})});
+  return t.innerHTML}catch(e){return str}}
 function svgString(){const b=bounds();if(!b)return null;const p=3,x=(b.x0-p)*U,y=(b.y0-p)*U,w=(b.x1-b.x0+2*p)*U,h=(b.y1-b.y0+2*p)*U;
-  const inner=exFix(drawScene(S.M,{pins:false})),defs=window.RC?RC.defs():'';
+  const inner=exLive(exFix(drawScene(S.M,{pins:false}))),defs=window.RC?RC.defs():'';
   const sim0=simBlock(Math.max(w,720));
   if(!sim0)return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" font-family="${EXFONT}">${defs}<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${inner}</svg>`;
   const pad=24,cw=Math.max(w,720),W=cw+2*pad,sim=sim0;let Y=pad;
