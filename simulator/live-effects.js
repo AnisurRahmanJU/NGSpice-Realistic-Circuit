@@ -179,7 +179,7 @@
     const a = Math.abs(v); if (a < 1e-12) return '0.00 ' + u;
     const P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
     const q = P.find((z) => a >= z[0] * 0.9995) || P[7], x = v / q[0];
-    return x.toFixed(Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2) + ' ' + q[1] + u;
+    return x.toFixed(Math.abs(x) >= 1000 ? 0 : Math.abs(x) >= 100 ? 1 : Math.abs(x) >= 10 ? 2 : 3) + ' ' + q[1] + u;   /* 4 significant digits, like the DMM, so small wire-resistance changes show */
   }
   /* ---------- DMM reading (dmm.js): DC = average, AC = true RMS of the AC part, V = across the probes, A = through the DMM ---------- */
   let dsR = null, dsM = new Map();

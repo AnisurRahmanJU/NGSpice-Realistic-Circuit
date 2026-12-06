@@ -549,6 +549,7 @@ function extract(M){
     if(p.t==='GND')uni(k,'L:0');else if(p.t==='LBL'){const nm=(p.v||'').trim().toLowerCase();uni(k,'L:'+(nm==='gnd'||nm===''?'0':nm))}}));
   M.wires.forEach(w=>{w.pts.forEach(q=>{const k=K(q[0],q[1]);add(k);pts.add(k)});for(let i=0;i+1<w.pts.length;i++)segs.push({a:w.pts[i],b:w.pts[i+1],w})});
   const wireRes=[];
+  if(M.wireMm>0)window.WIRE_MM_PER_GRID=M.wireMm;   /* wire length scale of this circuit (mm per grid unit) */
   /* Keep auto-routed example wires and legacy wires ideal so their original
      component-to-component nets remain connected. A wire becomes physical
      only after an AWG is explicitly assigned (manual wires are created with AWG 20).
@@ -1015,7 +1016,7 @@ function dropAutoModel(M,p,old){const D=SYMS[p.t];if(!D||!D.mdl||!old)return;con
   const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp('^\\.model\\s+'+esc(old)+'\\s+'+esc(D.mdl)+'\\s*$','i');
   const i=M.dirs.findIndex(d=>re.test(d.trim()));if(i>=0)M.dirs.splice(i,1)}
 function mutate(fn,key,keep){const now=Date.now();if(!(key&&key===S.lastKey&&now-S.lastT<900)){S.hist.push(JSON.stringify(S.M));if(S.hist.length>120)S.hist.shift()}S.fut=[];S.lastKey=key||'';S.lastT=now;fn();afterEdit(keep)}
-window.WIRE_API={setInsulation:function(key){if(!S.selW)return;mutate(()=>{window.wireSetInsulation(S.selW,key)},'wire-ins')},setAWG:function(value){if(!S.selW)return;const awg=Number(value);mutate(()=>{if(awg>=10&&awg<=30)S.selW.awg=awg;else delete S.selW.awg;},'wire-awg');needRun();}};
+window.WIRE_API={setInsulation:function(key){if(!S.selW)return;mutate(()=>{window.wireSetInsulation(S.selW,key)},'wire-ins')},setAWG:function(value){if(!S.selW)return;const awg=Number(value);mutate(()=>{if(awg>=10&&awg<=30)S.selW.awg=awg;else delete S.selW.awg;},'wire-awg');needRun();},setAllAWG:function(value){const awg=Number(value);mutate(()=>{S.M.wires.forEach(w=>{if(awg>=10&&awg<=30)w.awg=awg;else delete w.awg})},'wire-awg-all');needRun();},setScale:function(value){const mm=Number(value);if(!(mm>0))return;window.WIRE_MM_PER_GRID=mm;mutate(()=>{S.M.wireMm=mm},'wire-scale');needRun();}};
 /* ---------- automatic initial conditions (.ic) ----------
    * every capacitor gets a start voltage:  .ic v(node)=value
        value = the capacitor's own IC= if it has one;
