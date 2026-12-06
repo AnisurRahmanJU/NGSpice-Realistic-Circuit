@@ -52,7 +52,7 @@
   };
   global.WIRE_INSULATION = INS;
   global.WIRE_DEFAULT_INS = 'auto';   /* auto = + wire red, - wire green (live-effects.js paints it) */
-  const AUTO = ['Auto (+ red / - green)', '#2e9e46', '#14582e'];
+  const AUTO = ['Auto (+ red / - green, schematic default)', '#2e9e46', '#14582e'];
   global.wireShade = function (hex, f) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#14582e';
     const n = parseInt(m[1], 16), k = f == null ? 0.5 : f;
@@ -119,7 +119,7 @@
     const mmOpts = [10, 25, 50, 100, 250, 500, 1000].map((v) => `<option value="${v}" ${v===mmNow?'selected':''}>${v} mm per grid unit${v===10?' (default)':''}</option>`).join('');
     const insSel = wire && INS[wire.ins] ? wire.ins : 'auto';
     const insOpts = `<option value="auto" ${insSel==='auto'?'selected':''}>${AUTO[0]}</option>` + Object.keys(INS).map((k) => `<option value="${k}" ${insSel===k?'selected':''}>${INS[k][0]}</option>`).join('');
-    return `<div class="field">Insulation colour (Realistic view)<select id="wireIns">${insOpts}</select></div><div class="field">Wire gauge (AWG)<select id="wireAwg">${options.join('')}</select></div>
+    return `<div class="field">Wire colour (Schematic &amp; Realistic view)<select id="wireIns">${insOpts}</select></div><div class="field">Wire gauge (AWG)<select id="wireAwg">${options.join('')}</select></div>
       <div class="field"><button type="button" id="wireAwgAll">Apply this gauge to ALL wires</button></div>
       <div class="field">Wire length scale (whole circuit)<select id="wireScale">${mmOpts}</select></div>
       <p class="hint">Length: ${length.toFixed(3)} m · Resistance: <b>${resistance < 1 ? (resistance*1000).toFixed(3)+' mΩ' : resistance.toFixed(6)+' Ω'}</b><br>New wires are ideal connections by default. Select AWG 10–30 to enable physical resistance in NGSpice and DMM Ω / continuity measurements. Grid scale: ${mmNow} mm per grid unit. Use <b>Apply to ALL wires</b> so Ammeter, Voltmeter and DMM include the whole circuit's wire resistance; a larger length scale makes the effect easier to see.</p>`;
