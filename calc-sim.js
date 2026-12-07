@@ -1,9 +1,21 @@
 /* calc-sim.js — sample SPICE circuit for every calculator in calc-data.js.
-   window.CALC_NET(id, v, r) returns the netlist text for calculator `id`,
-   v = the input values (numbers, SI), r = the computed results.
-   calc.js sends this text to the embedded simulator (simulator/ngspice.js loadText) every time the calculator updates. */
+   window.CALC_NET(id, v, r)   returns the netlist text for calculator `id`
+                               v = the input values (numbers, SI), r = the computed results.
+   window.CALC_PARTS(id)       returns the parts that circuit MUST contain, e.g. [{t:'LED',n:1},{t:'R',n:1}]
+   window.CALC_PART_LABEL      readable names of the part codes (R, C, L, LED, ZEN, QN, OA, NE555 ...)
+
+   Rules every sample circuit follows (so it never burns or "short circuits" in the simulator):
+     - the part the calculator is about is always in the circuit (LED calculator -> real LED, potentiometer calculator -> real
+       potentiometer, transformer -> transformer, relay -> relay ...), with values taken from the calculator inputs / results;
+     - every loop has a resistance or load (no source across a wire, no two sources in a loop, no inductor straight across a DC source);
+     - ratings are written on the parts: LED imax=, bulb Vmax= / Pmax=, capacitor Vmax= / fmax=, inductor fmin=;
+     - electrolytic capacitors (>= 4.7 uF) are drawn with the + pin (first node) on the higher voltage;
+     - no source has to deliver 20 A or more; no inductor carries > 1 A at DC or at a reactance <= 2 ohm.
+   calc.js sends the text to the embedded simulator (simulator/ngspice.js loadText) every time the calculator updates. */
 (function (g) {
   'use strict';
+  var VT = 0.025865, SQ2 = Math.SQRT2;
+
   /* number -> SPICE text with an SI suffix (4700 -> 4.7k, 1e-7 -> 100n) */
   function n(x) {
     x = Number(x);
@@ -13,146 +25,358 @@
     for (i = 0; i < s.length; i++) if (a >= s[i][0] * 0.9999999) { c = s[i]; break; }
     return Number((x / c[0]).toPrecision(5)) + c[1];
   }
-  /* keep a value inside a range so the sample circuit always solves and its graph is readable */
   function cl(x, lo, hi) { x = Number(x); if (!isFinite(x)) return lo; return Math.min(hi, Math.max(lo, x)); }
   function pos(x, d) { x = Number(x); return (isFinite(x) && x > 0) ? x : d; }
-  var DX = '.model DX D(Is=1e-14 N=1)', LED = '.model LED D(Is=1e-18 N=2)', QN = '.model QN NPN(Is=1e-14 Bf=', QP = '.model QP PNP(Is=1e-14 Bf=100)';
   function end(a) { return a.join('\n') + '\n.end'; }
   function tr(T, step) { return '.tran ' + n(step || T / 400) + ' ' + n(T); }
-  /* three-resistor + AC helper builders */
-  function acLine(f) { return '.ac dec 50 ' + n(Math.max(f / 1000, 0.1)) + ' ' + n(f * 1000); }
-  function rpk(f, cyc) { return n(cyc / Math.max(f, 1e-3)); }
+  function dc(src, top, steps) { top = Math.abs(Number(top)); if (!(top > 0)) top = 1; return '.dc ' + src + ' 0 ' + n(top) + ' ' + n(top / (steps || 12)); }
+  function acRange(f1, f2) { f1 = pos(f1, 1000); f2 = pos(f2, f1 * 10); return '.ac dec 50 ' + n(f1) + ' ' + n(f2); }
+  function acAround(f0, f) { var a = pos(f0, 1000), b = pos(f, a), lo = Math.min(a, b), hi = Math.max(a, b); return acRange(Math.max(lo / 100, 0.01), hi * 100); }
+  function per(f, cyc) { return n(cyc / Math.max(f, 1e-3)); }
+  function sin(vpk, f, off) { return 'SIN(' + n(off || 0) + ' ' + n(vpk) + ' ' + n(f) + ')'; }
 
-  var B = {
-    /* ---------- 1. DC circuits ---------- */
-    ohm: function (v) { return end(['* Ohm\'s law', 'V1 in 0 DC ' + n(v.V), 'R1 in 0 ' + n(v.R), '.op', '.dc V1 0 ' + n(v.V) + ' ' + n(v.V / 12)]); },
-    series: function (v) { return end(['* Series resistors', 'V1 1 0 DC ' + n(v.V), 'R1 1 2 ' + n(v.R1), 'R2 2 3 ' + n(v.R2), 'R3 3 0 ' + n(v.R3), '.op', '.dc V1 0 ' + n(v.V) + ' ' + n(v.V / 12)]); },
-    parallel: function (v) { return end(['* Parallel resistors', 'V1 in 0 DC ' + n(v.V), 'R1 in 0 ' + n(v.R1), 'R2 in 0 ' + n(v.R2), 'R3 in 0 ' + n(v.R3), '.op', '.dc V1 0 ' + n(v.V) + ' ' + n(v.V / 12)]); },
-    divider: function (v) { return end(['* Voltage divider', 'V1 in 0 DC ' + n(v.Vin), 'R1 in out ' + n(v.R1), 'R2 out 0 ' + n(v.R2), '.op', '.dc V1 0 ' + n(v.Vin) + ' ' + n(v.Vin / 12)]); },
-    loadeddiv: function (v) { return end(['* Loaded voltage divider', 'V1 vcc 0 DC ' + n(v.Vin), 'R1 vcc mid ' + n(v.R1), 'R2 mid 0 ' + n(v.R2), 'RL mid 0 ' + n(v.RL), '.op', '.dc V1 0 ' + n(v.Vin) + ' ' + n(v.Vin / 12)]); },
-    idiv: function (v) { return end(['* Current divider', 'I1 0 a DC ' + n(v.It), 'R1 a 0 ' + n(v.R1), 'R2 a 0 ' + n(v.R2), '.op', '.dc I1 0 ' + n(v.It) + ' ' + n(v.It / 10)]); },
-    wheat: function (v) { return end(['* Wheatstone bridge', 'V1 top 0 DC ' + n(v.Vs), 'R1 top a ' + n(v.R1), 'R2 top b ' + n(v.R2), 'R3 a 0 ' + n(v.R3), 'R4 b 0 ' + n(v.R4), 'Rg a b 10k', '.op', '.dc V1 0 ' + n(v.Vs) + ' ' + n(v.Vs / 10)]); },
-    thev: function (v) { return end(['* Thevenin: divider feeding a load', 'V1 in 0 DC ' + n(v.Vs), 'R1 in a ' + n(v.R1), 'R2 a 0 ' + n(v.R2), 'RL a 0 ' + n(v.RL), '.op', '.dc V1 0 ' + n(v.Vs) + ' ' + n(v.Vs / 12)]); },
-    mpt: function (v, r) { var RL = pos(r.RL, v.Rth); return end(['* Maximum power transfer: Thevenin source + RL', 'Vth src 0 DC ' + n(v.Vth), 'Rth src out ' + n(v.Rth), 'RL out 0 ' + n(RL), '.op', '.dc Vth 0 ' + n(v.Vth) + ' ' + n(v.Vth / 12)]); },
-    nodal: function (v) { return end(['* Two sources, node voltage', 'V1 1 0 DC ' + n(v.V1), 'V2 3 0 DC ' + n(v.V2), 'R1 1 2 ' + n(v.R1), 'R2 3 2 ' + n(v.R2), 'R3 2 0 ' + n(v.R3), '.op', '.dc V1 0 ' + n(v.V1) + ' ' + n(v.V1 / 12)]); },
-    battery: function (v, r) { var ri = pos(r.r, 0.1), RL = pos(v.Vl / v.Il, 10); return end(['* Battery with internal resistance', 'Vb in 0 DC ' + n(v.Voc), 'Rint in out ' + n(ri), 'RL out 0 ' + n(RL), '.op', '.dc Vb 0 ' + n(v.Voc) + ' ' + n(v.Voc / 12)]); },
-    wire: function (v, r) { var Rw = pos(r.R, 0.01), RL = pos(v.Vs / v.I - Rw, 1); return end(['* Cable voltage drop', 'V1 src 0 DC ' + n(v.Vs), 'Rcable src load ' + n(Rw), 'RL load 0 ' + n(RL), '.op', '.dc V1 0 ' + n(v.Vs) + ' ' + n(v.Vs / 12)]); },
-    r2r: function (v) {
-      var b = function (x) { return x >= 0.5 ? v.Vref : 0; };
-      return end(['* R-2R ladder DAC, 3 bit', 'Vb2 b2 0 DC ' + n(b(v.D2)), 'Vb1 b1 0 DC ' + n(b(v.D1)), 'Vb0 b0 0 DC ' + n(b(v.D0)), 'R2b b2 n2 20k', 'R1b b1 n1 20k', 'R0b b0 n0 20k', 'Rt n0 0 20k', 'Ra n0 n1 10k', 'Rb n1 n2 10k', '.op']);
-    },
-    deltawye: function (v) { return end(['* Delta network driven from a source (a-b-c)', 'V1 a 0 DC 10', 'Rab a b ' + n(v.Rab), 'Rbc b c ' + n(v.Rbc), 'Rca c a ' + n(v.Rca), 'RL1 b 0 2.2k', 'RL2 c 0 2.2k', '.op', '.dc V1 0 10 1']); },
-    energy: function (v) { var R = 230 * 230 / pos(v.P, 100); return end(['* Appliance of P watts on 230 V AC', 'V1 in 0 SIN(0 325.27 50)', 'RLOAD in 0 ' + n(R), '.tran 0.2m 60m']); },
+  /* ---------- semiconductor models that reproduce the calculator numbers ---------- */
+  function dmod(name, Vf, If, N) { N = N || 1; Vf = pos(Vf, 0.7); If = pos(If, 1e-3); return '.model ' + name + ' D(Is=' + (If * Math.exp(-Vf / (N * VT))).toExponential(3) + ' N=' + N + ')'; }
+  function ledname(Vf) { return Vf >= 2.7 ? 'WHITE_LED' : Vf >= 2.2 ? 'GREEN_LED' : Vf >= 1.9 ? 'YELLOW_LED' : 'RED_LED'; }
+  function ledmod(Vf, If) { return dmod(ledname(Vf), Vf, If, 2); }
+  function qmod(name, beta, Vbe, Ic) { Vbe = pos(Vbe, 0.7); Ic = pos(Ic, 1e-3); return '.model ' + name + ' NPN(Is=' + (Ic * Math.exp(-Vbe / VT)).toExponential(3) + ' Bf=' + n(pos(beta, 100)) + ')'; }
+  var DX = '.model DX D(Is=1e-14 N=1)';
 
-    /* ---------- 2. LED, Zener, diode ---------- */
-    led: function (v, r) { var R = pos(r.Rs || r.R, 330); return end(['* LED with series resistor', 'Vs 1 0 DC ' + n(v.Vs), 'R1 1 a ' + n(R), 'D1 a 0 LED', LED, '.op', '.dc Vs 0 ' + n(v.Vs) + ' ' + n(v.Vs / 25)]); },
-    ledser: function (v, r) { var N = cl(Math.round(v.N), 1, 5), R = pos(r.R, 100), a = ['* LEDs in series', 'Vs 1 0 DC ' + n(v.Vs), 'R1 1 n1 ' + n(R)], i; for (i = 1; i <= N; i++) a.push('D' + i + ' n' + i + ' ' + (i === N ? '0' : 'n' + (i + 1)) + ' LED'); a.push(LED, '.op'); return end(a); },
-    ledpar: function (v, r) { var N = cl(Math.round(v.N), 1, 6), R = pos(r.R, 100), a = ['* LEDs in parallel, one resistor each', 'Vs 1 0 DC ' + n(v.Vs)], i; for (i = 1; i <= N; i++) a.push('R' + i + ' 1 a' + i + ' ' + n(R), 'D' + i + ' a' + i + ' 0 LED'); a.push(LED, '.op'); return end(a); },
-    zener: function (v) { return end(['* Zener shunt regulator', 'Vin in 0 DC ' + n(v.Vin), 'Rs in out ' + n(v.Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(v.RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=1m)', '.op', '.dc Vin 0 ' + n(v.Vin) + ' ' + n(v.Vin / 40)]); },
-    zenrs: function (v, r) { var Rs = pos(r.Rs, 220), RL = v.ILmax > 0 ? v.Vz / v.ILmax : 1000; return end(['* Zener regulator designed for ' + n(v.Vz) + 'V', 'Vin in 0 DC ' + n((v.Vmin + v.Vmax) / 2), 'Rs in out ' + n(Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=1m)', '.op', '.dc Vin 0 ' + n(v.Vmax) + ' ' + n(v.Vmax / 40)]); },
-    drop: function (v, r) { var Rl = pos(v.Vl / v.Il, 90); return end(['* Series dropping resistor', 'Vs 1 0 DC ' + n(v.Vs), 'Rd 1 2 ' + n(pos(r.R, 30)), 'RL 2 0 ' + n(Rl), '.op', '.dc Vs 0 ' + n(v.Vs) + ' ' + n(v.Vs / 12)]); },
-    pot: function (v, r) { var x = cl(v.x / 100, 0.01, 0.99), Rp = pos(v.Rp, 10000); return end(['* Potentiometer divider (' + n(x * 100) + ' % up the track)', 'V1 in 0 DC ' + n(v.Vin), 'Rup in out ' + n(Rp * (1 - x)), 'Rlow out 0 ' + n(Rp * x), 'RL out 0 ' + n(v.RL), '.op', '.dc V1 0 ' + n(v.Vin) + ' ' + n(v.Vin / 12)]); },
-    diodeP: function (v) { var R = pos((5 - v.Vf) / Math.max(v.If, 1e-3), 4); return end(['* Diode carrying If', 'V1 in 0 DC 5', 'R1 in a ' + n(R), 'D1 a 0 DX', DX, '.op', '.dc V1 0 5 0.1']); },
+  /* ---------- parts written with their ratings ---------- */
+  var VSTD = [16, 25, 35, 50, 63, 100, 160, 250, 400, 450, 630, 1000];
+  function vrate(vpk) { vpk = Math.abs(vpk) * 1.25; for (var i = 0; i < VSTD.length; i++) if (VSTD[i] >= vpk) return VSTD[i]; return Math.ceil(vpk); }
+  /* capacitor: o.vpk = highest voltage on it, o.f = fastest source frequency, o.ic = initial voltage */
+  function CAP(name, a, b, C, o) {
+    o = o || {}; var s = name + ' ' + a + ' ' + b + ' ' + n(C);
+    if (o.ic !== undefined) s += ' IC=' + n(o.ic);
+    if (o.vpk && vrate(o.vpk) > 50) s += ' Vmax=' + vrate(o.vpk);
+    if (o.f && o.f > 9e4) s += ' fmax=' + n(o.f * 3);
+    return s;
+  }
+  /* inductor: fmin lowers the "too slow AC source" limit so slow pulses never burn it */
+  function IND(name, a, b, L, o) { o = o || {}; return name + ' ' + a + ' ' + b + ' ' + n(L) + (o.ic !== undefined ? ' IC=' + n(o.ic) : '') + ' fmin=1m'; }
+  /* lamp: rated above the peak voltage / power it really sees */
+  function BULB(name, a, b, R, vpk) { R = pos(R, 10); vpk = pos(vpk, 12); return name + ' ' + a + ' ' + b + ' ' + n(R) + ' Vmax=' + n(Math.ceil(vpk * 106) / 100) + ' Pmax=' + n(Math.ceil(vpk * vpk / R * 115) / 100); }
+  /* LED: the current limit follows the calculator current (15 - 30 mA is what the simulator allows) */
+  function LEDP(name, a, b, Vf, If) { return name + ' ' + a + ' ' + b + ' ' + ledname(Vf) + ' imax=' + n(cl(If * 1.15, 0.02, 0.03)); }
+  /* an electrolytic capacitor (>= 4.7 uF) must keep its + pin positive: AC circuits give it a DC bias */
+  function polBias(C, vpk) { return C >= 4.7e-6 ? vpk + 1 : 0; }
+  /* potentiometer subcircuit name: POT_10K_250 = 10 kohm, knob at 25.0 % */
+  function potName(R, tenths) {
+    var m, u; R = pos(R, 1e4);
+    if (R >= 1e6) { m = R / 1e6; u = 'MEG'; } else if (R >= 1e3) { m = R / 1e3; u = 'K'; } else { m = R; u = ''; }
+    return 'POT_' + String(Number(m.toPrecision(3))).replace('.', 'P') + u + '_' + Math.round(cl(tenths, 0, 1000));
+  }
+  /* transformer: the simulator has these ratios (primary:secondary) */
+  var XR = [[1, 1], [1, 2], [2, 1], [5, 1], [10, 1], [20, 1]];
+  function xratio(r) { var best = XR[0], bd = 1e9; XR.forEach(function (q) { var d = Math.abs(Math.log(q[0] / q[1]) - Math.log(pos(r, 1))); if (d < bd) { bd = d; best = q; } }); return best; }
 
-    /* ---------- 3. Capacitors & inductors ---------- */
-    capser: function (v) { return end(['* Capacitors in series (charged by a DC source)', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100', 'C1 a b ' + n(v.C1) + ' IC=0', 'C2 b c ' + n(v.C2) + ' IC=0', 'C3 c 0 ' + n(v.C3) + ' IC=0', '.tran ' + n(500 * (v.C1 || 1e-6) / 100) + ' ' + n(2e-3 * 1 + 500 * (v.C1 || 1e-6)) + ' uic']); },
-    cappar: function (v) { var Ct = v.C1 + v.C2 + v.C3; return end(['* Capacitors in parallel', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100', 'C1 a 0 ' + n(v.C1) + ' IC=0', 'C2 a 0 ' + n(v.C2) + ' IC=0', 'C3 a 0 ' + n(v.C3) + ' IC=0', '.tran ' + n(Ct * 100 / 400) + ' ' + n(Ct * 100 * 5 / 5) + ' uic']); },
-    capQ: function (v) { var T = 5 * 100 * v.C; return end(['* Capacitor charged to V', 'V1 in 0 DC ' + n(v.V), 'R1 in a 100', 'C1 a 0 ' + n(v.C) + ' IC=0', tr(T) + ' uic']); },
-    capdiel: function (v, r) { var C = pos(r.C, 1e-9), T = 5 * 1000 * C; return end(['* Parallel-plate capacitor (C from geometry)', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a 1k', 'C1 a 0 ' + n(C), tr(2 * T)]); },
-    indser: function (v) { return end(['* Inductors in series', 'V1 in 0 PULSE(0 5 0 1n 1n 20m 40m)', 'R1 in a 10', 'L1 a b ' + n(v.L1), 'L2 b c ' + n(v.L2), 'L3 c 0 ' + n(v.L3), tr(40e-3, 0.1e-3)]); },
-    indpar: function (v) { return end(['* Inductors in parallel', 'V1 in 0 PULSE(0 5 0 1n 1n 20m 40m)', 'R1 in a 10', 'L1 a l1 ' + n(v.L1), 'Rl1 l1 0 0.1', 'L2 a l2 ' + n(v.L2), 'Rl2 l2 0 0.1', 'L3 a l3 ' + n(v.L3), 'Rl3 l3 0 0.1', tr(40e-3, 0.1e-3)]); },
-    indE: function (v) { var R = 10, T = 5 * v.L / R; return end(['* Inductor energised through a resistor', 'V1 in 0 DC ' + n(v.I * R), 'R1 in a ' + n(R), 'L1 a 0 ' + n(v.L), tr(T) + ' uic']); },
-    indcoil: function (v, r) { var L = pos(r.L, 1e-3), R = 100, T = 5 * L / R; return end(['* Solenoid (L from geometry) on a pulse', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R), 'L1 a 0 ' + n(L), tr(2 * T)]); },
+  var B = {};
 
-    /* ---------- 4. RC & RL transient ---------- */
-    rcchg: function (v) { var T = 5 * v.R * v.C; return end(['* RC charging', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), 'C1 out 0 ' + n(v.C) + ' IC=0', tr(T) + ' uic']); },
-    rcdis: function (v) { var T = 5 * v.R * v.C; return end(['* RC discharging from V0', 'R1 out 0 ' + n(v.R), 'C1 out 0 ' + n(v.C) + ' IC=' + n(v.V0), tr(T) + ' uic']); },
-    rcdelay: function (v) { var T = 5 * v.R * v.C; return end(['* RC time delay', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), 'C1 out 0 ' + n(v.C) + ' IC=0', tr(T) + ' uic']); },
-    rctau: function (v) { var T = 10 * v.R * v.C; return end(['* RC square-wave response (tau = RC)', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(5 * v.R * v.C) + ' ' + n(10 * v.R * v.C) + ')', 'R1 in out ' + n(v.R), 'C1 out 0 ' + n(v.C), tr(T)]); },
-    rlrise: function (v) { var T = 5 * v.L / v.R; return end(['* RL current rise', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), 'L1 out 0 ' + n(v.L) + ' IC=0', tr(T) + ' uic']); },
-    rldecay: function (v) { var T = 5 * v.L / v.R; return end(['* RL current decay from I0', 'R1 out 0 ' + n(v.R), 'L1 out 0 ' + n(v.L) + ' IC=' + n(v.I0), tr(T) + ' uic']); },
-    rltime: function (v) { var T = 5 * v.L / v.R; return end(['* RL time to reach a current', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), 'L1 out 0 ' + n(v.L) + ' IC=0', tr(T) + ' uic']); },
-    ccharge: function (v, r) { var T = pos(r.t, 1); return end(['* Constant-current capacitor charge', 'I1 0 a DC ' + n(v.I), 'C1 a 0 ' + n(v.C) + ' IC=0', 'Rleak a 0 1meg', tr(T * 1.2) + ' uic']); },
+  /* ======================================================= 1. DC circuits ======================================================= */
+  B.ohm = function (v) { return end(['* Ohm\'s law: one resistor across a DC source', 'V1 in 0 DC ' + n(v.V), 'R1 in 0 ' + n(v.R), '.op', dc('V1', v.V)]); };
+  B.series = function (v) { return end(['* Three resistors in series: one loop current', 'V1 in 0 DC ' + n(v.V), 'R1 in a ' + n(v.R1), 'R2 a b ' + n(v.R2), 'R3 b 0 ' + n(v.R3), '* @out b', '.op', dc('V1', v.V)]); };
+  B.parallel = function (v) { return end(['* Three resistors in parallel: same voltage, currents add', 'V1 in 0 DC ' + n(v.V), 'R1 in 0 ' + n(v.R1), 'R2 in 0 ' + n(v.R2), 'R3 in 0 ' + n(v.R3), '* @out in', '* @load R1', '.op', dc('V1', v.V)]); };
+  B.divider = function (v) { return end(['* Voltage divider', 'V1 in 0 DC ' + n(v.Vin), 'R1 in out ' + n(v.R1), 'R2 out 0 ' + n(v.R2), '* @out out', '.op', dc('V1', v.Vin)]); };
+  B.loadeddiv = function (v) { return end(['* Divider with a load resistor RL on the output', 'V1 in 0 DC ' + n(v.Vin), 'R1 in out ' + n(v.R1), 'R2 out 0 ' + n(v.R2), 'RL out 0 ' + n(v.RL), '* @out out', '* @load RL', '.op', dc('V1', v.Vin)]); };
+  B.idiv = function (v) { return end(['* Current divider: a current source feeds two resistors', 'I1 0 a DC ' + n(v.It), 'R1 a 0 ' + n(v.R1), 'R2 a 0 ' + n(v.R2), '* @out a', '* @load R1', '.op', dc('I1', v.It, 10)]); };
+  B.wheat = function (v) { return end(['* Wheatstone bridge: R1 over R2 on the left, R3 over R4 on the right, voltmeter RVM2 as detector', 'V1 top 0 DC ' + n(v.Vs), 'R1 top a ' + n(v.R1), 'R2 a 0 ' + n(v.R2), 'R3 top b ' + n(v.R3), 'R4 b 0 ' + n(v.R4), 'RVM2 a b 10meg', '* @out a', '* @load R2', '.op', dc('V1', v.Vs, 10)]); };
+  B.thev = function (v, r) {
+    var Rth = pos(r.Rth, 500), Vth = pos(r.Vth, 1);
+    return end(['* Thevenin: the real network (left) and its Thevenin equivalent Vth + Rth (right) give the same load voltage', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R1), 'R2 out 0 ' + n(v.R2), 'RL out 0 ' + n(v.RL),
+      'Vth src2 0 DC ' + n(Vth), 'Rth src2 out2 ' + n(Rth), 'RL2 out2 0 ' + n(v.RL), '* @out out', '* @load RL', '.op', dc('V1', v.Vs)]);
+  };
+  B.mpt = function (v, r) { var RL = pos(r.RL, v.Rth); return end(['* Maximum power transfer: load RL = source resistance Rth', 'Vth src 0 DC ' + n(v.Vth), 'Rth src out ' + n(v.Rth), 'RL out 0 ' + n(RL), '* @out out', '* @load RL', '.op', dc('Vth', v.Vth)]); };
+  B.nodal = function (v) { return end(['* Two sources feeding node n through R1 and R2, R3 to ground', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'R1 a n ' + n(v.R1), 'R2 b n ' + n(v.R2), 'R3 n 0 ' + n(v.R3), '* @out n', '* @load R3', '.op', dc('V1', v.V1)]); };
+  B.battery = function (v, r) { var ri = pos(r.r, 0.1), RL = pos(v.Vl / v.Il, 10); return end(['* Battery = ideal source Voc + internal resistance, feeding a load', 'Vb in 0 DC ' + n(v.Voc), 'Rint in out ' + n(ri), 'RL out 0 ' + n(RL), '* @out out', '* @load RL', '.op', dc('Vb', v.Voc)]); };
+  B.wire = function (v, r) { var Rw = pos(r.R, 0.01), RL = Math.max(v.Vs / pos(v.I, 1) - Rw, 0.05 * v.Vs / pos(v.I, 1)); return end(['* Cable (round-trip resistance Rcable) feeding a load', 'V1 in 0 DC ' + n(v.Vs), 'Rcable in load ' + n(Rw), 'RL load 0 ' + n(RL), '* @out load', '* @load RL', '.op', dc('V1', v.Vs)]); };
+  B.r2r = function (v) {
+    var b = function (x) { return x >= 0.5 ? v.Vref : 0; };
+    return end(['* R-2R ladder DAC, 3 bit (bit sources: Vb2 = MSB)', 'Vb2 b2 0 DC ' + n(b(v.D2)), 'Vb1 b1 0 DC ' + n(b(v.D1)), 'Vb0 b0 0 DC ' + n(b(v.D0)), 'R2b b2 n2 20k', 'R1b b1 n1 20k', 'R0b b0 n0 20k', 'Rt n0 0 20k', 'Ra n0 n1 10k', 'Rb n1 n2 10k', 'RLd n2 0 1meg', '* @out n2', '* @load RLd', '.op']);
+  };
+  B.deltawye = function (v, r) {
+    return end(['* Delta network (top) and its Wye equivalent (bottom): same source, same loads -> same load voltages', 'V1 a 0 DC 10', 'Rab a b ' + n(v.Rab), 'Rbc b c ' + n(v.Rbc), 'Rca c a ' + n(v.Rca), 'RL1 b 0 2.2k', 'RL2 c 0 2.2k',
+      'V2 a2 0 DC 10', 'Ra a2 o ' + n(pos(r.Ra, 100)), 'Rb o b2 ' + n(pos(r.Rb, 100)), 'Rc o c2 ' + n(pos(r.Rc, 100)), 'RL3 b2 0 2.2k', 'RL4 c2 0 2.2k', '* @out b', '* @load RL1', '.op', dc('V1', 10, 10)]);
+  };
+  B.energy = function (v) { var P = pos(v.P, 100), R = 230 * 230 / P; return end(['* Appliance of ' + n(P) + ' W (a lamp) on 230 V / 50 Hz mains', 'V1 in 0 ' + sin(230 * SQ2, 50) + ' AC 230', BULB('RBULB1', 'in', '0', R, 230 * SQ2), '* @out in', '* @load RBULB1', '.tran 0.2m 60m']); };
 
-    /* ---------- 5. AC circuits ---------- */
-    xc: function (v) { return end(['* Capacitive reactance', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.V), 'C1 in 0 ' + n(v.C), 'R1 in 0 10meg', tr(rpk(v.f, 3))]); },
-    xl: function (v) { return end(['* Inductive reactance', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.V), 'L1 in l1 ' + n(v.L), 'Rdcr l1 0 0.1', tr(rpk(v.f, 3))]); },
-    zrl: function (v) { return end(['* Series R-L', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.V), 'R1 in a ' + n(v.R), 'L1 a 0 ' + n(v.L), tr(rpk(v.f, 3))]); },
-    zrc: function (v) { return end(['* Series R-C', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.V), 'R1 in a ' + n(v.R), 'C1 a 0 ' + n(v.C), tr(rpk(v.f, 3))]); },
-    zrlc: function (v) { return end(['* Series R-L-C', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.V), 'R1 in a ' + n(v.R), 'L1 a b ' + n(v.L), 'C1 b 0 ' + n(v.C), tr(rpk(v.f, 4)), acLine(v.f)]); },
-    prlc: function (v) { return end(['* Parallel R-L-C', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.V), 'R1 in 0 ' + n(v.R), 'L1 in l1 ' + n(v.L), 'Rdcr l1 0 0.1', 'C1 in 0 ' + n(v.C), tr(rpk(v.f, 3))]); },
-    acpower: function (v) { var Z = v.V / pos(v.I, 1), phi = Math.acos(cl(v.pf, 0.05, 1)), R = Z * Math.cos(phi), X = Z * Math.sin(phi); return end(['* Load with power factor ' + n(v.pf), 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' 50)', 'R1 in a ' + n(R), 'L1 a 0 ' + n(Math.max(X, 1e-3) / (2 * Math.PI * 50)), '.tran 0.2m 60m']); },
-    pfc: function (v, r) { var Z = v.V * v.V / v.P, phi = Math.acos(cl(v.pf1, 0.05, 1)), R = Z * Math.cos(phi), X = Z * Math.sin(phi), w = 2 * Math.PI * v.f; return end(['* Inductive load + correction capacitor', 'V1 in 0 SIN(0 ' + n(v.V * 1.4142) + ' ' + n(v.f) + ')', 'R1 in a ' + n(R), 'L1 a 0 ' + n(Math.max(X, 1e-3) / w), 'Ccorr in 0 ' + n(pos(r.C, 1e-5)), tr(3 / v.f)]); },
-    rms: function (v) { return end(['* Sine wave, peak = ' + n(v.Vp), 'V1 in 0 SIN(0 ' + n(v.Vp) + ' 50)', 'R1 in 0 1k', '.tran 0.1m 60m']); },
-    xfmr: function (v) { var a = pos(v.Np / v.Ns, 10); return end(['* Transformer ' + n(v.Np) + ':' + n(v.Ns) + ' turns', 'V1 in 0 SIN(0 ' + n(v.Vp * 1.4142) + ' 50)', 'L1 in p1 ' + n(10), 'Rp1 p1 0 0.5', 'L2 out s1 ' + n(10 / (a * a)), 'Rs1 s1 0 0.01', 'K1 L1 L2 0.999', 'RL out 0 ' + n(pos(v.Vp / a / Math.max(v.Is, 1e-3), 10)), '.tran 0.2m 60m']); },
-    capdiv: function (v) { return end(['* Capacitive divider', 'V1 in 0 SIN(0 ' + n(v.Vin * 1.4142) + ' 1k)', 'C1 in out ' + n(v.C1), 'C2 out 0 ' + n(v.C2), 'Rb out 0 10meg', '.tran 20u 3m']); },
-    freqper: function (v) { return end(['* Sine wave at ' + n(v.f) + ' Hz', 'V1 in 0 SIN(0 5 ' + n(v.f) + ')', 'R1 in 0 1k', tr(rpk(v.f, 3))]); },
-    threeph: function (v) { var Vp = v.VL / 1.7320508 * 1.4142, R = pos(v.VL / 1.7320508 / pos(v.IL, 1), 10); return end(['* Three-phase star load, VL = ' + n(v.VL), 'Va a 0 SIN(0 ' + n(Vp) + ' 50 0 0 0)', 'Vb b 0 SIN(0 ' + n(Vp) + ' 50 0 0 -120)', 'Vc c 0 SIN(0 ' + n(Vp) + ' 50 0 0 -240)', 'Ra a n ' + n(R), 'Rb b n ' + n(R), 'Rc c n ' + n(R), 'Rn n 0 1meg', '.tran 0.2m 60m']); },
+  /* ======================================================= 2. LED, Zener, diode ======================================================= */
+  B.led = function (v, r) { var R = pos(r.Rs || r.R, 330); return end(['* LED with its series resistor (standard E12 value)', 'Vs in 0 DC ' + n(v.Vs), 'R1 in a ' + n(R), LEDP('D1', 'a', '0', v.Vf, v.If), ledmod(v.Vf, v.If), '* @out a', '* @load R1', '.op', dc('Vs', v.Vs, 25)]); };
+  B.ledser = function (v, r) {
+    var N = cl(Math.round(v.N), 1, 5), R = pos(r.R, 100), a = ['* ' + N + ' LEDs in series share one resistor', 'Vs in 0 DC ' + n(v.Vs), 'R1 in n1 ' + n(R)], i;
+    for (i = 1; i <= N; i++) a.push(LEDP('D' + i, 'n' + i, i === N ? '0' : 'n' + (i + 1), v.Vf, v.If));
+    a.push(ledmod(v.Vf, v.If), '* @out n1', '* @load R1', '.op'); return end(a);
+  };
+  B.ledpar = function (v, r) {
+    var N = cl(Math.round(v.N), 1, 6), R = pos(r.R, 100), a = ['* ' + N + ' LEDs in parallel, one resistor for each LED', 'Vs in 0 DC ' + n(v.Vs)], i;
+    for (i = 1; i <= N; i++) a.push('R' + i + ' in a' + i + ' ' + n(R), LEDP('D' + i, 'a' + i, '0', v.Vf, v.If));
+    a.push(ledmod(v.Vf, v.If), '* @out a1', '* @load R1', '.op'); return end(a);
+  };
+  B.zener = function (v) { return end(['* Zener shunt regulator', 'Vin in 0 DC ' + n(v.Vin), 'Rs in out ' + n(v.Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(v.RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=1m)', '* @out out', '* @load RL', '.op', dc('Vin', v.Vin, 40)]); };
+  B.zenrs = function (v, r) {
+    var Rs = pos(r.Rs, 220), RL = v.ILmax > 0 ? v.Vz / v.ILmax : 1000;
+    return end(['* Zener regulator with the designed Rs (nominal input, full load)', 'Vin in 0 DC ' + n((v.Vmin + v.Vmax) / 2), 'Rs in out ' + n(Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=1m)', '* @out out', '* @load RL', '.op', dc('Vin', v.Vmax, 40)]);
+  };
+  B.drop = function (v, r) { var Rl = pos(v.Vl / v.Il, 90); return end(['* Series dropping resistor Rd for a ' + n(v.Vl) + ' V lamp', 'Vs in 0 DC ' + n(v.Vs), 'Rd in lamp ' + n(pos(r.R, 30)), BULB('RBULB1', 'lamp', '0', Rl, v.Vl), '* @out lamp', '* @load RBULB1', '.op', dc('Vs', v.Vs)]); };
+  B.pot = function (v) {
+    var x = cl(v.x / 100, 0, 1);
+    return end(['* Potentiometer divider (knob at ' + n(x * 100) + ' %: wiper voltage = Vin x knob, less loading by RL). Turn the knob with the mouse wheel.', 'V1 in 0 DC ' + n(v.Vin), 'XRV1 0 out in ' + potName(v.Rp, x * 1000), 'RL out 0 ' + n(v.RL), '* @out out', '* @load RL', '.op', dc('V1', v.Vin)]);
+  };
+  B.diodeP = function (v) { var Vf = pos(v.Vf, 0.7), If = pos(v.If, 1), Vs = Math.max(5, 3 * Vf); return end(['* Power diode carrying If = ' + n(If) + ' A at Vf = ' + n(Vf) + ' V', 'V1 in 0 DC ' + n(Vs), 'R1 in a ' + n((Vs - Vf) / If), 'D1 a 0 DPWR', dmod('DPWR', Vf, If, 1), '* @out a', '* @load R1', '.op', dc('V1', Vs, 25)]); };
 
-    /* ---------- 6. Filters & resonance ---------- */
-    rclp: function (v) { return end(['* RC low-pass', 'V1 in 0 SIN(0 ' + n(v.Vin * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.Vin), 'R1 in out ' + n(v.R), 'C1 out 0 ' + n(v.C), tr(rpk(v.f, 4)), acLine(Math.max(v.f, 1 / (2 * Math.PI * v.R * v.C)))]); },
-    rchp: function (v) { return end(['* RC high-pass', 'V1 in 0 SIN(0 ' + n(v.Vin * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.Vin), 'C1 in out ' + n(v.C), 'R1 out 0 ' + n(v.R), tr(rpk(v.f, 4)), acLine(Math.max(v.f, 1 / (2 * Math.PI * v.R * v.C)))]); },
-    rllp: function (v) { return end(['* RL low-pass', 'V1 in 0 SIN(0 ' + n(v.Vin * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.Vin), 'L1 in out ' + n(v.L), 'R1 out 0 ' + n(v.R), tr(rpk(v.f, 4)), acLine(v.f)]); },
-    rlhp: function (v) { return end(['* RL high-pass', 'V1 in 0 SIN(0 ' + n(v.Vin * 1.4142) + ' ' + n(v.f) + ') AC ' + n(v.Vin), 'R1 in out ' + n(v.R), 'L1 out 0 ' + n(v.L), tr(rpk(v.f, 4)), acLine(v.f)]); },
-    rlcbp: function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Series RLC band-pass (output across R)', 'V1 in 0 AC 1', 'L1 in a ' + n(v.L), 'C1 a out ' + n(v.C), 'R1 out 0 ' + n(v.R), '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); },
-    lclp: function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Second-order LC low-pass', 'V1 in 0 AC 1', 'L1 in out ' + n(v.L), 'C1 out 0 ' + n(v.C), 'RL out 0 ' + n(v.RL), '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); },
-    actlp: function (v, r) { var fc = pos(r.fc, 1000); return end(['* Active inverting low-pass', 'Vin in 0 AC 1', 'R1 in inv ' + n(v.R1), 'Rf inv out ' + n(v.R2), 'Cf inv out ' + n(v.C), 'E1 out 0 0 inv 100000', '.ac dec 50 ' + n(fc / 20) + ' ' + n(fc * 20)]); },
-    acthp: function (v, r) { var fc = pos(r.fc, 1000); return end(['* Active inverting high-pass', 'Vin in 0 AC 1', 'C1 in a ' + n(v.C), 'R1 a inv ' + n(v.R1), 'Rf inv out ' + n(v.R2), 'E1 out 0 0 inv 100000', '.ac dec 50 ' + n(fc / 20) + ' ' + n(fc * 20)]); },
-    wien: function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Wien bridge network', 'V1 in 0 AC 1', 'R1 in a ' + n(v.R), 'C1 a out ' + n(v.C), 'R2 out 0 ' + n(v.R), 'C2 out 0 ' + n(v.C), '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); },
-    twint: function (v, r) { var f0 = pos(r.f0, 1000), R = v.R, C = v.C; return end(['* Twin-T notch filter', 'V1 in 0 AC 1', 'R1 in a ' + n(R), 'R2 a out ' + n(R), 'C3 a 0 ' + n(2 * C), 'C1 in b ' + n(C), 'C2 b out ' + n(C), 'R3 b 0 ' + n(R / 2), 'R4 out 0 1meg', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); },
-    sallen: function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Sallen-Key low-pass (unity gain)', 'Vin in 0 AC 1', 'R1 in a ' + n(v.R1), 'R2 a b ' + n(v.R2), 'C1 a out ' + n(v.C1), 'C2 b 0 ' + n(v.C2), 'E1 out 0 b 0 1', '.ac dec 50 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); },
-
-    /* ---------- 7. Rectifiers & power ---------- */
-    hwr: function (v) { return end(['* Half-wave rectifier', 'V1 in 0 SIN(0 ' + n(v.Vrms * 1.4142) + ' 50)', 'D1 in out DX', 'R1 out 0 ' + n(v.RL), DX, '.tran 0.1m 60m']); },
-    fwr: function (v) { return end(['* Full-wave bridge rectifier', 'V1 a b SIN(0 ' + n(v.Vrms * 1.4142) + ' ' + n(v.f) + ')', 'R1 b 0 1meg', 'D1 a p DX', 'D2 b p DX', 'D3 0 a DX', 'D4 0 b DX', 'R2 p 0 ' + n(v.RL), DX, tr(3 / v.f, 0.1e-3)]); },
-    fwrc: function (v) { return end(['* Bridge rectifier with reservoir capacitor', 'V1 a b SIN(0 ' + n(v.Vp) + ' ' + n(v.f) + ')', 'R1 b 0 1meg', 'D1 a p DX', 'D2 b p DX', 'D3 0 a DX', 'D4 0 b DX', 'C1 p 0 ' + n(v.C), 'R2 p 0 ' + n(v.RL), DX, tr(5 / v.f, 0.1e-3)]); },
-    clip: function (v) { return end(['* Biased diode clipper', 'V1 in 0 SIN(0 ' + n(v.Vp) + ' 1k)', 'Vb ref 0 DC ' + n(v.Vb), 'R1 in out 1k', 'D1 out ref DX', DX, '.tran 5u 3m']); },
-    dbl: function (v) { return end(['* Voltage doubler', 'V1 in 0 SIN(0 ' + n(v.Vrms * 1.4142) + ' 50)', 'C1 in a 100u', 'D1 0 a DX', 'D2 a out DX', 'C2 out 0 100u', 'R1 out 0 10k', DX, '.tran 0.1m 200m']); },
-    linreg: function (v) { var R = pos(v.Vout / Math.max(v.Iout, 1e-3), 10); return end(['* Linear regulator as a series-pass transistor', 'Vin vin 0 DC ' + n(v.Vin), 'R1 vin b 1k', 'DZ1 0 b ZD', 'Q1 vin b out QN', 'RL out 0 ' + n(R), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vout + 0.7) + ' Ibv=1m)', QN + '100)', '.op', '.dc Vin 0 ' + n(v.Vin) + ' ' + n(v.Vin / 40)]); },
-    buck: function (v, r) { var D = cl(r.D, 0.05, 0.95), T = 1 / v.f, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 5); return end(['* Buck converter (switch driven by PWM)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', 'S1 vin sw g 0 SWM', 'D1 0 sw DX', 'L1 sw out ' + n(v.L), 'C1 out 0 100u IC=0', 'RL out 0 ' + n(R), '.model SWM SW(Ron=0.05 Roff=10meg Vt=2.5 Vh=0.1)', DX, '.tran ' + n(T / 50) + ' ' + n(T * 150) + ' uic']); },
-    boost: function (v, r) { var D = cl(r.D, 0.05, 0.9), T = 1 / v.f, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 20); return end(['* Boost converter (switch driven by PWM)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', 'L1 vin sw ' + n(v.L), 'S1 sw 0 g 0 SWM', 'D1 sw out DX', 'C1 out 0 100u IC=0', 'RL out 0 ' + n(R), '.model SWM SW(Ron=0.05 Roff=10meg Vt=2.5 Vh=0.1)', DX, '.tran ' + n(T / 50) + ' ' + n(T * 200) + ' uic']); },
-    battrun: function (v) { return end(['* Battery driving a load of ' + n(v.I) + ' A', 'Vb in 0 DC 3.7', 'Rint in out 0.1', 'RL out 0 ' + n(pos(3.6 / Math.max(v.I, 1e-4), 24)), '.op']); },
-    thermal: function (v) { var R = pos(24 / Math.max(v.P, 0.1), 10); return end(['* Power dissipated in a heat-sinked resistor', 'V1 in 0 DC 24', 'R1 in 0 ' + n(R), '.op', '.dc V1 0 24 2']); },
-    loadreg: function (v) { var Rint = pos((v.Vnl - v.Vfl) / Math.max(v.Ifl, 1e-3), 0.1), RL = pos(v.Vfl / Math.max(v.Ifl, 1e-3), 10); return end(['* Supply output resistance', 'Vs in 0 DC ' + n(v.Vnl), 'Rout in out ' + n(Rint), 'RL out 0 ' + n(RL), '.op', '.dc Vs 0 ' + n(v.Vnl) + ' ' + n(v.Vnl / 12)]); },
-
-    /* ---------- 8. Transistors ---------- */
-    bjtfix: function (v) { return end(['* BJT fixed bias', 'Vcc vcc 0 DC ' + n(v.Vcc), 'Rb vcc b ' + n(v.Rb), 'Rc vcc c ' + n(v.Rc), 'Q1 c b 0 QN', QN + n(v.beta) + ')', '.op', '.dc Vcc 0 ' + n(v.Vcc) + ' ' + n(v.Vcc / 24)]); },
-    bjtvd: function (v) { return end(['* BJT voltage-divider bias', 'Vcc vcc 0 DC ' + n(v.Vcc), 'R1 vcc b ' + n(v.R1), 'R2 b 0 ' + n(v.R2), 'Rc vcc c ' + n(v.Rc), 'Re e 0 ' + n(v.Re), 'Q1 c b e QN', QN + n(v.beta) + ')', '.op', '.dc Vcc 0 ' + n(v.Vcc) + ' ' + n(v.Vcc / 24)]); },
-    bjtsw: function (v, r) { var Rc = pos(5 / Math.max(v.Ic, 1e-4), 50); return end(['* BJT as a switch', 'Vcc vcc 0 DC 5', 'Vin in 0 PULSE(0 ' + n(v.Vin) + ' 0 1u 1u 1m 2m)', 'Rb in b ' + n(pos(r.Rstd || r.Rb, 4700)), 'Rc vcc c ' + n(Rc), 'Q1 c b 0 QN', QN + n(v.beta) + ')', '.tran 10u 4m']); },
-    ef: function (v) { return end(['* Emitter follower', 'Vcc vcc 0 DC 12', 'Vin in 0 DC ' + n(v.Vb), 'Q1 vcc in e QN', 'Re e 0 ' + n(v.Re), QN + n(v.beta) + ')', '.op', '.dc Vin 0 ' + n(Math.max(v.Vb * 2, 1)) + ' ' + n(Math.max(v.Vb * 2, 1) / 40)]); },
-    ce: function (v) { var Ic = pos(v.Ic, 1e-3), Rb = pos((12 - 0.7) / (Ic / 100), 100000); return end(['* Common-emitter amplifier', 'Vcc vcc 0 DC 12', 'Vin in 0 SIN(0 5m 1k) AC 1', 'Cin in b 10u', 'Rb vcc b ' + n(Rb), 'Rc vcc c ' + n(v.Rc), 'Q1 c b e QN', 'Re e 0 ' + n(Math.max(v.Re, 1e-3)), 'Cout c out 10u', 'RL out 0 ' + n(v.RL), QN + '100)', '.op', '.tran 10u 3m', '.ac dec 20 10 1meg']); },
-    nmos: function (v) { return end(['* NMOS common-source bias', 'Vdd vdd 0 DC ' + n(v.Vdd), 'Vg g 0 DC ' + n(v.Vgs), 'Rd vdd d ' + n(v.Rd), 'M1 d g 0 0 NM W=20u L=1u', '.model NM NMOS(Vto=' + n(v.Vto) + ' Kp=' + n(Math.max(v.K, 1e-6) * 2) + ' Lambda=0.02)', '.op', '.dc Vg 0 ' + n(Math.max(v.Vgs * 1.5, 1)) + ' 0.05']); },
-    mossw: function (v) { var T = 1 / v.f; return end(['* MOSFET switching (low-side switch)', 'Vbus bus 0 DC ' + n(v.Vbus), 'Vg g 0 PULSE(0 10 0 ' + n(v.tsw) + ' ' + n(v.tsw) + ' ' + n(T / 2) + ' ' + n(T) + ')', 'RL bus d ' + n(pos(v.Vbus / Math.max(v.Id, 0.1), 5)), 'M1 d g 0 0 NM W=1m L=1u', '.model NM NMOS(Vto=3 Kp=50m Lambda=0.01)', '.tran ' + n(T / 200) + ' ' + n(3 * T)]); },
-    relay: function (v, r) { return end(['* Relay driver', 'Vcc vcc 0 DC ' + n(v.Vcc), 'Vin in 0 PULSE(0 ' + n(v.Vin) + ' 0 1u 1u 5m 10m)', 'Rb in b ' + n(pos(r.Rb, 4700)), 'RCOIL vcc c ' + n(v.Rcoil), 'Lcoil c c2 100m', 'Q1 c2 b 0 QN', 'D1 c2 vcc DX', QN + n(v.beta) + ')', DX, '.tran 50u 20m']); },
-    gm: function (v) { return end(['* Transistor biased at Ic = ' + n(v.Ic) + ' A', 'Vcc vcc 0 DC 12', 'Ib 0 b DC ' + n(v.Ic / v.beta), 'Rc vcc c ' + n(pos(6 / Math.max(v.Ic, 1e-5), 3000)), 'Q1 c b 0 QN', QN + n(v.beta) + ')', '.op']); },
-    mirror: function (v) { var m = cl(v.ratio, 1, 5); return end(['* BJT current mirror', 'Vcc vcc 0 DC ' + n(v.Vcc), 'R1 vcc c1 ' + n(v.Rref), 'Q1 c1 c1 0 QN', 'Q2 out c1 0 QN', 'R2 vcc out ' + n(pos(v.Rref / m, 1000)), QN + n(v.beta) + ')', '.op', '.dc Vcc 0 ' + n(v.Vcc) + ' ' + n(v.Vcc / 24)]); },
-
-    /* ---------- 9. Op-amps ---------- */
-    inv: function (v) { return end(['* Inverting amplifier', 'Vin in 0 DC ' + n(v.Vin), 'R1 in inv ' + n(v.Rin), 'Rf inv out ' + n(v.Rf), 'E1 out 0 0 inv 100000', '.op', '.dc Vin -1 1 0.1']); },
-    noninv: function (v) { return end(['* Non-inverting amplifier', 'Vin in 0 DC ' + n(v.Vin), 'Rf out inv ' + n(v.Rf), 'Rg inv 0 ' + n(v.R1), 'E1 out 0 in inv 100000', '.op', '.dc Vin -1 1 0.1']); },
-    sum: function (v) { return end(['* Summing amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'V3 c 0 DC ' + n(v.V3), 'R1 a inv ' + n(v.R1), 'R2 b inv ' + n(v.R2), 'R3 c inv ' + n(v.R3), 'Rf inv out ' + n(v.Rf), 'E1 out 0 0 inv 100000', '.op']); },
-    diffamp: function (v) { return end(['* Difference amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'R1 a inv ' + n(v.R1), 'Rf inv out ' + n(v.Rf), 'R3 b np ' + n(v.R1), 'R4 np 0 ' + n(v.Rf), 'E1 out 0 np inv 100000', '.op']); },
-    intg: function (v) { var tau = v.R * v.C; return end(['* Op-amp integrator', 'Vin in 0 PULSE(-' + n(v.Vin) + ' ' + n(v.Vin) + ' 0 1n 1n ' + n(2 * tau) + ' ' + n(4 * tau) + ')', 'R1 in inv ' + n(v.R), 'C1 inv out ' + n(v.C), 'Rf inv out 10meg', 'E1 out 0 0 inv 100000', tr(8 * tau)]); },
-    diffr: function (v) { var tau = v.R * v.C; return end(['* Op-amp differentiator', 'Vin in 0 PWL(0 0 ' + n(10 * tau) + ' 1 ' + n(20 * tau) + ' 0 ' + n(30 * tau) + ' 1 ' + n(40 * tau) + ' 0)', 'Rs in x 100', 'C1 x inv ' + n(v.C), 'Rf inv out ' + n(v.R), 'E1 out 0 0 inv 100000', tr(40 * tau)]); },
-    inamp: function (v) { return end(['* Instrumentation amplifier (3 op-amps)', 'V1 a 0 DC ' + n(v.Vd / 2), 'V2 b 0 DC -' + n(v.Vd / 2), 'Rg n1 n2 ' + n(v.Rg), 'R1a o1 n1 ' + n(v.R1), 'R1b n2 o2 ' + n(v.R1), 'E1 o1 0 a n1 100000', 'E2 o2 0 b n2 100000', 'R2a o1 m1 ' + n(v.R2), 'R3a m1 out ' + n(v.R3), 'R2b o2 m2 ' + n(v.R2), 'R3b m2 0 ' + n(v.R3), 'E3 out 0 m2 m1 100000', '.op']); },
-    gbw: function (v) { var A = Math.max(v.Av, 1.01); return end(['* Non-inverting op-amp stage, closed-loop gain ' + n(A), 'Vin in 0 AC 1', 'Rf out inv ' + n(1000 * (A - 1)), 'Rg inv 0 1k', 'E1 out 0 in inv 100000', '.ac dec 50 ' + n(v.GBW / A / 100) + ' ' + n(v.GBW)]); },
-    slew: function (v) { return end(['* Op-amp follower driven by a fast sine', 'Vin in 0 SIN(0 ' + n(v.Vp) + ' ' + n(v.f) + ')', 'E1 out 0 in out 100000', 'RL out 0 10k', tr(rpk(v.f, 3))]); },
-    dbcalc: function (v) { var A = pos(v.Vout / Math.max(v.Vin, 1e-9), 10); return end(['* Amplifier with voltage gain ' + n(A), 'Vin in 0 DC ' + n(v.Vin), 'E1 out 0 in 0 ' + n(A), 'RL out 0 1k', '.op', '.dc Vin 0 ' + n(v.Vin * 2) + ' ' + n(v.Vin / 5)]); },
-
-    /* ---------- 10. 555 & oscillators ---------- */
-    t555a: function (v, r) { var T = pos(r.T, 1); return end(['* 555 astable', 'VCC vcc 0 DC 5', 'X1 0 trig out vcc ctrl trig disch vcc NE555', 'R1 vcc disch ' + n(v.R1), 'R2 disch trig ' + n(v.R2), 'C1 trig 0 ' + n(v.C) + ' IC=0', 'C2 ctrl 0 10n', 'R_led out led_anode 330', 'D_led led_anode 0 RED_LED', '.model RED_LED D(Is=1e-19 N=1.6 Rs=2.5 Cjo=20p)', tr(4 * T, T / 400) + ' uic']); },
-    t555m: function (v, r) { var T = pos(r.T, 1e-3); return end(['* 555 monostable (one-shot)', 'VCC vcc 0 DC ' + n(v.Vcc), 'Vtrg tin 0 PULSE(' + n(v.Vcc) + ' 0 ' + n(T / 5) + ' 1u 1u ' + n(T / 20) + ' ' + n(T * 10) + ')', 'Ct tin trig 10n', 'Rp vcc trig 100k', 'X1 0 trig out vcc ctrl dis dis vcc NE555', 'Rt vcc dis ' + n(v.R), 'Ctm dis 0 ' + n(v.C) + ' IC=0', 'Cc ctrl 0 10n', 'Rl out 0 10k', tr(T * 3, T / 400) + ' uic']); },
-    t555d: function (v, r) { var T = pos(r.T, 1e-3), R1 = pos(r.R1, 1000), R2 = pos(r.R2, 10000); return end(['* 555 astable (designed)', 'VCC vcc 0 DC 5', 'X1 0 trig out vcc ctrl trig disch vcc NE555', 'R1 vcc disch ' + n(R1), 'R2 disch trig ' + n(R2), 'C1 trig 0 ' + n(v.C) + ' IC=0', 'C2 ctrl 0 10n', 'R_led out led_anode 330', 'D_led led_anode 0 RED_LED', '.model RED_LED D(Is=1e-19 N=1.6 Rs=2.5 Cjo=20p)', tr(5 * T, T / 400) + ' uic']); },
-    phaseosc: function (v) { return end(['* RC phase-shift network (3 sections), driven by a sine at f0', 'V1 in 0 AC 1', 'C1 in a ' + n(v.C), 'R1 a 0 ' + n(v.R), 'C2 a b ' + n(v.C), 'R2 b 0 ' + n(v.R), 'C3 b out ' + n(v.C), 'R3 out 0 ' + n(v.R), '.ac dec 100 ' + n(1 / (2 * Math.PI * 2.45 * v.R * v.C) / 20) + ' ' + n(1 / (2 * Math.PI * 2.45 * v.R * v.C) * 20)]); },
-    colpitts: function (v, r) { var f = pos(r.f, 1e6); return end(['* Colpitts LC tank (series C1-C2, kicked by a current pulse)', 'I1 0 a PULSE(0 1m 0 1n 1n ' + n(0.05 / f) + ' 1)', 'L1 a 0 ' + n(v.L), 'C1 a m ' + n(v.C1), 'C2 m 0 ' + n(v.C2), 'Rp a 0 100k', tr(15 / f, 1 / f / 100)]); }
+  /* ======================================================= 3. Capacitors & inductors ======================================================= */
+  B.capser = function (v, r) {
+    var Ct = pos(r.Ct, 6e-6), T = 5 * 100 * Ct, o = { ic: 0, vpk: v.V };
+    return end(['* Capacitors in series charged from a DC source (1 Mohm balancing resistors keep every node defined)', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100', CAP('C1', 'a', 'b', v.C1, o), CAP('C2', 'b', 'c', v.C2, o), CAP('C3', 'c', '0', v.C3, o),
+      'Rb1 a b 1meg', 'Rb2 b c 1meg', 'Rb3 c 0 1meg', '* @out c', '* @load Rs', tr(T) + ' uic']);
+  };
+  B.cappar = function (v, r) {
+    var Ct = pos(r.Ct, 8e-5), T = 5 * 100 * Ct, o = { ic: 0, vpk: v.V };
+    return end(['* Capacitors in parallel charged from a DC source', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100', CAP('C1', 'a', '0', v.C1, o), CAP('C2', 'a', '0', v.C2, o), CAP('C3', 'a', '0', v.C3, o), '* @out a', '* @load Rs', tr(T) + ' uic']);
+  };
+  B.capQ = function (v) { var T = 5 * 100 * v.C; return end(['* Capacitor charged to V through 100 ohm', 'V1 in 0 DC ' + n(v.V), 'R1 in a 100', CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.V }), '* @out a', '* @load R1', tr(T) + ' uic']); };
+  B.capdiel = function (v, r) {
+    var C = pos(r.C, 1e-9), R = 1000, T = 5 * R * C;
+    return end(['* Parallel-plate capacitor (C from the plate geometry) charged by a pulse', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R), CAP('C1', 'a', '0', C, { vpk: 5, f: 1 / (2 * T) }), '* @out a', '* @load R1', tr(2 * T)]);
+  };
+  B.indser = function (v, r) {
+    var Lt = pos(r.Lt, 0.079), R = 10, I = Math.min(pos(v.I, 0.5), 0.9), T = 5 * Lt / R;
+    return end(['* Inductors in series, current ' + n(I) + ' A (kept below 1 A so no inductor is overloaded)', 'V1 in 0 PULSE(0 ' + n(I * R) + ' 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R), IND('L1', 'a', 'b', v.L1), IND('L2', 'b', 'c', v.L2), IND('L3', 'c', '0', v.L3), '* @out a', '* @load R1', tr(2 * T)]);
+  };
+  B.indpar = function (v, r) {
+    var Leq = pos(r.Lt, 6e-3), dI = pos(v.dI, 1000), Ipk = 0.9, T = Ipk / dI;
+    return end(['* Inductors in parallel fed by a current ramp of ' + n(dI) + ' A/s: voltage = Leq x dI/dt (coil resistance 0.1 ohm each)', 'I1 0 a PWL(0 0 ' + n(T) + ' ' + n(Ipk) + ' ' + n(T * 1.5) + ' ' + n(Ipk) + ')',
+      IND('L1', 'a', 'l1', v.L1), 'Rl1 l1 0 0.1', IND('L2', 'a', 'l2', v.L2), 'Rl2 l2 0 0.1', IND('L3', 'a', 'l3', v.L3), 'Rl3 l3 0 0.1', '* @out a', '* @load Rl1', tr(T * 1.5)]);
+  };
+  B.indE = function (v) {
+    var R = 10, L = pos(v.L, 0.1), T = 5 * L / R;
+    return end(['* Inductor energised to ' + n(v.I) + ' A through a resistor (pulse source, so the inductor is never a DC short)', 'V1 in 0 PULSE(0 ' + n(v.I * R) + ' 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R), IND('L1', 'a', '0', L), '* @out a', '* @load R1', tr(2 * T)]);
+  };
+  B.indcoil = function (v, r) {
+    var L = pos(r.L, 1e-3), R = 100, T = 5 * L / R;
+    return end(['* Solenoid (L from its geometry) with 100 ohm winding / series resistance on a pulse', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R), IND('L1', 'a', '0', L), '* @out a', '* @load R1', tr(2 * T)]);
   };
 
-  /* Schmitt trigger: build it with a real comparator-style E source and a limiter so the SPICE file solves */
-  B.schmitt = function (v) {
-    var k = cl(v.R2 / (v.R1 + v.R2), 0.01, 0.99);
-    return end(['* Inverting Schmitt trigger, Vsat = ' + n(v.Vsat) + ' V', 'Vin in 0 SIN(0 ' + n(Math.max(v.Vsat * 0.9, 1)) + ' 1k)', 'Vsat vs 0 DC ' + n(v.Vsat), 'Vneg vn 0 DC -' + n(v.Vsat),
-      'E1 x 0 np in 1000', 'D1 x vs DX', 'D2 vn x DX', 'Rx x out 10', 'R1 out np ' + n(v.R1), 'R2 np 0 ' + n(v.R2), 'Rl out 0 100k', DX, '.tran 5u 3m']);
+  /* ======================================================= 4. RC & RL transient ======================================================= */
+  B.rcchg = function (v) { var T = 5 * v.R * v.C; return end(['* RC charging', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: 0, vpk: v.Vs }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.rcdis = function (v) { var T = 5 * v.R * v.C; return end(['* RC discharging from V0', 'R1 out 0 ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: v.V0, vpk: v.V0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.rcdelay = function (v, r) {
+    var tau = v.R * v.C, T = 5 * tau, Vth = cl(v.Vth, 0.05, Math.max(v.Vs * 0.95, 0.06));
+    return end(['* RC time delay: when the capacitor reaches Vth the switch S1 turns the LED on', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: 0, vpk: v.Vs }), 'Vref ref 0 DC ' + n(Vth),
+      'S1 in la out ref SWD', 'Rled la d ' + n(Math.max(100, (v.Vs - 2) / 0.01)), LEDP('D1', 'd', '0', 2, 0.01), ledmod(2, 0.01), '.model SWD SW(Vt=0 Vh=0.01 Ron=1 Roff=10meg)', '* @out out', '* @load R1', tr(T) + ' uic']);
   };
+  B.rctau = function (v) { var T = 10 * v.R * v.C; return end(['* RC square-wave response (tau = RC)', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(5 * v.R * v.C) + ' ' + n(10 * v.R * v.C) + ')', 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { vpk: 5, f: 1 / T }), '* @out out', '* @load R1', tr(T)]); };
+  B.rlrise = function (v) { var I = v.Vs / v.R, T = 5 * v.L / v.R; return end(['* RL current rise' + (I > 1 ? ' (note: more than 1 A at DC overloads an inductor)' : ''), 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.rldecay = function (v) { var T = 5 * v.L / v.R; return end(['* RL current decay from I0 (the inductor discharges through R)', 'R1 out 0 ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: v.I0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.rltime = function (v) { var T = 5 * v.L / v.R; return end(['* RL: time to reach a current (plot i(L1))', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.ccharge = function (v, r) { var T = pos(r.t, 1); return end(['* Constant-current capacitor charge (1 Mohm leakage)', 'I1 0 a DC ' + n(v.I), CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.dV * 1.3 }), 'Rleak a 0 1meg', '* @out a', '* @load Rleak', tr(T * 1.2) + ' uic']); };
+
+  /* ======================================================= 5. AC circuits ======================================================= */
+  B.xc = function (v, r) {
+    var X = pos(r.Xc, 1000), vpk = v.V * SQ2, off = polBias(v.C, vpk);
+    return end(['* Capacitive reactance: a capacitor on an AC source (small sense resistor)', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'Rs in a ' + n(X / 1000), CAP('C1', 'a', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out a', '* @load Rs', tr(per(v.f, 3))]);
+  };
+  B.xl = function (v, r) {
+    var X = pos(r.XL, 100), vpk = v.V * SQ2;
+    return end(['* Inductive reactance: an inductor on an AC source (small sense resistor)', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'Rs in a ' + n(X / 1000), IND('L1', 'a', '0', v.L), '* @out a', '* @load Rs', tr(per(v.f, 3))]);
+  };
+  B.zrl = function (v) { var vpk = v.V * SQ2; return end(['* Series R-L', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), IND('L1', 'a', '0', v.L), '* @out a', '* @load R1', tr(per(v.f, 3))]); };
+  B.zrc = function (v) { var vpk = v.V * SQ2, off = polBias(v.C, vpk); return end(['* Series R-C', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), CAP('C1', 'a', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out a', '* @load R1', tr(per(v.f, 3))]); };
+  B.zrlc = function (v, r) {
+    var vpk = v.V * SQ2, off = polBias(v.C, vpk), Q = Math.max(2, pos(r.Q, 1));
+    return end(['* Series R-L-C', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), IND('L1', 'a', 'b', v.L), CAP('C1', 'b', '0', v.C, { vpk: (vpk + off) * Q, f: v.f }), '* @out b', '* @load R1', tr(per(v.f, 4)), acAround(pos(r.f0, v.f), v.f)]);
+  };
+  B.prlc = function (v, r) {
+    var vpk = v.V * SQ2, XL = pos(2 * Math.PI * v.f * v.L, 10);
+    return end(['* Parallel R-L-C (coil resistance 2 % of its reactance)', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'R1 in 0 ' + n(v.R), IND('L1', 'in', 'l1', v.L), 'Rcoil l1 0 ' + n(XL * 0.02), CAP('C1', 'in', '0', v.C, { vpk: vpk, f: v.f }), '* @out in', '* @load R1', tr(per(v.f, 3))]);
+  };
+  B.acpower = function (v) {
+    var Z = v.V / pos(v.I, 1), pf = cl(v.pf, 0.05, 1), phi = Math.acos(pf), R = Z * Math.cos(phi), X = Z * Math.sin(phi);
+    return end(['* Load with power factor ' + n(pf) + ' (resistor + inductor in series) on 50 Hz', 'V1 in 0 ' + sin(v.V * SQ2, 50) + ' AC ' + n(v.V), 'R1 in a ' + n(R), IND('L1', 'a', '0', Math.max(X, 1e-3) / (2 * Math.PI * 50)), '* @out a', '* @load R1', '.tran 0.2m 60m']);
+  };
+  B.pfc = function (v, r) {
+    /* a scaled-down copy keeps the correction capacitor below 4.7 uF (a film capacitor) - the power factors are identical */
+    var C = pos(r.C, 8e-5), k = Math.min(1, 4.5e-6 / C), P = v.P * k, Cs = C * k, Z = v.V * v.V / P, pf1 = cl(v.pf1, 0.05, 1), phi = Math.acos(pf1), R = Z * Math.cos(phi), X = Z * Math.sin(phi), w = 2 * Math.PI * v.f, Vp = v.V * SQ2;
+    return end(['* Inductive load (' + n(P) + ' W copy of the ' + n(v.P) + ' W load, pf ' + n(pf1) + ') + correction capacitor Ccorr, switched by RSW1', 'V1 in 0 ' + sin(Vp, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(R), IND('L1', 'a', '0', Math.max(X, 1e-3) / w), 'RSW1 in cc 1m', CAP('Ccorr', 'cc', '0', Cs, { vpk: Vp, f: v.f }), '* @out in', '* @load R1', tr(3 / v.f)]);
+  };
+  B.rms = function (v) { return end(['* Sine wave, peak ' + n(v.Vp), 'V1 in 0 ' + sin(v.Vp, 50) + ' AC ' + n(v.Vp / SQ2), 'R1 in 0 1k', '* @out in', '* @load R1', '.tran 0.1m 60m']); };
+  B.xfmr = function (v) {
+    var q = xratio(v.Np / pos(v.Ns, 1)), Vsec = v.Vp * q[1] / q[0], RL = pos(Vsec / pos(v.Is, 1), 10);
+    return end(['* Transformer ' + q[0] + ':' + q[1] + ' (the nearest ratio the simulator has to ' + n(v.Np) + ':' + n(v.Ns) + ' turns) with a load drawing ' + n(v.Is) + ' A', 'V1 in 0 ' + sin(v.Vp * SQ2, 50) + ' AC ' + n(v.Vp), 'XT1 in 0 out 0 XFMR_' + q[0] + 'TO' + q[1], 'RL out 0 ' + n(RL), '* @out out', '* @load RL', '.tran 0.2m 60m']);
+  };
+  B.capdiv = function (v) {
+    var m = Math.max(v.C1, v.C2), s = m < 4.69e-6 ? 1 : Math.pow(10, -Math.ceil(Math.log(m / 4.69e-6) / Math.LN10)), vpk = v.Vin * SQ2;
+    return end(['* Capacitive divider' + (s < 1 ? ' (both capacitors scaled by ' + n(s) + ' so they are film capacitors: the ratio is identical)' : ''), 'V1 in 0 ' + sin(vpk, 1000) + ' AC ' + n(v.Vin), CAP('C1', 'in', 'out', v.C1 * s, { vpk: vpk, f: 1000 }), CAP('C2', 'out', '0', v.C2 * s, { vpk: vpk, f: 1000 }), 'Rb out 0 10meg', '* @out out', '* @load Rb', '.tran 20u 3m']);
+  };
+  B.freqper = function (v) { return end(['* Sine wave at ' + n(v.f) + ' Hz across a resistor', 'V1 in 0 ' + sin(5, v.f) + ' AC 3.5355', 'R1 in 0 1k', '* @out in', '* @load R1', tr(per(v.f, 3))]); };
+  B.threeph = function (v) {
+    var Vph = v.VL / Math.sqrt(3), Vp = Vph * SQ2, Z = pos(Vph / pos(v.IL, 1), 10), pf = cl(v.pf, 0.05, 1), phi = Math.acos(pf), R = Z * pf, X = Z * Math.sin(phi), L = Math.max(X, 1e-3) / (2 * Math.PI * 50);
+    return end(['* Three-phase star load, VL = ' + n(v.VL) + ' V, each phase R + L (pf ' + n(pf) + ')', 'Va a 0 SIN(0 ' + n(Vp) + ' 50 0 0 0)', 'Vb b 0 SIN(0 ' + n(Vp) + ' 50 0 0 -120)', 'Vc c 0 SIN(0 ' + n(Vp) + ' 50 0 0 -240)',
+      'Ra a ax ' + n(R), IND('La', 'ax', 'nn', L), 'Rb b bx ' + n(R), IND('Lb', 'bx', 'nn', L), 'Rc c cx ' + n(R), IND('Lc', 'cx', 'nn', L), 'Rn nn 0 1meg', '* @out nn', '* @load Ra', '.tran 0.2m 60m']);
+  };
+
+  /* ======================================================= 6. Filters & resonance ======================================================= */
+  B.rclp = function (v, r) {
+    var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2, off = polBias(v.C, vpk);
+    return end(['* RC low-pass', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.Vin), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]);
+  };
+  B.rchp = function (v, r) {
+    var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2, off = polBias(v.C, vpk);
+    return end(['* RC high-pass', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.Vin), CAP('C1', 'in', 'out', v.C, { vpk: vpk + off, f: v.f }), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]);
+  };
+  B.rllp = function (v, r) { var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2; return end(['* RL low-pass', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.Vin), IND('L1', 'in', 'out', v.L), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]); };
+  B.rlhp = function (v, r) { var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2; return end(['* RL high-pass', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.Vin), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]); };
+  B.rlcbp = function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Series RLC band-pass (output across R)', 'V1 in 0 AC 1', IND('L1', 'in', 'a', v.L), CAP('C1', 'a', 'out', v.C, {}), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); };
+  B.lclp = function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Second-order LC low-pass with load RL', 'V1 in 0 AC 1', IND('L1', 'in', 'out', v.L), CAP('C1', 'out', '0', v.C, {}), 'RL out 0 ' + n(v.RL), '* @out out', '* @load RL', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); };
+  B.actlp = function (v, r) { var fc = pos(r.fc, 1000); return end(['* Active inverting low-pass (op-amp)', 'Vin in 0 AC 1', 'R1 in inv ' + n(v.R1), 'Rf inv out ' + n(v.R2), CAP('Cf', 'inv', 'out', v.C, {}), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.ac dec 50 ' + n(fc / 100) + ' ' + n(fc * 100)]); };
+  B.acthp = function (v, r) { var fc = pos(r.fc, 1000); return end(['* Active inverting high-pass (op-amp)', 'Vin in 0 AC 1', CAP('C1', 'in', 'a', v.C, {}), 'R1 a inv ' + n(v.R1), 'Rf inv out ' + n(v.R2), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.ac dec 50 ' + n(fc / 100) + ' ' + n(fc * 100)]); };
+  B.wien = function (v, r) {
+    var f0 = pos(r.f0, 1000);
+    return end(['* Wien bridge: the R-C network (gain 1/3 at f0) and a non-inverting op-amp stage with Rf = 2 x Rg (gain 3): loop gain = 1 at f0', 'V1 in 0 AC 1', 'R1 in a ' + n(v.R), CAP('C1', 'a', 'out', v.C, {}), 'R2 out 0 ' + n(v.R), CAP('C2', 'out', '0', v.C, {}),
+      'E1 amp 0 out inv 100000', 'Rf amp inv ' + n(2 * v.Rg), 'Rg inv 0 ' + n(v.Rg), 'RL amp 0 10k', '* @out out', '* @load R1', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]);
+  };
+  B.twint = function (v, r) {
+    var R = v.R, C = v.C, f0 = 1 / (2 * Math.PI * R * C);
+    return end(['* Twin-T notch filter (series R-R-2C and C-C-R/2)', 'V1 in 0 AC 1', 'R1 in a ' + n(R), 'R2 a out ' + n(R), CAP('C3', 'a', '0', 2 * C, {}), CAP('C1', 'in', 'b', C, {}), CAP('C2', 'b', 'out', C, {}), 'R3 b 0 ' + n(R / 2), 'R4 out 0 1meg', '* @out out', '* @load R4', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]);
+  };
+  B.sallen = function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Sallen-Key low-pass, op-amp as a unity-gain follower', 'Vin in 0 AC 1', 'R1 in a ' + n(v.R1), 'R2 a b ' + n(v.R2), CAP('C1', 'a', 'out', v.C1, {}), CAP('C2', 'b', '0', v.C2, {}), 'E1 out 0 b out 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.ac dec 50 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); };
+
+  /* ======================================================= 7. Rectifiers & power ======================================================= */
+  B.hwr = function (v) {
+    var vpk = v.Vrms * SQ2;
+    return end(['* Half-wave rectifier (diode drop ' + n(v.Vf) + ' V at the peak current)', 'V1 in 0 ' + sin(vpk, 50) + ' AC ' + n(v.Vrms), 'D1 in out DR', 'R1 out 0 ' + n(v.RL), dmod('DR', v.Vf, vpk / v.RL), '* @out out', '* @load R1', '.tran 0.1m 60m']);
+  };
+  B.fwr = function (v) {
+    var vpk = v.Vrms * SQ2, f = pos(v.f, 50);
+    return end(['* Full-wave bridge rectifier (4 diodes)', 'V1 a b ' + sin(vpk, f) + ' AC ' + n(v.Vrms), 'R1 b 0 1meg', 'D1 a p DR', 'D2 b p DR', 'D3 0 a DR', 'D4 0 b DR', 'R2 p 0 ' + n(v.RL), dmod('DR', v.Vf, vpk / v.RL), '* @out p', '* @load R2', tr(3 / f, 0.1e-3)]);
+  };
+  B.fwrc = function (v) {
+    var f = pos(v.f, 50), Rsrc = Math.max(0.5, v.Vp / 8);
+    return end(['* Bridge rectifier + reservoir capacitor (Rsrc = transformer winding resistance, limits the charging pulses)', 'V1 s b ' + sin(v.Vp, f), 'Rsrc s a ' + n(Rsrc), 'R1 b 0 1meg', 'D1 a p DX', 'D2 b p DX', 'D3 0 a DX', 'D4 0 b DX', CAP('C1', 'p', '0', v.C, { vpk: v.Vp, f: 2 * f }), 'R2 p 0 ' + n(v.RL), DX, '* @out p', '* @load R2', tr(5 / f, 0.1e-3)]);
+  };
+  B.clip = function (v) {
+    var Vp = v.Vp, Ic = Math.max((Vp - v.Vb - v.Vf) / 1000, 1e-4);
+    return end(['* Biased diode clipper', 'V1 in 0 ' + sin(Vp, 1000) + ' AC ' + n(Vp / SQ2), 'Vb ref 0 DC ' + n(v.Vb), 'R1 in out 1k', 'D1 out ref DC1', dmod('DC1', v.Vf, Ic, 1), '* @out out', '* @load R1', '.tran 5u 3m']);
+  };
+  B.dbl = function (v) {
+    var vpk = v.Vrms * SQ2, Rsrc = Math.max(1, vpk / 8);
+    return end(['* Voltage doubler (Rsrc = transformer winding resistance)', 'V1 s 0 ' + sin(vpk, 50) + ' AC ' + n(v.Vrms), 'Rsrc s in ' + n(Rsrc), CAP('C1', 'a', 'in', 100e-6, { vpk: vpk, f: 50 }), 'D1 0 a DD', 'D2 a out DD', CAP('C2', 'out', '0', 100e-6, { vpk: 2 * vpk, f: 50 }), 'R1 out 0 10k', dmod('DD', v.Vf, 1e-3, 1), '* @out out', '* @load R1', '.tran 0.1m 400m']);
+  };
+  B.linreg = function (v) {
+    var Vz = v.Vout + 0.7, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 10), Ib = v.Iout / 100, R1 = Math.max((v.Vin - Vz) / (Ib + 3e-3), 10);
+    return end(['* Linear regulator built from a Zener + series-pass NPN transistor', 'Vin vin 0 DC ' + n(v.Vin), 'R1 vin b ' + n(R1), 'DZ1 0 b ZD', 'Q1 vin b out QN', 'RL out 0 ' + n(R), '.model ZD D(Is=1n N=1 Bv=' + n(Vz) + ' Ibv=1m)', qmod('QN', 100, 0.7, v.Iout), '* @out out', '* @load RL', '.op', dc('Vin', v.Vin, 40)]);
+  };
+  B.buck = function (v, r) {
+    var D = cl(r.D, 0.05, 0.95), T = 1 / v.f, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 5);
+    return end(['* Buck converter (switch driven by PWM, duty ' + n(D * 100) + ' %)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', 'S1 vin sw g 0 SWM', 'D1 0 sw DX', IND('L1', 'sw', 'out', v.L), CAP('C1', 'out', '0', 100e-6, { ic: 0, vpk: v.Vin, f: v.f }), 'RL out 0 ' + n(R), '.model SWM SW(Ron=0.05 Roff=10meg Vt=2.5 Vh=0.1)', DX, '* @out out', '* @load RL', '.tran ' + n(T / 50) + ' ' + n(T * 150) + ' uic']);
+  };
+  B.boost = function (v, r) {
+    var D = cl(r.D, 0.05, 0.9), T = 1 / v.f, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 20);
+    return end(['* Boost converter (switch driven by PWM, duty ' + n(D * 100) + ' %)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', IND('L1', 'vin', 'sw', v.L), 'S1 sw 0 g 0 SWM', 'D1 sw out DX', CAP('C1', 'out', '0', 100e-6, { ic: 0, vpk: v.Vout, f: v.f }), 'RL out 0 ' + n(R), '.model SWM SW(Ron=0.05 Roff=10meg Vt=2.5 Vh=0.1)', DX, '* @out out', '* @load RL', '.tran ' + n(T / 50) + ' ' + n(T * 200) + ' uic']);
+  };
+  B.battrun = function (v) { var Rl = pos(3.6 / Math.max(v.I, 1e-4), 24); return end(['* Battery (3.7 V cell with 0.1 ohm internal resistance) driving a load of ' + n(v.I) + ' A', 'Vb in 0 DC 3.7', 'Rint in out 0.1', 'RL out 0 ' + n(Rl), '* @out out', '* @load RL', '.op']); };
+  B.thermal = function (v) { var R = pos(24 * 24 / Math.max(v.P, 0.1), 10); return end(['* ' + n(v.P) + ' W dissipated in a power resistor on a heat sink', 'V1 in 0 DC 24', 'R1 in 0 ' + n(R), '* @out in', '* @load R1', '.op', dc('V1', 24)]); };
+  B.loadreg = function (v) { var Rint = pos((v.Vnl - v.Vfl) / Math.max(v.Ifl, 1e-3), 0.1), RL = pos(v.Vfl / Math.max(v.Ifl, 1e-3), 10); return end(['* Supply = no-load voltage + output resistance, feeding a load', 'Vs in 0 DC ' + n(v.Vnl), 'Rout in out ' + n(Rint), 'RL out 0 ' + n(RL), '* @out out', '* @load RL', '.op', dc('Vs', v.Vnl)]); };
+
+  /* ======================================================= 8. Transistors ======================================================= */
+  B.bjtfix = function (v, r) { return end(['* BJT fixed bias', 'Vcc vcc 0 DC ' + n(v.Vcc), 'Rb vcc b ' + n(v.Rb), 'Rc vcc c ' + n(v.Rc), 'Q1 c b 0 QN', qmod('QN', v.beta, v.Vbe, pos(r.Ic, 1e-3)), '* @out c', '* @load Rc', '.op', dc('Vcc', v.Vcc, 24)]); };
+  B.bjtvd = function (v, r) { return end(['* BJT voltage-divider bias', 'Vcc vcc 0 DC ' + n(v.Vcc), 'R1 vcc b ' + n(v.R1), 'R2 b 0 ' + n(v.R2), 'Rc vcc c ' + n(v.Rc), 'Re e 0 ' + n(v.Re), 'Q1 c b e QN', qmod('QN', v.beta, v.Vbe, pos(r.Ic, 1e-3)), '* @out c', '* @load Rc', '.op', dc('Vcc', v.Vcc, 24)]); };
+  B.bjtsw = function (v, r) {
+    var Vcc = 5, Rc = pos(Vcc / Math.max(v.Ic, 1e-4), 50);
+    return end(['* BJT as a switch driving a ' + n(v.Ic) + ' A lamp', 'Vcc vcc 0 DC ' + n(Vcc), 'Vin in 0 PULSE(0 ' + n(v.Vin) + ' 0 1u 1u 1m 2m)', 'Rb in b ' + n(pos(r.Rstd || r.Rb, 4700)), BULB('RBULB1', 'vcc', 'c', Rc, Vcc), 'Q1 c b 0 QN', qmod('QN', v.beta, v.Vbe, v.Ic), '* @out c', '* @load RBULB1', '.tran 10u 4m']);
+  };
+  B.ef = function (v, r) {
+    var top = Math.max(v.Vb * 2, 1);
+    return end(['* Emitter follower', 'Vcc vcc 0 DC 12', 'Vin in 0 DC ' + n(v.Vb), 'Q1 vcc in e QN', 'Re e 0 ' + n(v.Re), qmod('QN', v.beta, v.Vbe, pos(r.Ie, 1e-3)), '* @out e', '* @load Re', '.op', dc('Vin', top, 40)]);
+  };
+  B.ce = function (v) {
+    var Ic = pos(v.Ic, 1e-3), Vcc = 12, beta = 100, Ve = 1, Reb = Math.max(Ve / Ic, v.Re), Vb = Ve + 0.7, Id = 10 * Ic / beta, R2 = Vb / Id, R1 = (Vcc - Vb) / (Id + Ic / beta), a;
+    a = ['* Common-emitter amplifier: divider bias, emitter resistor Re not bypassed, the rest bypassed by Ce', 'Vcc vcc 0 DC ' + n(Vcc), 'Vin in 0 SIN(0 5m 1k) AC 1', CAP('Cin', 'b', 'in', 10e-6, {}), 'R1 vcc b ' + n(R1), 'R2 b 0 ' + n(R2), 'Rc vcc c ' + n(v.Rc), 'Q1 c b e QN'];
+    if (v.Re > 1e-3) a.push('Re e x ' + n(v.Re), 'Re2 x 0 ' + n(Math.max(Reb - v.Re, 10)), CAP('Ce', 'x', '0', 100e-6, {})); else a.push('Re2 e 0 ' + n(Reb), CAP('Ce', 'e', '0', 100e-6, {}));
+    a.push(CAP('Cout', 'c', 'out', 10e-6, {}), 'RL out 0 ' + n(v.RL), qmod('QN', beta, 0.7, Ic), '* @out out', '* @load RL', '.op', '.tran 10u 3m', '.ac dec 20 10 1meg');
+    return end(a);
+  };
+  B.nmos = function (v) { var K = Math.max(v.K, 1e-6); return end(['* NMOS common-source bias (Id = K/2 x (Vgs - Vto)^2)', 'Vdd vdd 0 DC ' + n(v.Vdd), 'Vg g 0 DC ' + n(v.Vgs), 'Rd vdd d ' + n(v.Rd), 'M1 d g 0 0 NM W=10u L=1u', '.model NM NMOS(Vto=' + n(v.Vto) + ' Kp=' + n(K / 10) + ' Lambda=0)', '* @out d', '* @load Rd', '.op', '.dc Vg 0 ' + n(Math.max(v.Vgs * 1.5, 1)) + ' 0.05']); };
+  B.mossw = function (v) {
+    var T = 1 / v.f, Ron = pos(v.Rds, 0.02), Kp = 1 / (Ron * 1000 * 7), RL = pos(v.Vbus / Math.max(v.Id, 0.1), 5);
+    return end(['* MOSFET low-side switch (Rds(on) about ' + n(Ron) + ' ohm at Vgs = 10 V)', 'Vbus bus 0 DC ' + n(v.Vbus), 'Vg g 0 PULSE(0 10 0 ' + n(v.tsw) + ' ' + n(v.tsw) + ' ' + n(T / 2) + ' ' + n(T) + ')', 'RL bus d ' + n(RL), 'M1 d g 0 0 NM W=1m L=1u', '.model NM NMOS(Vto=3 Kp=' + n(Kp) + ' Lambda=0)', '* @out d', '* @load RL', '.tran ' + n(T / 200) + ' ' + n(3 * T)]);
+  };
+  B.relay = function (v, r) {
+    var vs = [5, 6, 9, 12, 24], rate = vs.reduce(function (a, b) { return Math.abs(b - v.Vcc) < Math.abs(a - v.Vcc) ? b : a; }), Rl = Math.max(v.Vcc * v.Vcc / 6, 5), Ic = v.Vcc / ({ 5: 70, 6: 100, 9: 225, 12: 400, 24: 1600 })[rate];
+    return end(['* Transistor relay driver: NPN + relay K1 (coil) + flyback diode D1 switching a lamp', 'V1 vcc 0 DC ' + n(v.Vcc), 'VIN in 0 PULSE(0 ' + n(v.Vin) + ' 5m 10u 10u 30m 60m)', 'RB1 in b ' + n(pos(r.Rb, 4700)), 'Q1 c b 0 QN', 'XK1 vcc c vcc lamp nc RELAY_' + rate + 'V', 'D1 c vcc 1N4148', BULB('RBULB1', 'lamp', '0', Rl, v.Vcc), qmod('QN', v.beta, v.Vbe, Ic), '.model 1N4148 D(Is=2.52n N=1.75)', '* @out c', '* @load RBULB1', '.tran 0.1m 120m uic']);
+  };
+  B.gm = function (v) {
+    var Ic = pos(v.Ic, 1e-3), Rb = (12 - 0.7) / (Ic / pos(v.beta, 100));
+    return end(['* Transistor biased at Ic = ' + n(Ic) + ' A (base resistor from 12 V)', 'Vcc vcc 0 DC 12', 'Rb vcc b ' + n(Rb), 'Rc vcc c ' + n(pos(6 / Ic, 3000)), 'Q1 c b 0 QN', qmod('QN', v.beta, 0.7, Ic), '* @out c', '* @load Rc', '.op']);
+  };
+  B.mirror = function (v, r) {
+    var m = cl(Math.round(v.ratio), 1, 4), Iref = pos(r.Iref, 1e-3), Rl = Math.max(v.Vcc / 2 / (m * Iref), 10), a = ['* BJT current mirror, output = ' + m + ' x reference', 'Vcc vcc 0 DC ' + n(v.Vcc), 'R1 vcc c1 ' + n(v.Rref), 'Q1 c1 c1 0 QN'], i;
+    for (i = 0; i < m; i++) a.push('Q' + (i + 2) + ' out c1 0 QN');
+    a.push('RL vcc out ' + n(Rl), qmod('QN', v.beta, v.Vbe, Iref), '* @out out', '* @load RL', '.op', dc('Vcc', v.Vcc, 24)); return end(a);
+  };
+
+  /* ======================================================= 9. Op-amps ======================================================= */
+  B.inv = function (v) { return end(['* Inverting amplifier', 'Vin in 0 DC ' + n(v.Vin), 'R1 in inv ' + n(v.Rin), 'Rf inv out ' + n(v.Rf), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op', '.dc Vin -1 1 0.1']); };
+  B.noninv = function (v) { return end(['* Non-inverting amplifier', 'Vin in 0 DC ' + n(v.Vin), 'Rf out inv ' + n(v.Rf), 'Rg inv 0 ' + n(v.R1), 'E1 out 0 in inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op', '.dc Vin -1 1 0.1']); };
+  B.sum = function (v) { return end(['* Summing amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'V3 c 0 DC ' + n(v.V3), 'R1 a inv ' + n(v.R1), 'R2 b inv ' + n(v.R2), 'R3 c inv ' + n(v.R3), 'Rf inv out ' + n(v.Rf), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']); };
+  B.diffamp = function (v) { return end(['* Difference amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'R1 a inv ' + n(v.R1), 'Rf inv out ' + n(v.Rf), 'R3 b np ' + n(v.R1), 'R4 np 0 ' + n(v.Rf), 'E1 out 0 np inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']); };
+  B.intg = function (v) { var tau = v.R * v.C; return end(['* Op-amp integrator (10 Mohm resistor across C keeps the output from drifting)', 'Vin in 0 PULSE(-' + n(v.Vin) + ' ' + n(v.Vin) + ' 0 1n 1n ' + n(2 * tau) + ' ' + n(4 * tau) + ')', 'R1 in inv ' + n(v.R), CAP('C1', 'inv', 'out', v.C, {}), 'Rf inv out 10meg', 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(8 * tau)]); };
+  B.diffr = function (v) { var tau = v.R * v.C; return end(['* Op-amp differentiator (100 ohm in series with C for stability)', 'Vin in 0 PWL(0 0 ' + n(10 * tau) + ' 1 ' + n(20 * tau) + ' 0 ' + n(30 * tau) + ' 1 ' + n(40 * tau) + ' 0)', 'Rs in x 100', CAP('C1', 'x', 'inv', v.C, {}), 'Rf inv out ' + n(v.R), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(40 * tau)]); };
+  B.schmitt = function (v, r) {
+    var Vup = pos(r.Vup, 1), Vpk = Math.max(2 * Vup + 0.5, 1);
+    return end(['* Inverting Schmitt trigger: op-amp + positive feedback R1/R2 (clamp diodes limit the output to about +/-' + n(v.Vsat) + ' V)', 'Vin in 0 ' + sin(Vpk, 1000) + ' AC 1', 'E1 x 0 np in 500', 'Rx x y 5k', 'Vcp vp 0 DC ' + n(v.Vsat - 0.6), 'Vcn vn 0 DC -' + n(v.Vsat - 0.6), 'D1 y vp DX', 'D2 vn y DX', 'Ro y out 10', 'R1 out np ' + n(v.R1), 'R2 np 0 ' + n(v.R2), 'RL out 0 100k', DX, '* @out out', '* @load RL', '.tran 5u 3m']);
+  };
+  B.inamp = function (v) {
+    return end(['* Instrumentation amplifier (3 op-amps)', 'V1 a 0 DC ' + n(v.Vd / 2), 'V2 b 0 DC -' + n(v.Vd / 2), 'Rg n1 n2 ' + n(v.Rg), 'R1a o1 n1 ' + n(v.R1), 'R1b n2 o2 ' + n(v.R1), 'E1 o1 0 a n1 100000', 'E2 o2 0 b n2 100000',
+      'R2a o2 m1 ' + n(v.R2), 'R3a m1 out ' + n(v.R3), 'R2b o1 m2 ' + n(v.R2), 'R3b m2 0 ' + n(v.R3), 'E3 out 0 m2 m1 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']);
+  };
+  B.gbw = function (v) {
+    var A = Math.max(v.Av, 1.01), Cp = 10e-9, Rp = 1e5 / (2 * Math.PI * Cp * v.GBW);
+    return end(['* Non-inverting stage, closed-loop gain ' + n(A) + '; the op-amp has one pole so its gain-bandwidth product is ' + n(v.GBW) + ' Hz', 'Vin in 0 AC 1', 'Rf out inv ' + n(1000 * (A - 1)), 'Rg inv 0 1k', 'E1 e 0 in inv 100000', 'Rp e x ' + n(Rp), CAP('Cp', 'x', '0', Cp, {}), 'E2 out 0 x 0 1', 'RL out 0 10k', '* @out out', '* @load RL', '.ac dec 50 ' + n(v.GBW / A / 100) + ' ' + n(v.GBW)]);
+  };
+  B.slew = function (v) { return end(['* Op-amp voltage follower driven by a fast sine (check the slew rate with the calculator)', 'Vin in 0 ' + sin(v.Vp, v.f) + ' AC 1', 'E1 out 0 in out 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(per(v.f, 3))]); };
+  B.dbcalc = function (v) {
+    var A = pos(v.Vout / Math.max(v.Vin, 1e-9), 10);
+    if (A >= 1.01) return end(['* Non-inverting amplifier with voltage gain ' + n(A), 'Vin in 0 DC ' + n(v.Vin), 'Rf out inv ' + n(1000 * (A - 1)), 'Rg inv 0 1k', 'E1 out 0 in inv 100000', 'RL out 0 1k', '* @out out', '* @load RL', '.op', '.dc Vin 0 ' + n(v.Vin * 2) + ' ' + n(v.Vin / 5)]);
+    return end(['* Attenuator with voltage gain ' + n(A), 'Vin in 0 DC ' + n(v.Vin), 'R1 in out ' + n(1000 * (1 - A)), 'R2 out 0 ' + n(1000 * A), '* @out out', '* @load R2', '.op', '.dc Vin 0 ' + n(v.Vin * 2) + ' ' + n(v.Vin / 5)]);
+  };
+
+  /* ======================================================= 10. 555 & oscillators ======================================================= */
+  B.t555a = function (v, r) { var T = pos(r.T, 1); return end(['* 555 astable with LED indicator', 'VCC vcc 0 DC 5', 'X1 0 trig out vcc ctrl trig disch vcc NE555', 'R1 vcc disch ' + n(v.R1), 'R2 disch trig ' + n(v.R2), CAP('C1', 'trig', '0', v.C, { ic: 0 }), CAP('C2', 'ctrl', '0', 10e-9, {}), 'R_led out led_anode 330', LEDP('D_led', 'led_anode', '0', 2, 0.01), '.model RED_LED D(Is=1e-19 N=1.6 Rs=2.5 Cjo=20p)', '* @out out', '* @load R_led', tr(4 * T, T / 400) + ' uic']); };
+  B.t555m = function (v, r) {
+    var T = pos(r.T, 1e-3);
+    return end(['* 555 monostable (one-shot)', 'VCC vcc 0 DC ' + n(v.Vcc), 'Vtrg tin 0 PULSE(' + n(v.Vcc) + ' 0 ' + n(T / 5) + ' 1u 1u ' + n(T / 20) + ' ' + n(T * 10) + ')', CAP('Ct', 'tin', 'trig', 10e-9, {}), 'Rp vcc trig 100k', 'X1 0 trig out vcc ctrl dis dis vcc NE555', 'Rt vcc dis ' + n(v.R), CAP('Ctm', 'dis', '0', v.C, { ic: 0 }), CAP('Cc', 'ctrl', '0', 10e-9, {}), 'Rl out 0 10k', '* @out out', '* @load Rl', tr(T * 3, T / 400) + ' uic']);
+  };
+  B.t555d = function (v, r) {
+    var T = pos(r.T, 1e-3), R1 = pos(r.R1, 1000), R2 = pos(r.R2, 10000);
+    return end(['* 555 astable (designed R1, R2) with LED indicator', 'VCC vcc 0 DC 5', 'X1 0 trig out vcc ctrl trig disch vcc NE555', 'R1 vcc disch ' + n(R1), 'R2 disch trig ' + n(R2), CAP('C1', 'trig', '0', v.C, { ic: 0 }), CAP('C2', 'ctrl', '0', 10e-9, {}), 'R_led out led_anode 330', LEDP('D_led', 'led_anode', '0', 2, 0.01), '.model RED_LED D(Is=1e-19 N=1.6 Rs=2.5 Cjo=20p)', '* @out out', '* @load R_led', tr(5 * T, T / 400) + ' uic']);
+  };
+  B.phaseosc = function (v, r) {
+    var f0 = pos(r.f, 1000);
+    return end(['* RC phase-shift oscillator, loop opened for an AC test: 3 RC sections (-180 deg, gain 1/29) + inverting op-amp (gain -29) = loop gain 1 at f0', 'V1 in 0 AC 1', CAP('C1', 'in', 'a', v.C, {}), 'R1 a 0 ' + n(v.R), CAP('C2', 'a', 'b', v.C, {}), 'R2 b 0 ' + n(v.R), CAP('C3', 'b', 'c', v.C, {}), 'R3 c inv ' + n(v.R), 'Rf inv out ' + n(29 * v.R), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]);
+  };
+  B.colpitts = function (v, r) {
+    var f = pos(r.f, 1e6);
+    return end(['* Colpitts LC tank (L with the series pair C1-C2), kicked by a current pulse', 'I1 0 a PULSE(0 1m 0 1n 1n ' + n(0.05 / f) + ' 1)', IND('L1', 'a', '0', v.L), CAP('C1', 'a', 'm', v.C1, {}), CAP('C2', 'm', '0', v.C2, {}), 'Rp a 0 100k', '* @out a', '* @load Rp', tr(15 / f, 1 / f / 100)]);
+  };
+
+  /* ======================================================= which parts each calculator MUST contain ======================================================= */
+  var P = {
+    ohm: 'V R', series: 'V R:3', parallel: 'V R:3', divider: 'V R:2', loadeddiv: 'V R:3', idiv: 'I R:2', wheat: 'V R:4 VM', thev: 'V:2 R:6', mpt: 'V R:2', nodal: 'V:2 R:3', battery: 'V R:2', wire: 'V R:2', r2r: 'V:3 R', deltawye: 'V:2 R:6', energy: 'V BULB',
+    led: 'V R LED', ledser: 'V R LED:2', ledpar: 'V R:2 LED:2', zener: 'V R:2 ZEN', zenrs: 'V R:2 ZEN', drop: 'V R BULB', pot: 'V POT R', diodeP: 'V R D',
+    capser: 'V R C:3', cappar: 'V R C:3', capQ: 'V R C', capdiel: 'V R C', indser: 'V R L:3', indpar: 'I L:3 R:3', indE: 'V R L', indcoil: 'V R L',
+    rcchg: 'V R C', rcdis: 'R C', rcdelay: 'V R C SVC LED', rctau: 'V R C', rlrise: 'V R L', rldecay: 'R L', rltime: 'V R L', ccharge: 'I R C',
+    xc: 'V R C', xl: 'V R L', zrl: 'V R L', zrc: 'V R C', zrlc: 'V R L C', prlc: 'V R:2 L C', acpower: 'V R L', pfc: 'V R L C SW', rms: 'V R', xfmr: 'V XFMR R', capdiv: 'V R C:2', freqper: 'V R', threeph: 'V:3 R:4 L:3',
+    rclp: 'V R C', rchp: 'V R C', rllp: 'V R L', rlhp: 'V R L', rlcbp: 'V R L C', lclp: 'V R L C', actlp: 'V R:3 C OA', acthp: 'V R:3 C OA', wien: 'V R:4 C:2 OA', twint: 'V R:4 C:3', sallen: 'V R:3 C:2 OA',
+    hwr: 'V D R', fwr: 'V D:4 R:2', fwrc: 'V D:4 R:3 C', clip: 'V D R', dbl: 'V D:2 C:2 R:2', linreg: 'V R:2 ZEN QN', buck: 'V SVC D L C R', boost: 'V SVC D L C R', battrun: 'V R:2', thermal: 'V R', loadreg: 'V R:2',
+    bjtfix: 'V R:2 QN', bjtvd: 'V R:4 QN', bjtsw: 'V R QN BULB', ef: 'V R QN', ce: 'V R:4 C:3 QN', nmos: 'V R MN', mossw: 'V R MN', relay: 'V R QN RLY D BULB', gm: 'V R:2 QN', mirror: 'V R:2 QN:2',
+    inv: 'V R:2 OA', noninv: 'V R:3 OA', sum: 'V:3 R:5 OA', diffamp: 'V:2 R:5 OA', intg: 'V R:3 C OA', diffr: 'V R:3 C OA', schmitt: 'V R:4 OA D:2', inamp: 'V:2 R:7 OA:3', gbw: 'V R:4 C OA:2', slew: 'V R OA', dbcalc: 'V R OA',
+    t555a: 'V R:3 C:2 NE555 LED', t555m: 'V R:3 C:3 NE555', t555d: 'V R:3 C:2 NE555 LED', phaseosc: 'V R:4 C:3 OA', colpitts: 'I L C:2 R'
+  };
+  var PARTS = {};
+  Object.keys(P).forEach(function (id) { PARTS[id] = P[id].split(' ').map(function (s) { var a = s.split(':'); return { t: a[0], n: a[1] ? Number(a[1]) : 1 }; }); });
+  g.CALC_PART_LABEL = { V: 'Voltage source', I: 'Current source', R: 'Resistor', C: 'Capacitor', L: 'Inductor', D: 'Diode', LED: 'LED', ZEN: 'Zener diode', QN: 'NPN transistor', MN: 'NMOS transistor', OA: 'Op-amp', NE555: '555 timer', XFMR: 'Transformer', RLY: 'Relay', POT: 'Potentiometer', BULB: 'Lamp', SVC: 'Voltage-controlled switch', SW: 'Switch', VM: 'Voltmeter' };
+  g.CALC_PARTS = function (id) { return (PARTS[id] || []).map(function (p) { return { t: p.t, n: p.n }; }); };
 
   /* generic fallback: a simple divider so the simulator always shows something */
   function fallback() { return end(['* Sample circuit', 'V1 in 0 DC 10', 'R1 in out 1k', 'R2 out 0 1k', '.op', '.dc V1 0 10 1']); }
@@ -160,57 +384,47 @@
   /* ---------- meters: Ammeter, Voltmeter and DMM (volts, amps, ohms) are added to EVERY sample circuit ----------
      Simulator names:  VAMn = Ammeter (in series)   RVMn = Voltmeter (across a part)
                        RDMMDVn / RDMMAVn = DMM volts DC / AC      VDMMDAn / VDMMAAn = DMM amps DC / AC (in series)
-                       VDMMOHn = DMM ohms (0.4 V test source, the part must be unpowered)  */
-  var METER = /^(VAM|RVM|RDMM|VDMM|IDMM|RMEAS)/i, OUTPREF = ['out', 'vout', 'load', 'y', 'mid', 'p', 'led_anode', 'n2'];
+                       VDMMOHn = DMM ohms (0.4 V test source, the part must be unpowered)
+     A builder can steer the meters with comment lines:   * @out <node>   (Voltmeter node)     * @load <element>   (DMM amps in series with it) */
+  var METER = /^(VAM|RVM|RDMM|VDMM|IDMM|RMEAS)/i;
   function isVal(t) { return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(f|p|n|u|m|k|meg|g|t)?$/i.test(t || ''); }
-  function instrument(net, id) {
-    var L = net.split('\n'), endAt = -1, i, t, k;
+  function numval(t) { var m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(meg|[tgkmunpf])?/i.exec(t || ''); if (!m) return NaN; var s = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 }; return Number(m[1]) * (m[2] ? s[m[2].toLowerCase()] : 1); }
+  function instrument(net) {
+    var L = net.split('\n'), hints = {}, i, t, k, endAt = -1;
+    L = L.filter(function (l) { var m = /^\*\s*@(\w+)\s+(\S+)/.exec(l); if (m) { hints[m[1].toLowerCase()] = m[2]; return false; } return true; });
     for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
     if (endAt < 0) endAt = L.length;
     var add = [], tok = function (l) { return l.trim().split(/\s+/); };
     var isEl = function (l, re) { var x = l.trim(); return x && x.charAt(0) !== '*' && x.charAt(0) !== '.' && re.test(x) && !METER.test(x); };
-    /* the main supply: first voltage source */
     var vi = -1; for (i = 0; i < L.length; i++) if (isEl(L[i], /^V/i)) { vi = i; break; }
     var ac = vi >= 0 && /\b(SIN|AC)\b/i.test(L[vi]);
-    var P = '', N = '0';
-    if (vi >= 0) { t = tok(L[vi]); P = t[1]; N = t[2]; if (P === '0') { P = t[2]; N = '0'; } }
-    /* node use count (not ground, not the supply node) */
-    var cnt = {}, order = [];
-    L.forEach(function (l) { if (!isEl(l, /^[RLCD]/i) && !isEl(l, /^[QMXEGFH]/i)) return; t = tok(l); var np = /^[QM]/i.test(l) ? 4 : (/^[RLCD]/i.test(l) ? 3 : t.length); for (k = 1; k < np && k < t.length; k++) { if (t[k] === '0' || /^[A-Z_]+$/.test(t[k]) && /^ne555|xfmr/i.test(t[k])) continue; if (!(t[k] in cnt)) { cnt[t[k]] = 0; order.push(t[k]); } cnt[t[k]]++; } });
-    var O = null;
-    for (i = 0; i < OUTPREF.length && !O; i++) if (OUTPREF[i] in cnt && OUTPREF[i] !== P) O = OUTPREF[i];
-    if (!O) { var best = 0; order.forEach(function (nm) { if (nm !== P && cnt[nm] > best) { best = cnt[nm]; O = nm; } }); }
-    if (!O) O = P || 'a';
-    /* helper: put a 0 V meter in series with element line `idx` at the terminal that sits on node `nd` */
-    var serial = function (idx, nd, meter, nn) {
-      t = tok(L[idx]); var p = t[1] === nd ? 1 : 2; if (t[p] !== nd) return false;
-      t[p] = nn; L[idx] = t.join(' '); add.push(meter + ' ' + nd + ' ' + nn + ' DC 0'); return true;
-    };
-    var two = function (l) { t = tok(l); return /^[RLCD]/i.test(l.trim()) ? t : null; };
-    var amDone = false, dmDone = false;
-    /* Ammeter: in series with the supply (total current) */
-    if (vi >= 0 && P) { t = tok(L[vi]); var pi2 = t[1] === P ? 1 : 2; t[pi2] = 'sm1'; L[vi] = t.join(' '); add.push('VAM1 sm1 ' + P + ' DC 0'); amDone = true; }
-    /* DMM amps: in series with the load element on the output node (a second measuring point) */
-    var cand = -1, cand2 = -1;
-    for (i = 0; i < L.length; i++) if (isEl(L[i], /^[RLCD]/i)) { t = tok(L[i]); if (t[1] === O || t[2] === O) { if ((t[1] === '0' || t[2] === '0') && cand < 0) cand = i; if (cand2 < 0) cand2 = i; } }
-    if (cand < 0) cand = cand2;
-    var dmName = ac ? 'VDMMAA1' : 'VDMMDA1';
-    if (cand >= 0 && serial(cand, O, dmName, 'dm1')) dmDone = true;
-    if (!amDone) {            /* only current sources: put the Ammeter in the first element too */
-      for (i = 0; i < L.length && !amDone; i++) if (isEl(L[i], /^[RLCD]/i) && i !== cand) { t = tok(L[i]); var nd = t[1] !== '0' ? t[1] : t[2]; if (serial(i, nd, 'VAM1', 'sm1')) amDone = true; }
-      if (!amDone && cand >= 0) { /* single element: Ammeter next to the DMM */ t = tok(L[cand]); }
+    var P1 = '', N1 = '0';
+    if (vi >= 0) { t = tok(L[vi]); P1 = t[1]; N1 = t[2]; if (P1 === '0') { P1 = t[2]; N1 = '0'; } }
+    /* output node: the hint, else a well-known name */
+    var O = hints.out || null;
+    if (!O) { var names = {}; L.forEach(function (l) { if (!isEl(l, /^[RLCDQMXEGS]/i)) return; tok(l).slice(1, 4).forEach(function (x) { names[x] = 1; }); }); ['out', 'vout', 'load', 'y', 'mid', 'p', 'led_anode', 'n2'].some(function (c) { if (names[c] && c !== P1) { O = c; return true; } return false; }); }
+    if (!O) O = P1 || 'a';
+    /* Ammeter in series with the supply */
+    var amDone = false, dmDone = false, dmName = ac ? 'VDMMAA1' : 'VDMMDA1', cand = -1;
+    if (vi >= 0 && P1) { t = tok(L[vi]); var pi2 = t[1] === P1 ? 1 : 2; t[pi2] = 'sm1'; L[vi] = t.join(' '); add.push('VAM1 sm1 ' + P1 + ' DC 0'); amDone = true; }
+    /* DMM amps in series with the load element (hint, else the first R/L/C/D that touches the output node) */
+    var okEl = function (l) { return isEl(l, /^[RLCD]/i) && !/^(RSW|RPB|RBULB|RFAN|RBUZ)/i.test(l.trim()) || isEl(l, /^RBULB/i); };
+    if (hints.load) for (i = 0; i < L.length; i++) if (tok(L[i])[0].toLowerCase() === hints.load.toLowerCase() && okEl(L[i])) { cand = i; break; }
+    if (cand < 0) for (i = 0; i < L.length; i++) if (okEl(L[i])) { t = tok(L[i]); if (t[1] === O || t[2] === O) { cand = i; break; } }
+    var serial = function (idx, nd, meter, nn) { t = tok(L[idx]); var p = t[1] === nd ? 1 : (t[2] === nd ? 2 : 0); if (!p) return false; t[p] = nn; L[idx] = t.join(' '); add.push(meter + ' ' + nd + ' ' + nn + ' DC 0'); return true; };
+    if (cand >= 0) { t = tok(L[cand]); var nd0 = (t[1] !== '0' && (t[1] === O || t[2] === '0')) ? t[1] : (t[2] !== '0' ? t[2] : t[1]); if (serial(cand, nd0, dmName, 'dm1')) dmDone = true; }
+    if (!amDone) {            /* only current sources: put the Ammeter in series with the first suitable element */
+      for (i = 0; i < L.length && !amDone; i++) if (okEl(L[i]) && i !== cand) { t = tok(L[i]); var nd = t[1] !== '0' ? t[1] : t[2]; if (serial(i, nd, 'VAM1', 'sm1')) amDone = true; }
     }
-    if (!dmDone && vi >= 0) { /* no suitable load element: DMM amps beside the Ammeter in the supply path */
-      t = tok(L[vi]); var q = 'sm1'; t[t[1] === 'sm1' ? 1 : 2] = 'dm1'; L[vi] = t.join(' ');
-      add = add.map(function (m) { return m.indexOf('VAM1 sm1 ' + P) === 0 ? 'VAM1 sm1 dm1 DC 0' : m; });
-      add.push(dmName + ' dm1 ' + P + ' DC 0'); dmDone = true;
+    if (!dmDone && amDone && vi >= 0) {   /* no suitable load: DMM amps in the supply path next to the Ammeter (chain V1 - sm1 - VAM1 - dm1 - DMM - supply node) */
+      add = add.map(function (m) { return m.indexOf('VAM1 sm1 ' + P1) === 0 ? 'VAM1 sm1 dm1 DC 0' : m; });
+      add.push(dmName + ' dm1 ' + P1 + ' DC 0'); dmDone = true;
     }
-    /* Voltmeter on the output / load node, DMM volts across the supply */
+    /* Voltmeter on the output node, DMM volts across the supply */
     add.push('RVM1 ' + O + ' 0 10meg');
-    if (vi >= 0 && P) add.push((ac ? 'RDMMAV1 ' : 'RDMMDV1 ') + P + ' ' + N + ' 10meg');
-    else add.push((ac ? 'RDMMAV1 ' : 'RDMMDV1 ') + O + ' 0 10meg');
-    /* DMM ohms: the circuit is powered, so it measures an unpowered copy of the main resistor on its own island */
-    var rv = '1k'; for (i = 0; i < L.length; i++) if (isEl(L[i], /^R/i)) { t = tok(L[i]); if (t.length > 3 && isVal(t[3])) { rv = t[3]; break; } }
+    if (vi >= 0 && P1) add.push((ac ? 'RDMMAV1 ' : 'RDMMDV1 ') + P1 + ' ' + N1 + ' 10meg'); else add.push((ac ? 'RDMMAV1 ' : 'RDMMDV1 ') + O + ' 0 10meg');
+    /* DMM ohms: the circuit is powered, so it measures an unpowered copy of the main resistor (>= 1 ohm) on its own island */
+    var rv = '1k'; for (i = 0; i < L.length; i++) if (isEl(L[i], /^R/i) && !/^(RSW|RPB)/i.test(L[i].trim())) { t = tok(L[i]); if (t.length > 3 && isVal(t[3]) && numval(t[3]) >= 1) { rv = t[3]; break; } }
     add.push('* DMM ohms: reads an unpowered copy of the first resistor (a DMM cannot measure resistance in a powered circuit)', 'VDMMOH1 ohm_a 0 DC 0.4', 'RMEAS1 ohm_a 0 ' + rv);
     var at = endAt; for (i = 0; i < endAt; i++) if (/^\s*\./.test(L[i])) { at = i; break; }   /* meters go above the first .model / .op / .tran line */
     L.splice.apply(L, [at, 0].concat(add));
@@ -221,8 +435,8 @@
   g.CALC_NET = function (id, v, r) {
     var net;
     try { net = (B[id] || fallback)(v || {}, r || {}); } catch (e) { net = fallback(); }
-    if (g.CALC_METERS === false) return net;
-    try { return instrument(net, id); } catch (e) { return net; }
+    if (g.CALC_METERS === false) return net.split('\n').filter(function (l) { return !/^\*\s*@/.test(l); }).join('\n');
+    try { return instrument(net); } catch (e) { return net; }
   };
   g.CALC_NET_HAS = function (id) { return !!B[id]; };
 })(window);
