@@ -157,8 +157,72 @@
   /* generic fallback: a simple divider so the simulator always shows something */
   function fallback() { return end(['* Sample circuit', 'V1 in 0 DC 10', 'R1 in out 1k', 'R2 out 0 1k', '.op', '.dc V1 0 10 1']); }
 
+  /* ---------- meters: Ammeter, Voltmeter and DMM (volts, amps, ohms) are added to EVERY sample circuit ----------
+     Simulator names:  VAMn = Ammeter (in series)   RVMn = Voltmeter (across a part)
+                       RDMMDVn / RDMMAVn = DMM volts DC / AC      VDMMDAn / VDMMAAn = DMM amps DC / AC (in series)
+                       VDMMOHn = DMM ohms (0.4 V test source, the part must be unpowered)  */
+  var METER = /^(VAM|RVM|RDMM|VDMM|IDMM|RMEAS)/i, OUTPREF = ['out', 'vout', 'load', 'y', 'mid', 'p', 'led_anode', 'n2'];
+  function isVal(t) { return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(f|p|n|u|m|k|meg|g|t)?$/i.test(t || ''); }
+  function instrument(net, id) {
+    var L = net.split('\n'), endAt = -1, i, t, k;
+    for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
+    if (endAt < 0) endAt = L.length;
+    var add = [], tok = function (l) { return l.trim().split(/\s+/); };
+    var isEl = function (l, re) { var x = l.trim(); return x && x.charAt(0) !== '*' && x.charAt(0) !== '.' && re.test(x) && !METER.test(x); };
+    /* the main supply: first voltage source */
+    var vi = -1; for (i = 0; i < L.length; i++) if (isEl(L[i], /^V/i)) { vi = i; break; }
+    var ac = vi >= 0 && /\b(SIN|AC)\b/i.test(L[vi]);
+    var P = '', N = '0';
+    if (vi >= 0) { t = tok(L[vi]); P = t[1]; N = t[2]; if (P === '0') { P = t[2]; N = '0'; } }
+    /* node use count (not ground, not the supply node) */
+    var cnt = {}, order = [];
+    L.forEach(function (l) { if (!isEl(l, /^[RLCD]/i) && !isEl(l, /^[QMXEGFH]/i)) return; t = tok(l); var np = /^[QM]/i.test(l) ? 4 : (/^[RLCD]/i.test(l) ? 3 : t.length); for (k = 1; k < np && k < t.length; k++) { if (t[k] === '0' || /^[A-Z_]+$/.test(t[k]) && /^ne555|xfmr/i.test(t[k])) continue; if (!(t[k] in cnt)) { cnt[t[k]] = 0; order.push(t[k]); } cnt[t[k]]++; } });
+    var O = null;
+    for (i = 0; i < OUTPREF.length && !O; i++) if (OUTPREF[i] in cnt && OUTPREF[i] !== P) O = OUTPREF[i];
+    if (!O) { var best = 0; order.forEach(function (nm) { if (nm !== P && cnt[nm] > best) { best = cnt[nm]; O = nm; } }); }
+    if (!O) O = P || 'a';
+    /* helper: put a 0 V meter in series with element line `idx` at the terminal that sits on node `nd` */
+    var serial = function (idx, nd, meter, nn) {
+      t = tok(L[idx]); var p = t[1] === nd ? 1 : 2; if (t[p] !== nd) return false;
+      t[p] = nn; L[idx] = t.join(' '); add.push(meter + ' ' + nd + ' ' + nn + ' DC 0'); return true;
+    };
+    var two = function (l) { t = tok(l); return /^[RLCD]/i.test(l.trim()) ? t : null; };
+    var amDone = false, dmDone = false;
+    /* Ammeter: in series with the supply (total current) */
+    if (vi >= 0 && P) { t = tok(L[vi]); var pi2 = t[1] === P ? 1 : 2; t[pi2] = 'sm1'; L[vi] = t.join(' '); add.push('VAM1 sm1 ' + P + ' DC 0'); amDone = true; }
+    /* DMM amps: in series with the load element on the output node (a second measuring point) */
+    var cand = -1, cand2 = -1;
+    for (i = 0; i < L.length; i++) if (isEl(L[i], /^[RLCD]/i)) { t = tok(L[i]); if (t[1] === O || t[2] === O) { if ((t[1] === '0' || t[2] === '0') && cand < 0) cand = i; if (cand2 < 0) cand2 = i; } }
+    if (cand < 0) cand = cand2;
+    var dmName = ac ? 'VDMMAA1' : 'VDMMDA1';
+    if (cand >= 0 && serial(cand, O, dmName, 'dm1')) dmDone = true;
+    if (!amDone) {            /* only current sources: put the Ammeter in the first element too */
+      for (i = 0; i < L.length && !amDone; i++) if (isEl(L[i], /^[RLCD]/i) && i !== cand) { t = tok(L[i]); var nd = t[1] !== '0' ? t[1] : t[2]; if (serial(i, nd, 'VAM1', 'sm1')) amDone = true; }
+      if (!amDone && cand >= 0) { /* single element: Ammeter next to the DMM */ t = tok(L[cand]); }
+    }
+    if (!dmDone && vi >= 0) { /* no suitable load element: DMM amps beside the Ammeter in the supply path */
+      t = tok(L[vi]); var q = 'sm1'; t[t[1] === 'sm1' ? 1 : 2] = 'dm1'; L[vi] = t.join(' ');
+      add = add.map(function (m) { return m.indexOf('VAM1 sm1 ' + P) === 0 ? 'VAM1 sm1 dm1 DC 0' : m; });
+      add.push(dmName + ' dm1 ' + P + ' DC 0'); dmDone = true;
+    }
+    /* Voltmeter on the output / load node, DMM volts across the supply */
+    add.push('RVM1 ' + O + ' 0 10meg');
+    if (vi >= 0 && P) add.push((ac ? 'RDMMAV1 ' : 'RDMMDV1 ') + P + ' ' + N + ' 10meg');
+    else add.push((ac ? 'RDMMAV1 ' : 'RDMMDV1 ') + O + ' 0 10meg');
+    /* DMM ohms: the circuit is powered, so it measures an unpowered copy of the main resistor on its own island */
+    var rv = '1k'; for (i = 0; i < L.length; i++) if (isEl(L[i], /^R/i)) { t = tok(L[i]); if (t.length > 3 && isVal(t[3])) { rv = t[3]; break; } }
+    add.push('* DMM ohms: reads an unpowered copy of the first resistor (a DMM cannot measure resistance in a powered circuit)', 'VDMMOH1 ohm_a 0 DC 0.4', 'RMEAS1 ohm_a 0 ' + rv);
+    var at = endAt; for (i = 0; i < endAt; i++) if (/^\s*\./.test(L[i])) { at = i; break; }   /* meters go above the first .model / .op / .tran line */
+    L.splice.apply(L, [at, 0].concat(add));
+    return L.join('\n');
+  }
+
+  g.CALC_METERS = true;
   g.CALC_NET = function (id, v, r) {
-    try { return (B[id] || fallback)(v || {}, r || {}); } catch (e) { return fallback(); }
+    var net;
+    try { net = (B[id] || fallback)(v || {}, r || {}); } catch (e) { net = fallback(); }
+    if (g.CALC_METERS === false) return net;
+    try { return instrument(net, id); } catch (e) { return net; }
   };
   g.CALC_NET_HAS = function (id) { return !!B[id]; };
 })(window);

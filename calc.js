@@ -116,7 +116,7 @@
     var net = sim.pending, w = sim.frame.contentWindow;
     if (net === sim.last) { simStatus('Circuit up to date', 'ok'); return; }
     try {
-      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates.');
+      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates. Meters: Ammeter (VAM1, in series with the supply), Voltmeter (RVM1, on the output), DMM volts (across the supply), DMM amps (in series with the load) and DMM ohms (on an unpowered copy of the first resistor).');
       sim.last = net; simNote(''); simStatus('Circuit updated', 'ok'); simFit();
     } catch (e) { console.error(e); simStatus('Could not load circuit', ''); }
   }
