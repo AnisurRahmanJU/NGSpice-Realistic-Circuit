@@ -72,6 +72,74 @@
     $('calculatorGrid').querySelectorAll('[data-id]').forEach(function(b){b.addEventListener('click',function(){openCalculator(b.dataset.id);});});
   }
   function render(){renderCategories();renderCards();}
+
+  /* ---------- embedded simulator (left window) ----------
+     The simulator page (simulator/index.html) is loaded once in an iframe. Every time the calculator updates, calc-sim.js builds a sample
+     netlist from the current values and it is sent to the simulator with its own loadText() (same method docs.html uses). */
+  var EMBED_CSS = 'html,body{overflow:hidden!important;height:100%!important}body{display:flex!important;flex-direction:column!important}' +
+    'header.top,footer.site-footer,aside.side,#rzSide{display:none!important}' +
+    '.work{display:grid!important;grid-template-columns:var(--palW,200px) 10px minmax(0,1fr)!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;padding:6px!important;margin:0!important;gap:0!important;overflow:hidden!important}' +
+    '#compPanel{display:flex!important;height:100%!important;max-height:none!important}#rzPal{display:block!important}' +
+    '.work>.center{width:auto!important;max-width:none!important;min-width:0!important;height:100%!important;min-height:0!important}' +
+    '@media(max-width:700px){#compPanel,#rzPal{display:none!important}.work{grid-template-columns:minmax(0,1fr)!important}}';
+  var sim = { frame: null, ready: false, last: '', pending: null, title: '', blocked: false };
+  function simStatus(text, kind) { var el = $('simStatus'); if (!el) return; el.textContent = text; el.className = 'sim-status' + (kind ? ' ' + kind : ''); }
+  function simNote(text) { var el = $('simNote'); if (!el) return; el.hidden = !text; el.textContent = text || ''; }
+  function simFit() { try { var d = sim.frame.contentDocument, b = d && d.getElementById('tFit'); if (b) [150, 600, 1300].forEach(function (ms) { setTimeout(function () { try { b.click(); } catch (e) {} }, ms); }); } catch (e) {} }
+  function simInit() {
+    if (sim.frame) { if (sim.ready) simFit(); return; }
+    sim.frame = $('simFrame');
+    simStatus('Loading simulator…', 'busy');
+    sim.frame.addEventListener('load', function () {
+      var tries = 0, d, w;
+      try { d = sim.frame.contentDocument; w = sim.frame.contentWindow; if (!d || !w) throw new Error('no access'); }
+      catch (e) { sim.blocked = true; simStatus('Simulator not linked', ''); simNote('The calculator cannot drive the simulator when this page is opened as a local file. Open it through a web server (http / https), for example the deployed site or "python -m http.server".'); return; }
+      try { if (!d.getElementById('embedFix')) { var st = d.createElement('style'); st.id = 'embedFix'; st.textContent = EMBED_CSS; d.head.appendChild(st); } } catch (e) {}
+      var iv = setInterval(function () {
+        tries++;
+        try {
+          var tp = d.getElementById('topic');
+          if (typeof w.loadText === 'function' && tp && tp.options.length && d.getElementById('src')) {
+            clearInterval(iv); sim.ready = true;
+            try { var tm; var refit = function () { clearTimeout(tm); tm = setTimeout(simFit, 150); }; w.addEventListener('resize', refit); if (w.ResizeObserver) new w.ResizeObserver(refit).observe(d.documentElement); } catch (e) {}
+            if (sim.pending) sendCircuit(); else simStatus('Simulator ready', 'ok');
+          }
+        } catch (e) {}
+        if (tries > 120) { clearInterval(iv); simStatus('Simulator did not start', ''); simNote('The simulator window did not finish loading. Reload the page and try again.'); }
+      }, 150);
+    });
+    sim.frame.src = 'simulator/?embed=1';
+  }
+  /* send the newest sample circuit to the simulator (only when the netlist really changed) */
+  function sendCircuit() {
+    if (!sim.pending || !sim.ready) return;
+    var net = sim.pending, w = sim.frame.contentWindow;
+    if (net === sim.last) { simStatus('Circuit up to date', 'ok'); return; }
+    try {
+      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates.');
+      sim.last = net; simNote(''); simStatus('Circuit updated', 'ok'); simFit();
+    } catch (e) { console.error(e); simStatus('Could not load circuit', ''); }
+  }
+  function updateCircuit(vals, results) {
+    if (!state.active || typeof window.CALC_NET !== 'function') return;
+    sim.title = state.active.t;
+    sim.pending = window.CALC_NET(state.active.id, vals, results);
+    if (sim.blocked) return;
+    if (sim.ready) sendCircuit(); else simStatus('Waiting for simulator…', 'busy');
+  }
+  /* "Full simulator": open simulator/ in a new tab and load the same circuit there */
+  function openFull() {
+    var net = sim.pending, title = sim.title;
+    var win = window.open('simulator/', '_blank'); if (!win || !net) return;
+    var tries = 0, iv = setInterval(function () {
+      tries++;
+      try {
+        var d = win.document, tp = d.getElementById('topic');
+        if (d.readyState === 'complete' && typeof win.loadText === 'function' && tp && tp.options.length) { clearInterval(iv); win.loadText(net, 'Sample circuit for “' + title + '”.'); }
+      } catch (e) {}
+      if (tries > 80 || win.closed) clearInterval(iv);
+    }, 250);
+  }
   function openCalculator(id){
     var item=data.find(function(x){return x.id===id;});if(!item)return;
     state.active=item;
@@ -81,14 +149,15 @@
     $('resultList').innerHTML='<div class="result-placeholder">Change the input values and press Calculate.</div>';
     $('formulaList').innerHTML='';
     $('calculatorWorkspace').hidden=false;
+    simInit();
     calculate();
     $('calculatorWorkspace').scrollIntoView({behavior:'smooth',block:'start'});
   }
-  function calculate(){
+  function calculate(live){
     if(!state.active)return;
     var vals={},bad=[];
     state.active.ins.forEach(function(x){var el=$('v_'+x.k),v=parseValue(el.value);if(!isFinite(v)){bad.push(x.l);el.setAttribute('aria-invalid','true');}else{el.removeAttribute('aria-invalid');vals[x.k]=v;}});
-    if(bad.length){$('resultList').innerHTML='<div class="result-placeholder">Please enter valid values for: '+esc(bad.join(', '))+'</div>';return;}
+    if(bad.length){if(live===true)return;$('resultList').innerHTML='<div class="result-placeholder">Please enter valid values for: '+esc(bad.join(', '))+'</div>';return;}
     var results={};
     try{
       var rows=state.active.outs.map(function(o){
@@ -96,17 +165,20 @@
         return '<div class="result-item"><div class="result-label">'+esc(o.l)+'</div><div class="result-value">'+esc(fmt(v,o.u))+'<span class="result-unit">'+esc(o.u||'')+'</span></div>'+(o.n?'<div class="result-note">'+esc(o.n)+'</div>':'')+'</div>';
       });
       $('resultList').innerHTML=rows.join('');
+      updateCircuit(vals,results);
     }catch(err){$('resultList').innerHTML='<div class="result-placeholder">Could not evaluate this formula. Check that all values are valid and non-zero where required.</div>';console.error(err);}
     $('formulaList').innerHTML=state.active.outs.map(function(o){return '<div class="formula-row"><code>'+esc(o.k+' = '+o.e)+'</code><span>'+esc(o.l+(o.u?' · '+o.u:''))+'</span></div>'+(o.n?'<div class="formula-row"><span>'+esc(o.n)+'</span></div>':'');}).join('');
   }
   $('calcSearch').addEventListener('input',function(){state.search=this.value;renderCards();});
   $('calcSort').addEventListener('change',function(){state.sort=this.value;renderCards();});
   $('clearFilters').addEventListener('click',function(){state.category=-1;state.search='';$('calcSearch').value='';render();});
-  $('calculateBtn').addEventListener('click',calculate);
+  $('calculateBtn').addEventListener('click',function(){calculate();});
+  $('simOpen').addEventListener('click',openFull);
   $('resetBtn').addEventListener('click',function(){if(!state.active)return;state.active.ins.forEach(function(x){$('v_'+x.k).value=x.d;});calculate();});
   $('closeWorkspace').addEventListener('click',function(){$('calculatorWorkspace').hidden=true;state.active=null;});
   $('inputForm').addEventListener('submit',function(e){e.preventDefault();calculate();});
-  $('inputForm').addEventListener('input',function(e){if(e.target.matches('input')){e.target.removeAttribute('aria-invalid');}});
+  var liveTimer;
+  $('inputForm').addEventListener('input',function(e){if(e.target.matches('input')){e.target.removeAttribute('aria-invalid');clearTimeout(liveTimer);liveTimer=setTimeout(function(){calculate(true);},450);}});
   $('totalCount').textContent=data.length;$('categoryCount').textContent=cats.length;
   if(!data.length){$('calculatorGrid').innerHTML='<p>Calculator data could not be loaded. Check calc-data.js.</p>';return;}
   render();

@@ -35,19 +35,35 @@
     </section>
   </div>
   <section class="calc-workspace" id="calculatorWorkspace" hidden>
-    <div class="calc-shell">
+    <div class="calc-shell calc-shell-wide">
       <div class="workspace-head"><div><div class="eyebrow" id="activeCategory">Calculator</div><h2 id="activeTitle">Calculator</h2><p id="activeDesc"></p></div><button type="button" class="close-workspace" id="closeWorkspace" aria-label="Close calculator"><i class="fa-solid fa-xmark"></i></button></div>
-      <div class="workspace-grid">
-        <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form><div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M.</p></div>
-        <div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="resultList" class="result-list" aria-live="polite"><div class="result-placeholder">Enter values and calculate to see results.</div></div></div>
+      <div class="workspace-split">
+        <!-- LEFT: embedded simulator, shows a sample circuit built from the calculator values -->
+        <div class="sim-pane" aria-label="Simulator with sample circuit">
+          <div class="pane-bar">
+            <div class="pane-name"><i class="fa-solid fa-microchip"></i> Simulator <span class="pane-sub">sample circuit</span></div>
+            <span class="sim-status" id="simStatus" role="status">Loading simulator…</span>
+            <button type="button" class="pane-btn" id="simOpen" title="Open this circuit in the full simulator"><i class="fa-solid fa-up-right-from-square"></i> Full simulator</button>
+          </div>
+          <div class="sim-frame">
+            <iframe id="simFrame" title="NGSpice circuit simulator"></iframe>
+            <div class="sim-note" id="simNote" hidden></div>
+          </div>
+        </div>
+        <!-- RIGHT: calculator -->
+        <div class="calc-pane" aria-label="Calculator">
+          <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form><div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M. The circuit on the left updates with your values.</p></div>
+          <div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="resultList" class="result-list" aria-live="polite"><div class="result-placeholder">Enter values and calculate to see results.</div></div></div>
+          <details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div id="formulaList" class="formula-list"></div></details>
+        </div>
       </div>
-      <details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div id="formulaList" class="formula-list"></div></details>
     </div>
   </section>
 </main>
 <div id="site-footer"></div>
 <script src="site.js"></script>
 <script src="calc-data.js"></script>
+<script src="calc-sim.js"></script>
 <script src="calc.js"></script>
 </body>
 </html>
