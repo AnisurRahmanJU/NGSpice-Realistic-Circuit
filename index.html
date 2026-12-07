@@ -295,7 +295,7 @@ function stats(){$('rgWins').textContent=G.wins;$('rgStreak').textContent=G.stre
 function msg(t,cls){var m=$('rgMsg');m.className='rg-msg'+(cls?' '+cls:'');m.innerHTML=t}
 
 function newRound(){
- G.nb=+$('rgNb').value;G.T=newTarget(G.nb);G.P={};G.revealed=false;G.done=false;G.wrong={};G.tries=0;G.alt=0;
+ G.nb=+$('rgNb').value;G.T=newTarget(G.nb);G.P={};G.revealed=false;G.done=false;G.wrong={};G.tries=0;G.alt=0;G.sb=G.nb;
  $('rgVal').innerHTML=fmt(G.T.val)+(G.nb===3?'<small>±20%</small>':'<small>±'+G.T.tol+'%</small>')+(G.nb===6?'<small>'+G.T.tc+' ppm/K</small>':'');
  closeSol();drawPick();drawPv();stats();
  $('rgCheck').disabled=false;$('rgSolBtn').disabled=false;
@@ -333,46 +333,68 @@ function check(){
 
 /* ---------- floating solution window ---------- */
 var sol=$('rgSol');
-/* every other (digits, multiplier) pair that gives the same value, e.g. 1k = 10 x100 or 01 x1k */
-function altList(T){
- var nd=T.nb>=5?3:2,out=[],lim=Math.pow(10,nd);
+/* all (digits, multiplier) pairs that give the value with nd digit bands (2 for 3/4 band, 3 for 5/6 band) */
+function repList(val,nd){
+ var out=[],lim=Math.pow(10,nd);
  for(var n=0;n<lim;n++){
   var dg=[],t=n;for(var k=0;k<nd;k++){dg.unshift(t%10);t=Math.floor(t/10)}
-  for(var me=-2;me<=9;me++){
-   if(value(dg,me)!==T.val)continue;
-   if(dg.join('')===T.dg.join('')&&me===T.me)continue;
-   out.push({dg:dg,me:me});
-  }
+  for(var me=-2;me<=9;me++){if(value(dg,me)===val)out.push({dg:dg,me:me})}
  }
  /* readable order: fewest leading zeros first */
  out.sort(function(x,y){return x.dg.join('')<y.dg.join('')?1:-1});
  return out;
 }
+/* codes for the band count shown in the solution window: first = solution, rest = alternatives (empty = out of range) */
+function solSet(T,sb){
+ var all=repList(T.val,sb>=5?3:2);
+ if(!all.length)return {main:null,alts:[]};
+ if(sb===T.nb){
+  var main={dg:T.dg,me:T.me},alts=all.filter(function(r){return !(r.dg.join('')===T.dg.join('')&&r.me===T.me)});
+  return {main:main,alts:alts};
+ }
+ return {main:all[0],alts:all.slice(1)};
+}
 function solutionHtml(){
- var T=G.T,rs=roles(G.nb),alts=altList(T);
+ var T=G.T,sb=G.sb||G.nb,rs=roles(sb),set=solSet(T,sb),alts=set.alts;
+ /* band count tabs */
+ var bt='<div class="alts" role="tablist" aria-label="Number of bands">';
+ [3,4,5,6].forEach(function(n){bt+='<button type="button" class="'+(n===sb?'on':'')+'" data-sb="'+n+'" aria-label="'+n+' band resistor">'+n+' band'+(n===T.nb?' *':'')+'</button>'});
+ bt+='</div>';
+ var note0='<p class="noalt">'+sb+'-band resistor'+(sb===T.nb?' (your game).':'. * marks the band count of your game.')+'</p>';
+ if(!set.main){
+  return bt+note0+'<div class="big">'+fmt(T.val)+'</div><div class="calc"><b>Out of range:</b> '+fmt(T.val)+' cannot be written with '+sb+' bands ('+(sb>=5?'3':'2')+' digit bands + multiplier). Try '+(sb>=5?'a 3 or 4':'a 5 or 6')+' band resistor.</div>';
+ }
  if(G.alt>alts.length)G.alt=0;
- var cur=G.alt===0?{dg:T.dg,me:T.me}:alts[G.alt-1];
- var ids=rs.map(function(r){return r[0]==='d'?cur.dg[+r[1]-1]:r==='mul'?mulIdx(cur.me):roleIdx(T,r)});
+ var cur=G.alt===0?set.main:alts[G.alt-1];
+ var ids=rs.map(function(r){
+  if(r[0]==='d')return cur.dg[+r[1]-1];
+  if(r==='mul')return mulIdx(cur.me);
+  if(r==='tol'){var ti=colOfTol(T.tol);return ti<0?null:ti}
+  return colOfTc(T.tc);
+ });
  var rows='',names={d1:'1st digit',d2:'2nd digit',d3:'3rd digit',mul:'Multiplier',tol:'Tolerance',tc:'Temp. coeff.'};
- rs.forEach(function(r,i){var c=COL[ids[i]];rows+='<tr><td>'+names[r]+'</td><td><i style="background:'+c.c+'"></i><b>'+c.k+'</b></td><td>'+lab(r,ids[i])+'</td></tr>'});
- var tabs='';
+ rs.forEach(function(r,i){
+  if(ids[i]==null){rows+='<tr><td>'+names[r]+'</td><td colspan="2">no color for ±'+T.tol+'%</td></tr>';return}
+  var c=COL[ids[i]];rows+='<tr><td>'+names[r]+'</td><td><i style="background:'+c.c+'"></i><b>'+c.k+'</b></td><td>'+lab(r,ids[i])+'</td></tr>'});
+ var tabs;
  if(alts.length){
   tabs='<div class="alts"><button type="button" class="'+(G.alt===0?'on':'')+'" data-alt="0">Solution</button>'+
    '<button type="button" class="'+(G.alt>0?'on':'')+'" data-alt="next" aria-label="Show next alternative">Alternative : '+(G.alt===0?alts.length:G.alt)+'</button></div>'+
    (G.alt>0?'<p class="noalt">Showing alternative '+G.alt+' of '+alts.length+'. Press Alternative again for the next one.</p>':'');
- }else tabs='<p class="noalt">No alternative: only one color code gives this value.</p>';
+ }else tabs='<p class="noalt">No alternative: only one '+sb+'-band color code gives this value.</p>';
+ var tolTxt=sb===3?'±20%':'±'+T.tol+'%';
  var digs=cur.dg.join(''),mulTxt=MULLAB[mulIdx(cur.me)];
- var calc='<b>'+digs+'</b> '+mulTxt+' = <b>'+fmt(T.val)+'</b>'+(G.nb===3?', no tolerance band means ±20%':', tolerance ±'+T.tol+'%')+'.';
- return tabs+'<svg viewBox="-34 -10 68 20" aria-hidden="true">'+resistorSvg(ids,G.nb)+'</svg>'+
-  '<div class="big">'+fmt(T.val)+'<small>'+(G.nb===3?'±20%':'±'+T.tol+'%')+'</small></div>'+
-  '<table>'+rows+'</table><div class="calc">Read the digits '+(G.nb>=5?'(3 bands)':'(2 bands)')+' then the multiplier: '+calc+'</div>'+
-  (alts.length?'<div class="calc" style="margin-top:8px">'+(alts.length+1)+' color codes give '+fmt(T.val)+'. Any of them is accepted by Check.</div>':'')+
+ var calc='<b>'+digs+'</b> '+mulTxt+' = <b>'+fmt(T.val)+'</b>'+(sb===3?', no tolerance band means ±20%':', tolerance '+tolTxt)+'.';
+ return bt+note0+tabs+'<svg viewBox="-34 -10 68 20" aria-hidden="true">'+resistorSvg(ids,sb)+'</svg>'+
+  '<div class="big">'+fmt(T.val)+'<small>'+tolTxt+'</small></div>'+
+  '<table>'+rows+'</table><div class="calc">Read the digits '+(sb>=5?'(3 bands)':'(2 bands)')+' then the multiplier: '+calc+'</div>'+
+  '<div class="calc" style="margin-top:8px">'+(alts.length+1)+' color code'+(alts.length?'s':'')+' for '+sb+' band give'+(alts.length?'':'s')+' '+fmt(T.val)+'.'+(sb===T.nb?' Any of them is accepted by Check.':'')+'</div>'+
   (G.done&&!G.revealed?'':'<p class="note">Viewing the solution means this round cannot be a win.</p>');
 }
 function openSol(){
  if(!G.T)return;
  if(!G.done)G.revealed=true;
- G.alt=0;$('rgSolBody').innerHTML=solutionHtml();sol.classList.add('open');
+ G.alt=0;G.sb=G.nb;$('rgSolBody').innerHTML=solutionHtml();sol.classList.add('open');
  if(!G.done)msg('Solution opened. You can still finish this round, but it will <b>not count as a win</b>.','warn');
 }
 function closeSol(){sol.classList.remove('open')}
@@ -405,7 +427,7 @@ $('rgNew').addEventListener('click',newRound);
 $('rgNb').addEventListener('change',newRound);
 $('rgSolBtn').addEventListener('click',openSol);
 $('rgSolX').addEventListener('click',closeSol);
-$('rgSolBody').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-alt]');if(!b)return;var v=b.getAttribute('data-alt'),n=altList(G.T).length;G.alt=v==='next'?(G.alt>=n?1:G.alt+1):+v;$('rgSolBody').innerHTML=solutionHtml()});
+$('rgSolBody').addEventListener('click',function(e){var sbb=e.target.closest&&e.target.closest('[data-sb]');if(sbb){G.sb=+sbb.getAttribute('data-sb');G.alt=0;$('rgSolBody').innerHTML=solutionHtml();return}var b=e.target.closest&&e.target.closest('[data-alt]');if(!b)return;var v=b.getAttribute('data-alt'),n=solSet(G.T,G.sb||G.nb).alts.length;G.alt=v==='next'?(G.alt>=n?1:G.alt+1):+v;$('rgSolBody').innerHTML=solutionHtml()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSol()});
 
 function setTop(){var h=document.querySelector('header.site');$('resistor').style.setProperty('--rg-top',(h?h.getBoundingClientRect().height:0)+'px')}
