@@ -66,7 +66,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
   <p style="text-align:justify;" class="lead">Draw a circuit to get its NGSpice netlist, or write the netlist and see the realistic components based on circuit. Parts glow, spin, measure and burn out just like a real lab inspired by <a style="color: orange;" href="https://dcaclab.com" target="_blank" rel="noopener"><b>DCAClab Circuit Simulator.</b></a></p>
   <div class="btns"><a class="btn p" href="simulator/index.html" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Open Simulator</a><a class="btn g" href="docs.html"><i class="fa-solid fa-file-lines"></i> Read the Docs</a><a class="btn g" href="manual.html"><i class="fa-solid fa-book-open"></i> User Manual</a></div>
  </div>
- <div class="screen"><div class="bar"><i></i><i></i><i></i><b>Live simulator &middot; Amplitude Modulation</b><a style ="color: orange;" href="simulator/index.html?topic=10&amp;ex=116" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" style="width:auto;height:auto;background:none;border-radius:0"></i> Open Simulator</a></div>
+ <div class="screen"><div class="bar"><i></i><i></i><i></i><b>Live simulator &middot; Amplitude Modulation</b><a id="openSimEx116" style ="color: orange;" href="simulator/index.html?topic=10&amp;ex=116" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" style="width:auto;height:auto;background:none;border-radius:0"></i> Open Simulator</a></div>
   <iframe id="heroSim" title="Live NGSpice simulator: amplitude modulation" loading="eager"></iframe></div>
 </div></div>
 
@@ -1451,6 +1451,34 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
   try{var d=f.contentDocument;if(!d.getElementById('embedFix')){var st=d.createElement('style');st.id='embedFix';st.textContent=CSS;d.head.appendChild(st)}drive()}catch(e){}
  });
  f.src='simulator/?embed=1&theme=dark&topic='+TOPIC+'&ex='+EX;
+})();
+</script>
+<script>
+/* "Open Simulator" in the live bar: open a new tab and select example 116 (Amplitude Modulation) in it, same way the preview frame does */
+(function(){
+ var a=document.getElementById('openSimEx116');if(!a)return;
+ var TOPIC=10,EX=116;
+ a.addEventListener('click',function(e){
+  var w;try{w=window.open(a.href,'_blank')}catch(x){w=null}
+  if(!w)return;           /* popup blocked: normal link behaviour */
+  e.preventDefault();
+  var tries=0,ok=0,want=null,iv=setInterval(function(){
+   tries++;
+   try{
+    var d=w.document,tp=d.getElementById('topic'),ex=d.getElementById('exsel');
+    if(tp&&ex&&tp.options.length>TOPIC){
+     if(want===null||tp.value!==String(TOPIC)||ex.value!==want){
+      if(tp.value!==String(TOPIC)){tp.value=TOPIC;if(tp.onchange)tp.onchange();else tp.dispatchEvent(new w.Event('change',{bubbles:true}))}
+      var pick=null,i,o;
+      for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(/amplitude\s*modulat/i.test(o.text))pick=o}
+      for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(o.value===String(EX)||o.text.indexOf(EX+'.')===0)pick=o}
+      if(pick){want=pick.value;ex.value=want;if(ex.onchange)ex.onchange();else ex.dispatchEvent(new w.Event('change',{bubbles:true}));ok=0}
+     }else if(++ok>=3)clearInterval(iv);
+    }
+   }catch(err){clearInterval(iv)}
+   if(tries>80||w.closed)clearInterval(iv);
+  },250);
+ });
 })();
 </script>
 </body></html>
