@@ -96,3 +96,47 @@
 .calc-pane .input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:1000px){.workspace-split{grid-template-columns:1fr}.sim-pane{position:relative;top:0;height:max(520px,70vh)}}
 @media(max-width:560px){.sim-pane{height:max(480px,75vh)}.sim-status{margin-left:0;width:100%}}
+
+
+/* Pointer/touch draggable divider between Simulator and Calculator */
+.workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, var(--sim-width, 55%)) 14px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+}
+.workspace-split > .sim-pane,
+.workspace-split > .calc-pane { min-width: 0; }
+.workspace-resize-handle {
+  position: relative; z-index: 5; width: 14px; min-width: 14px;
+  align-self: stretch; display: flex; align-items: center; justify-content: center;
+  cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none;
+  outline: none;
+}
+.workspace-resize-handle::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px;
+  border-radius: 3px; background: var(--line); transition: background .15s, width .15s;
+}
+.workspace-resize-handle span {
+  position: relative; width: 6px; height: 42px; border-radius: 8px;
+  background: var(--mut); opacity: .7;
+  box-shadow: -3px 0 0 var(--panel), 3px 0 0 var(--panel);
+}
+.workspace-resize-handle:hover::before,
+.workspace-resize-handle:focus-visible::before,
+.workspace-resize-handle.is-dragging::before {
+  left: 5px; width: 4px; background: var(--accent);
+}
+.workspace-resize-handle:hover span,
+.workspace-resize-handle.is-dragging span { background: var(--accent); opacity: 1; }
+.workspace-resize-handle.is-dragging { cursor: col-resize; }
+@media (max-width: 1000px) {
+  .workspace-split { grid-template-columns: minmax(0, var(--sim-width, 55%)) 14px minmax(0, 1fr); }
+  .sim-pane { position: relative; top: auto; height: max(480px, 70vh); }
+}
+@media (max-width: 560px) {
+  .workspace-split { grid-template-columns: minmax(0, var(--sim-width, 55%)) 14px minmax(0, 1fr); gap: 0; }
+  .sim-pane { height: max(460px, 72vh); }
+  .workspace-resize-handle { width: 14px; min-width: 14px; }
+  .calc-pane .input-grid { grid-template-columns: minmax(0, 1fr); }
+}

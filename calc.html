@@ -50,6 +50,9 @@
             <div class="sim-note" id="simNote" hidden></div>
           </div>
         </div>
+        <div class="workspace-resize-handle" id="workspaceResizeHandle" role="separator" aria-label="Resize simulator and calculator panels" aria-orientation="vertical" tabindex="0" title="Drag to resize windows">
+          <span></span>
+        </div>
         <!-- RIGHT: calculator -->
         <div class="calc-pane" aria-label="Calculator">
           <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form><div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M. The circuit on the left updates with your values.</p></div>
@@ -65,5 +68,42 @@
 <script src="calc-data.js"></script>
 <script src="calc-sim.js"></script>
 <script src="calc.js"></script>
+<script>
+(() => {
+  const split = document.querySelector('.workspace-split');
+  const handle = document.getElementById('workspaceResizeHandle');
+  if (!split || !handle) return;
+  let dragging = false;
+  const MIN = 18, MAX = 82;
+  function setFromX(clientX) {
+    const rect = split.getBoundingClientRect();
+    if (!rect.width) return;
+    const percent = Math.max(MIN, Math.min(MAX, ((clientX - rect.left) / rect.width) * 100));
+    split.style.setProperty('--sim-width', percent + '%');
+    handle.setAttribute('aria-valuenow', String(Math.round(percent)));
+  }
+  handle.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragging = true;
+    handle.classList.add('is-dragging');
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => { if (dragging) setFromX(e.clientX); });
+  function stopDrag() { dragging = false; handle.classList.remove('is-dragging'); }
+  handle.addEventListener('pointerup', stopDrag);
+  handle.addEventListener('pointercancel', stopDrag);
+  handle.addEventListener('lostpointercapture', stopDrag);
+  handle.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const rect = split.getBoundingClientRect();
+    const current = parseFloat(getComputedStyle(split).getPropertyValue('--sim-width')) || 55;
+    const next = Math.max(MIN, Math.min(MAX, current + (e.key === 'ArrowRight' ? 2 : -2)));
+    split.style.setProperty('--sim-width', next + '%');
+    handle.setAttribute('aria-valuenow', String(Math.round(next)));
+  });
+})();
+</script>
 </body>
 </html>
