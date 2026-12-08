@@ -41,11 +41,11 @@
         <!-- LEFT: embedded simulator, shows a sample circuit built from the calculator values -->
         <div class="sim-pane" aria-label="Simulator with sample circuit">
           <div class="pane-bar">
-            <div class="pane-name"><i class="fa-solid fa-microchip"></i> Simulator <span class="pane-sub">full simulator</span></div>
+            <div class="pane-name"><i class="fa-solid fa-microchip"></i> Simulator <span class="pane-sub"></span></div>
             <span class="sim-status" id="simStatus" role="status">Loading simulator…</span>
             <label class="sim-sync" title="When on, every calculator change reloads the sample circuit. Turn off while you draw your own circuit."><input type="checkbox" id="simSync" checked> Auto-update</label>
             <button type="button" class="pane-btn" id="simReload" title="Load the sample circuit again from the current calculator values"><i class="fa-solid fa-rotate"></i> Sample circuit</button>
-            <button type="button" class="pane-btn" id="simOpen" title="Open this circuit in the full simulator"><i class="fa-solid fa-up-right-from-square"></i> Full simulator</button>
+            <button type="button" class="pane-btn" id="simOpen" title="Open this circuit in the full simulator"><i class="fa-solid fa-up-right-from-square"></i> Open The Circuit in Simulator</button>
           </div>
           <div class="sim-frame">
             <iframe id="simFrame" title="NGSpice circuit simulator"></iframe>
