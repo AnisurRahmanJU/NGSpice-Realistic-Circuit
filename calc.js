@@ -51,6 +51,12 @@
     return fn.apply(null,vals.concat([math.sqrt,math.exp,math.ln,math.log10,math.sin,math.cos,math.tan,math.asin,math.acos,math.atan,math.atan2,math.abs,math.min,math.max,math.deg,math.e12,math.e12dn,constants.PI,constants.eps0,constants.mu0,constants.Vt]));
   }
   function iconFor(cat){var c=cats[cat]||{}, map={'fa-bolt':'fa-bolt','fa-lightbulb':'fa-lightbulb','fa-battery-half':'fa-battery-half','fa-clock':'fa-clock','fa-wave-square':'fa-wave-square','fa-filter':'fa-filter','fa-plug':'fa-plug','fa-microchip':'fa-microchip','fa-sliders':'fa-sliders','fa-stopwatch':'fa-stopwatch'};return map[c.i]||'fa-calculator';}
+  (function(){
+    if (document.getElementById('catHeadStyle')) return;
+    var st = document.createElement('style'); st.id = 'catHeadStyle';
+    st.textContent = '.cat-heading{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:14px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:16px;color:var(--ink)}.cat-heading:first-child{margin-top:0}.cat-heading i{color:var(--accent);width:18px;text-align:center}.cat-heading span{margin-left:auto;color:var(--mut);font-size:12px;font-weight:600}';
+    document.head.appendChild(st);
+  })();
   function filtered(){
     var a=data.filter(function(x){var ok=state.category<0||x.cat===state.category;var q=state.search.toLowerCase();return ok&&(!q||(x.t+' '+x.d+' '+(cats[x.cat]||{}).n).toLowerCase().indexOf(q)>=0);});
     if(state.sort==='az')a.sort(function(x,y){return x.t.localeCompare(y.t);});
@@ -58,16 +64,21 @@
   }
   function renderCategories(){
     var counts=cats.map(function(_,i){return data.filter(function(x){return x.cat===i;}).length;});
-    $('categoryList').innerHTML='<button type="button" class="category-item '+(state.category<0?'active':'')+'" data-cat="-1"><i class="fa-solid fa-layer-group"></i> All categories <span class="count">'+data.length+'</span></button>'+
-      cats.map(function(c,i){return '<button type="button" class="category-item '+(state.category===i?'active':'')+'" data-cat="'+i+'"><i class="fa-solid '+esc(iconFor(i))+'"></i>'+esc(c.n)+'<span class="count">'+counts[i]+'</span></button>';}).join('');
-    $('categoryList').querySelectorAll('[data-cat]').forEach(function(b){b.addEventListener('click',function(){state.category=Number(b.dataset.cat);render();});});
+    $('categoryList').innerHTML=cats.map(function(c,i){return '<button type="button" class="category-item '+(state.category===i?'active':'')+'" data-cat="'+i+'" aria-pressed="'+(state.category===i)+'"><i class="fa-solid '+esc(iconFor(i))+'"></i>'+esc(c.n)+'<span class="count">'+counts[i]+'</span></button>';}).join('');
+    $('categoryList').querySelectorAll('[data-cat]').forEach(function(b){b.addEventListener('click',function(){var n=Number(b.dataset.cat);state.category=(state.category===n)?-1:n;render();});});
   }
   function renderCards(){
     var items=filtered();
     $('shownCount').textContent=items.length+' found';
     $('sectionTitle').textContent=state.category<0?'All calculators':cats[state.category].n;
     $('sectionDesc').textContent=state.search?'Search results for “'+state.search+'”':(state.category<0?'Browse all '+data.length+' calculators by topic.':'Choose a calculator from this category.');
-    $('calculatorGrid').innerHTML=items.map(function(x){return '<button type="button" class="calculator-card" data-id="'+esc(x.id)+'"><span class="card-top"><span class="card-icon"><i class="fa-solid '+esc(iconFor(x.cat))+'"></i></span><span class="card-category">'+esc((cats[x.cat]||{}).n||'Calculator')+'</span></span><h3>'+esc(x.t)+'</h3><p>'+esc(x.d)+'</p><span class="card-open">Open calculator <i class="fa-solid fa-arrow-right"></i></span></button>';}).join('');
+    var cardHtml=function(x){return '<button type="button" class="calculator-card" data-id="'+esc(x.id)+'"><span class="card-top"><span class="card-icon"><i class="fa-solid '+esc(iconFor(x.cat))+'"></i></span><span class="card-category">'+esc((cats[x.cat]||{}).n||'Calculator')+'</span></span><h3>'+esc(x.t)+'</h3><p>'+esc(x.d)+'</p><span class="card-open">Open calculator <i class="fa-solid fa-arrow-right"></i></span></button>';};
+    if(state.category<0){   /* all categories: one heading + its calculators, for every category */
+      $('calculatorGrid').innerHTML=cats.map(function(c,i){
+        var g=items.filter(function(x){return x.cat===i;});
+        return g.length?'<h3 class="cat-heading" id="cat_'+i+'"><i class="fa-solid '+esc(iconFor(i))+'"></i> '+esc(c.n)+'<span>'+g.length+'</span></h3>'+g.map(cardHtml).join(''):'';
+      }).join('');
+    }else $('calculatorGrid').innerHTML=items.map(cardHtml).join('');
     $('emptyState').hidden=items.length>0;
     $('calculatorGrid').querySelectorAll('[data-id]').forEach(function(b){b.addEventListener('click',function(){openCalculator(b.dataset.id);});});
   }
