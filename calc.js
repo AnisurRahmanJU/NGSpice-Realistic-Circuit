@@ -90,7 +90,7 @@
   var sim = { frame: null, ready: false, last: '', pending: null, title: '', blocked: false, sync: true };
   function simStatus(text, kind) { var el = $('simStatus'); if (!el) return; el.textContent = text; el.className = 'sim-status' + (kind ? ' ' + kind : ''); }
   function simNote(text) { var el = $('simNote'); if (!el) return; el.hidden = !text; el.textContent = text || ''; }
-  function simFit() { try { var d = sim.frame.contentDocument, b = d && d.getElementById('tFit'); if (b) [150, 600, 1300].forEach(function (ms) { setTimeout(function () { try { b.click(); } catch (e) {} }, ms); }); } catch (e) {} }
+  function simFit(force) { if (sim.hold && force !== true) return; try { var d = sim.frame.contentDocument, b = d && d.getElementById('tFit'); if (b) [150, 600, 1300].forEach(function (ms) { setTimeout(function () { try { b.click(); } catch (e) {} }, ms); }); } catch (e) {} }
   function simInit() {
     if (sim.frame) { if (sim.ready) simFit(); return; }
     sim.frame = $('simFrame');
@@ -121,7 +121,7 @@
     if (net === sim.last) { simStatus('Circuit up to date', 'ok'); return; }
     try {
       w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates (turn off "Auto-update" to keep your own circuit). Each result in volts, amps or ohms has its own DMM in the circuit (DMM volts, DMM amps and DMM ohms; DMM ohms reads an unpowered copy of the resistor). AC circuits use the AC DMMs (RMS). The VirtuScope under the circuit runs the simulation of the traces named in the .control block (plot / print); the "update simulation" check box re-runs it.');
-      sim.last = net; simNote(''); simStatus('Circuit updated', 'ok'); simFit();
+      sim.last = net; sim.hold = false; simNote(''); simStatus('Circuit updated', 'ok'); simFit();
       /* switch the simulator's "update simulation" check box on once, so the oscilloscope under the circuit shows the simulation for every calculator update (the person can untick it again) */
       try { var ck = sim.frame.contentDocument.getElementById('auto'); if (ck && !sim.autoSet) { sim.autoSet = true; if (!ck.checked) { ck.checked = true; ck.dispatchEvent(new Event('change')); } } } catch (e) {}
     } catch (e) { console.error(e); simStatus('Could not load circuit', ''); }
@@ -157,6 +157,7 @@
       '.dmm-list{margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:8px;background:var(--panel)}' +
       '.dmm-list-title{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px}' +
       '.dmm-chip.sm{margin-left:4px;padding:0 6px;font-size:10px}' +
+      '.dmm-chip[data-dmm]{cursor:pointer;user-select:none;transition:background .12s,color .12s,box-shadow .12s}.dmm-chip[data-dmm]:hover,.dmm-chip[data-dmm]:focus-visible{background:var(--accent);color:#fff;box-shadow:0 0 0 3px var(--accent-t);outline:none}.dmm-chip[data-dmm]:active{transform:translateY(1px)}' +
       '.tot-box{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);display:grid;gap:10px}' +
       '.tot-row{padding-bottom:8px;border-bottom:1px dashed var(--line)}.tot-row:last-child{border-bottom:0;padding-bottom:0}' +
       '.tot-title{font-size:12px;font-weight:700;color:var(--mut)}.tot-f{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--accent);margin:2px 0}' +
@@ -166,13 +167,17 @@
   })();
   function dmmList() { return (window.CALC_METERS !== false && Array.isArray(window.CALC_LAST_METERS)) ? window.CALC_LAST_METERS : []; }
   function dmmName(m) { return DMM_NAME[m.kind] + ' ' + m.no; }
+  /* one clickable DMM label: a click shows that DMM in the simulator circuit, zoomed (see focusDmm) */
+  function chipHtml(m, cls) {
+    return '<span class="dmm-chip' + (cls ? ' ' + cls : '') + '" data-dmm="' + esc(m.name || '') + '" role="button" tabindex="0" title="Click to show ' + esc(dmmName(m)) + ' in the circuit (zoomed)">' + esc(dmmName(m)) + '</span>';
+  }
   function dmmChips(meters, key) {
-    return meters.filter(function (m) { return m.keys.indexOf(key) >= 0; }).map(function (m) { return '<span class="dmm-chip" title="Read this result on '+esc(dmmName(m))+' in the circuit">'+esc(dmmName(m))+'</span>'; }).join('');
+    return meters.filter(function (m) { return m.keys.indexOf(key) >= 0; }).map(function (m) { return chipHtml(m); }).join('');
   }
   function dmmSummary(meters) {
     if (!meters.length) return '';
     return '<div class="dmm-list"><div class="dmm-list-title">DMMs in the circuit ('+meters.length+')</div>' +
-      meters.map(function (m) { return '<div class="dmm-row"><span class="dmm-chip">'+esc(dmmName(m))+'</span><span>'+esc(m.label)+'</span></div>'; }).join('') + '</div>';
+      meters.map(function (m) { return '<div class="dmm-row">'+chipHtml(m)+'<span>'+esc(m.label)+'</span></div>'; }).join('') + '</div>';
   }
   /* ---------- TOTALS: a "total" result is shown with each of its parts (and the DMM that reads every part) ----------
      Total current = 0.5 mA (DMM amps 1) + 0.5 mA (DMM amps 2) = 1 mA      rows come from window.CALC_TOTALS(id) in calc-sim.js */
@@ -186,7 +191,7 @@
   function partHtml(meters, p, val, u, recip) {
     var m = meterOf(meters, p), s = recip ? '1/' + fv(val, u) : fv(val, u);
     if (!recip && typeof val === 'number' && val < 0) s = '(' + s + ')';
-    return '<span class="tot-val">' + esc(s) + '</span>' + (m ? '<span class="dmm-chip sm">' + esc(dmmName(m)) + '</span>' : '');
+    return '<span class="tot-val">' + esc(s) + '</span>' + (m ? chipHtml(m, 'sm') : '');
   }
   function evalPart(p, env) { if (!p.e) return NaN; try { return evaluate(p.e, env); } catch (e) { return NaN; } }
   function totalsHtml(meters, vals, results) {
@@ -214,6 +219,26 @@
     });
     return out.length ? '<div class="tot-box"><div class="dmm-list-title">Totals — each part of the total</div>' + out.join('') + '</div>' : '';
   }
+  /* ---------- click a DMM label in the results -> that DMM is selected and zoomed in the simulator circuit ---------- */
+  function focusDmm(name) {
+    if (!name) return;
+    if (sim.blocked) { simNote('The calculator cannot drive the simulator when this page is opened as a local file. Open it through a web server (http / https).'); return; }
+    if (!sim.ready) { simStatus('Waiting for simulator…', 'busy'); return; }
+    var w = sim.frame.contentWindow, ok = false;
+    try { ok = typeof w.focusPart === 'function' && w.focusPart(name); } catch (e) { console.error(e); }
+    if (ok) {
+      sim.hold = true;                                   /* keep the zoom: no automatic "Fit" until the circuit is rebuilt */
+      simStatus('Showing ' + name, 'ok');
+      try { sim.frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    } else simStatus('DMM not found in the circuit' + (sim.sync ? '' : ' (Auto-update is off)'), '');
+  }
+  $('resultList').addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('.dmm-chip[data-dmm]'); if (c) focusDmm(c.getAttribute('data-dmm'));
+  });
+  $('resultList').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var c = e.target.closest && e.target.closest('.dmm-chip[data-dmm]'); if (c) { e.preventDefault(); focusDmm(c.getAttribute('data-dmm')); }
+  });
   function openCalculator(id){
     var item=data.find(function(x){return x.id===id;});if(!item)return;
     state.active=item;
