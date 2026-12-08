@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Circuit Calculators – NGSpice Realistic Circuit Simulator</title>
-<meta name="description" content="Explore 100 practical electronics and circuit calculators for DC, AC, filters, semiconductors, power supplies, op-amps and more.">
+<meta name="description" content="Practical electronics and circuit calculators for DC, AC, filters, semiconductors, power supplies, op-amps and more.">
 <!-- Keep the same stylesheet order as index.html so theme icon states render correctly -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="site.css">
@@ -17,8 +17,8 @@
     <div class="calc-shell">
       <div class="eyebrow">Electronics design toolkit</div>
       <h1>Electrical &amp; Electronics Calculators</h1>
-      <p>Explore 100 practical calculators across 10 circuit topics. Enter component values, calculate instantly, and review the formulas behind every result.</p>
-      <div class="calc-stats"><span><b id="totalCount">100</b> calculators</span><span><b id="categoryCount">10</b> categories</span><span><b>Free</b> to use</span></div>
+      <p>Practical circuit calculators by topic. Enter component values, calculate instantly, and review the formulas behind every result.</p>
+      <div class="calc-stats" style="display:none" aria-hidden="true"><span><b id="totalCount">100</b> calculators</span><span><b id="categoryCount">10</b> categories</span><span><b>Free</b> to use</span></div>
     </div>
   </section>
   <div class="calc-shell calc-layout">
@@ -26,10 +26,10 @@
       <div class="search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input id="calcSearch" type="search" placeholder="Search calculators…" autocomplete="off" aria-label="Search calculators"></div>
       <div class="side-heading">Categories <span id="shownCount"></span></div>
       <nav id="categoryList" class="category-list"></nav>
-      <button type="button" class="clear-filter" id="clearFilters">Show all calculators</button>
+      <button type="button" id="clearFilters" hidden style="display:none" tabindex="-1" aria-hidden="true"></button>
     </aside>
     <section class="calc-content" aria-label="Circuit calculators">
-      <div class="calc-toolbar"><div><div class="eyebrow">Calculator library</div><h2 id="sectionTitle">All calculators</h2><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
+      <div class="calc-toolbar"><div><div class="eyebrow">Calculator library</div><h2 id="sectionTitle">DC circuits</h2><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
       <div id="calculatorGrid" class="calculator-grid"></div>
       <div id="emptyState" class="empty-state" hidden><i class="fa-solid fa-magnifying-glass"></i><h3>No calculators found</h3><p>Try another search term or clear the category filter.</p></div>
     </section>
@@ -70,6 +70,20 @@
 <script src="calc-data.js"></script>
 <script src="calc-sim.js"></script>
 <script src="calc.js"></script>
+<script>
+/* Default to the DC category and never allow the "all calculators" view */
+(() => {
+  const list = document.getElementById('categoryList');
+  if (!list) return;
+  list.addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]');
+    if (b && b.classList.contains('active')) e.stopPropagation(); /* clicking the active category must not toggle to "all" */
+  }, true);
+  const btns = Array.from(list.querySelectorAll('[data-cat]'));
+  const dc = btns.find(b => /^\s*DC\b/i.test(b.textContent)) || btns[0];
+  if (dc) dc.click();
+})();
+</script>
 <script>
 (() => {
   const split = document.querySelector('.workspace-split');
