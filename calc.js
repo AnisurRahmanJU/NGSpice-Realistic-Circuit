@@ -109,8 +109,10 @@
     var net = sim.pending, w = sim.frame.contentWindow;
     if (net === sim.last) { simStatus('Circuit up to date', 'ok'); return; }
     try {
-      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates (turn off "Auto-update" to keep your own circuit). Each result in volts, amps or ohms has its own DMM in the circuit (DMM volts, DMM amps and DMM ohms; DMM ohms reads an unpowered copy of the resistor). AC circuits use the AC DMMs (RMS).');
+      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates (turn off "Auto-update" to keep your own circuit). Each result in volts, amps or ohms has its own DMM in the circuit (DMM volts, DMM amps and DMM ohms; DMM ohms reads an unpowered copy of the resistor). AC circuits use the AC DMMs (RMS). The VirtuScope under the circuit runs the simulation of the traces named in the .control block (plot / print); the "update simulation" check box re-runs it.');
       sim.last = net; simNote(''); simStatus('Circuit updated', 'ok'); simFit();
+      /* switch the simulator's "update simulation" check box on once, so the oscilloscope under the circuit shows the simulation for every calculator update (the person can untick it again) */
+      try { var ck = sim.frame.contentDocument.getElementById('auto'); if (ck && !sim.autoSet) { sim.autoSet = true; if (!ck.checked) { ck.checked = true; ck.dispatchEvent(new Event('change')); } } } catch (e) {}
     } catch (e) { console.error(e); simStatus('Could not load circuit', ''); }
   }
   function updateCircuit(vals, results) {
