@@ -136,6 +136,28 @@
       if (tries > 80 || win.closed) clearInterval(iv);
     }, 250);
   }
+  /* ---------- DMM tags: every result in volts / amps / ohms has its own DMM in the sample circuit (calc-sim.js) ----------
+     window.CALC_LAST_METERS = [{kind:'V'|'A'|'O', no, name, keys:[result keys], label}] for the circuit that was just built. */
+  var DMM_NAME = { V: 'DMM volts', A: 'DMM amps', O: 'DMM ohms' };
+  (function(){
+    if (document.getElementById('dmmChipStyle')) return;
+    var st = document.createElement('style'); st.id = 'dmmChipStyle';
+    st.textContent = '.dmm-chip{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--accent-t);color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;vertical-align:middle}' +
+      '.dmm-list{margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:8px;background:var(--panel)}' +
+      '.dmm-list-title{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px}' +
+      '.dmm-row{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mut);padding:2px 0}.dmm-row .dmm-chip{margin-left:0;min-width:84px;text-align:center}';
+    document.head.appendChild(st);
+  })();
+  function dmmList() { return (window.CALC_METERS !== false && Array.isArray(window.CALC_LAST_METERS)) ? window.CALC_LAST_METERS : []; }
+  function dmmName(m) { return DMM_NAME[m.kind] + ' ' + m.no; }
+  function dmmChips(meters, key) {
+    return meters.filter(function (m) { return m.keys.indexOf(key) >= 0; }).map(function (m) { return '<span class="dmm-chip" title="Read this result on '+esc(dmmName(m))+' in the circuit">'+esc(dmmName(m))+'</span>'; }).join('');
+  }
+  function dmmSummary(meters) {
+    if (!meters.length) return '';
+    return '<div class="dmm-list"><div class="dmm-list-title">DMMs in the circuit ('+meters.length+')</div>' +
+      meters.map(function (m) { return '<div class="dmm-row"><span class="dmm-chip">'+esc(dmmName(m))+'</span><span>'+esc(m.label)+'</span></div>'; }).join('') + '</div>';
+  }
   function openCalculator(id){
     var item=data.find(function(x){return x.id===id;});if(!item)return;
     state.active=item;
@@ -158,12 +180,14 @@
     if(bad.length){if(live===true)return;$('resultList').innerHTML='<div class="result-placeholder">Please enter valid values for: '+esc(bad.join(', '))+'</div>';return;}
     var results={};
     try{
+      state.active.outs.forEach(function(o){results[o.k]=evaluate(o.e,Object.assign({},vals,results));});
+      updateCircuit(vals,results);           /* builds the circuit + its DMMs first, so every result can show which DMM measures it */
+      var meters=dmmList();
       var rows=state.active.outs.map(function(o){
-        var v=evaluate(o.e, Object.assign({},vals,results));results[o.k]=v;
-        return '<div class="result-item"><div class="result-label">'+esc(o.l)+'</div><div class="result-value">'+esc(fmt(v,o.u))+'<span class="result-unit">'+esc(o.u||'')+'</span></div>'+(o.n?'<div class="result-note">'+esc(o.n)+'</div>':'')+'</div>';
+        var v=results[o.k];
+        return '<div class="result-item"><div class="result-label">'+esc(o.l)+dmmChips(meters,o.k)+'</div><div class="result-value">'+esc(fmt(v,o.u))+'<span class="result-unit">'+esc(o.u||'')+'</span></div>'+(o.n?'<div class="result-note">'+esc(o.n)+'</div>':'')+'</div>';
       });
-      $('resultList').innerHTML=rows.join('');
-      updateCircuit(vals,results);
+      $('resultList').innerHTML=rows.join('')+dmmSummary(meters);
     }catch(err){$('resultList').innerHTML='<div class="result-placeholder">Could not evaluate this formula. Check that all values are valid and non-zero where required.</div>';console.error(err);}
     $('formulaList').innerHTML=state.active.outs.map(function(o){return '<div class="formula-row"><code>'+esc(o.k+' = '+o.e)+'</code><span>'+esc(o.l+(o.u?' · '+o.u:''))+'</span></div>'+(o.n?'<div class="formula-row"><span>'+esc(o.n)+'</span></div>':'');}).join('');
   }
