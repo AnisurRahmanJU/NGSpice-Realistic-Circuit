@@ -380,69 +380,121 @@
   function fallback() { return end(['* Sample circuit', 'V1 in 0 DC 10', 'R1 in out 1k', 'R2 out 0 1k', '.op', '.dc V1 0 10 1']); }
 
   /* ---------- DMMs: every calculator RESULT in volts / amps / ohms is shown on its own DMM inside the circuit ----------
+     One DMM for every result you can really measure:  N currents -> N DMM amps (one in series with each part + one for the total),
+     N voltages -> N DMM volts (across each part + the total),  every resistance result -> its own DMM ohms.
      Simulator names:  RDMMDVn / RDMMAVn = DMM volts DC / AC (across a part)      VDMMDAn / VDMMAAn = DMM amps DC / AC (in series)
                        VDMMOHn = DMM ohms (0.4 V test source: it reads an UNPOWERED copy of the resistor(s), on its own island)
-     No separate Ammeter / Voltmeter is added. Other results (power, power factor, frequency, time ...) are not measured by a DMM.
-     MS[id] describes the meters:
-       V: 'p n [ac|dc]'              DMM volts between nodes p and n (a list for more than one)
-       A: 'ELEMENT[@node] [ac|dc]'   DMM amps in series with ELEMENT (for a voltage source: in series with its + pin; @node = the pin to open)
-       O: function (v, r)            list of resistor groups for DMM ohms: S(a, b, c) = in series, P(a, b) = in parallel
-     AC / DC follows the first voltage source (SIN or AC = AC meters, RMS) unless the entry says ac or dc. */
+     No separate Ammeter / Voltmeter is added. Results a DMM cannot read (power, power factor, frequency, time, reactance, impedance,
+     peak values, gains ...) get no DMM.
+     MS[id] describes the meters.  Every entry may end with  | KEY  (the key of the calculator result it measures, e.g. | I2, or a few
+     keys  | I,Imax)  or  | free text  (an extra meter that is not a result). calc.js shows the tag next to the result.
+       V: 'p n [ac|dc] | KEY'              DMM volts between nodes p and n (a list for more than one)
+       A: 'ELEMENT[@node] [ac|dc] | KEY'   DMM amps in series with ELEMENT (for a voltage source: in series with its + pin; @node = the pin to open)
+       O: function (v, r)                  list of resistor groups for DMM ohms: T(S(a, b, c), 'KEY') = in series, T(PA(a, b), 'KEY') = in parallel
+       X: function (v, r)                  extra netlist lines (an unloaded / open-circuit copy of a part, so a DMM can read a "no load" result)
+     AC / DC follows the first voltage source (SIN or AC = AC meters, RMS) unless the entry says ac or dc.
+     After every CALC_NET() call, window.CALC_LAST_METERS lists the meters that were placed: [{kind:'V'|'A'|'O', no, name, keys, label}] */
   function S() { return { s: [].slice.call(arguments) }; }
   function PA() { return { p: [].slice.call(arguments) }; }
+  function T(grp, tag) { grp.tag = tag; return grp; }
   var MS = {
-    ohm: { V: 'in 0', A: 'R1' },
-    series: { V: 'in a', A: 'R1', O: function (v) { return [S(v.R1, v.R2, v.R3)]; } },
-    parallel: { V: 'in 0', A: 'V1', O: function (v) { return [PA(v.R1, v.R2, v.R3)]; } },
-    divider: { V: 'out 0', A: 'R1' },
-    loadeddiv: { V: 'out 0', A: 'RL', O: function (v) { return [PA(v.R2, v.RL)]; } },
-    idiv: { V: 'a 0', A: 'R1' },
-    wheat: { V: 'a b' },
-    thev: { V: 'out 0', A: 'RL', O: function (v) { return [PA(v.R1, v.R2)]; } },
-    mpt: { V: 'out 0', A: 'RL', O: function (v, r) { return [S(pos(r.RL, v.Rth))]; } },
-    nodal: { V: 'n 0', A: 'R1' },
-    battery: { V: 'out 0', A: 'RL', O: function (v, r) { return [S(pos(r.r, 0.1))]; } },
-    wire: { V: 'in load', A: 'Rcable', O: function (v, r) { return [S(pos(r.R, 0.01))]; } },
-    r2r: { V: 'n2 0' },
-    deltawye: { O: function (v) { return [S(v.Rab, v.Rbc, v.Rca)]; } },
-    energy: { V: 'in 0', A: 'RBULB1' },
-    led: { V: 'in a', A: 'R1', O: function (v, r) { return [S(pos(r.Rs || r.R, 330))]; } },
-    ledser: { V: 'in n1', A: 'R1', O: function (v, r) { return [S(pos(r.R, 100))]; } },
-    ledpar: { V: 'in a1', A: 'Vs', O: function (v, r) { return [S(pos(r.R, 100))]; } },
-    zener: { V: 'out 0', A: 'Rs' },
-    zenrs: { V: 'out 0', A: 'DZ1', O: function (v, r) { return [S(pos(r.Rs, 220))]; } },
-    drop: { V: 'lamp 0', A: 'Rd', O: function (v, r) { return [S(pos(r.R, 30))]; } },
-    pot: { V: 'out 0', O: function (v, r) { return [PA(pos(r.Rlow, 1), v.RL)]; } },
-    diodeP: { V: 'a 0 dc', A: 'D1' },
-    capser: { V: 'a b' }, cappar: { V: 'a 0' }, capQ: { V: 'a 0' }, capdiel: { V: 'a 0' },
-    indser: { A: 'R1' }, indpar: { V: 'a 0' }, indE: { A: 'R1' }, indcoil: { A: 'R1' },
-    rcchg: { V: 'out 0', A: 'R1' }, rcdis: { V: 'out 0', A: 'R1' }, rcdelay: { V: 'out 0' }, rctau: { V: 'out 0' },
-    rlrise: { V: 'out 0', A: 'R1' }, rldecay: { V: 'out 0', A: 'R1' }, rltime: { A: 'R1' }, ccharge: { V: 'a 0' },
-    xc: { V: 'a 0', A: 'C1' }, xl: { V: 'a 0', A: 'L1' }, zrl: { V: 'in a', A: 'R1' }, zrc: { V: 'in a', A: 'R1' }, zrlc: { V: 'in 0', A: 'R1' },
-    prlc: { V: 'in 0', A: 'V1' }, acpower: { V: 'in 0', A: 'R1' }, pfc: { V: 'in 0', A: 'R1' }, rms: { V: 'in 0' }, xfmr: { V: 'out 0', A: 'V1' },
-    capdiv: { V: 'out 0' }, freqper: { V: 'in 0' }, threeph: { V: 'a 0' },
-    rclp: { V: 'out 0' }, rchp: { V: 'out 0' }, rllp: { V: 'out 0' }, rlhp: { V: 'out 0' },
-    actlp: { O: function (v) { return [S(v.R1)]; } },
-    wien: { O: function (v, r) { return [S(pos(r.Rf, 2 * v.Rg))]; } },
-    twint: { O: function (v, r) { return [S(pos(r.Rm, v.R / 2))]; } },
-    hwr: { V: 'out 0 dc', A: 'R1 dc' }, fwr: { V: 'p 0 dc', A: 'R2 dc' }, fwrc: { V: 'p 0 dc', A: 'R2 dc' }, clip: { V: 'out 0 ac' }, dbl: { V: 'out 0 dc' },
-    linreg: { V: 'out 0', A: 'RL' }, buck: { V: 'out 0', A: 'RL' }, boost: { V: 'out 0', A: 'Vin' },
-    battrun: { V: 'out 0', A: 'RL' }, thermal: { V: 'in 0', A: 'R1' }, loadreg: { V: 'out 0', A: 'RL', O: function (v, r) { return [S(pos(r.Rout, 0.1))]; } },
-    bjtfix: { V: 'c 0', A: ['Q1@c', 'Q1@b'] },
-    bjtvd: { V: 'c e', A: 'Q1@c', O: function (v) { return [PA(v.R1, v.R2)]; } },
-    bjtsw: { V: 'c 0', A: 'Q1@b', O: function (v, r) { return [S(pos(r.Rstd, 4700))]; } },
-    ef: { V: 'e 0', A: 'Re' }, ce: { V: 'out 0 ac' }, nmos: { V: 'd 0', A: 'M1@d' }, mossw: { V: 'd 0' },
-    relay: { A: 'Q1@c', O: function (v, r) { return [S(pos(r.Rb, 4700))]; } },
-    gm: { V: 'c 0', A: 'Q1@c' }, mirror: { A: ['R1', 'RL'] },
-    inv: { V: 'out 0', A: 'R1' }, noninv: { V: 'out 0' }, sum: { V: 'out 0', A: 'Rf' },
-    diffamp: { V: 'out 0', O: function (v) { return [S(v.R1, v.R1)]; } },
-    intg: { V: 'out 0' }, diffr: { V: 'out 0' }, inamp: { V: 'out 0' }, dbcalc: { V: 'out 0' },
-    t555m: { V: 'ctrl 0 dc' },
-    t555d: { O: function (v, r) { return [S(pos(r.R1, 1000)), S(pos(r.R2, 10000))]; } },
-    phaseosc: { O: function (v, r) { return [S(pos(r.Rf, 290000))]; } }
+    ohm: { V: 'in 0 | Source voltage', A: 'R1 | I' },
+    series: { V: ['in a | V1', 'a b | V2', 'b 0 | V3', 'in 0 | Total voltage (source)'], A: 'V1 | I', O: function (v) { return [T(S(v.R1, v.R2, v.R3), 'Rt')]; } },
+    parallel: { V: 'in 0 | Voltage across R1, R2, R3 (the same for all)', A: ['R1 | I1', 'R2 | I2', 'R3 | I3', 'V1 | It'], O: function (v) { return [T(PA(v.R1, v.R2, v.R3), 'Rp')]; } },
+    divider: { V: ['out 0 | Vout', 'in out | Voltage across R1'], A: 'R1 | I' },
+    loadeddiv: {
+      V: ['outu 0 | Vun', 'out 0 | Vout', 'in out | Voltage across R1'], A: 'RL | IL', O: function (v) { return [T(PA(v.R2, v.RL), 'Rb')]; },
+      X: function (v) { return ['* Unloaded copy of the divider (no RL) so a DMM can read the unloaded output', 'R1U in outu ' + n(v.R1), 'R2U outu 0 ' + n(v.R2)]; }
+    },
+    idiv: { V: 'a 0 | Vb', A: ['R1 | I1', 'R2 | I2'] },
+    wheat: { V: ['a 0 | Va', 'b 0 | Vb', 'a b | Vab'] },
+    thev: {
+      V: ['outt 0 | Vth', 'out 0 | VL'], A: 'RL | IL', O: function (v) { return [T(PA(v.R1, v.R2), 'Rth')]; },
+      X: function (v) { return ['* Open-circuit copy of the network (RL removed) so a DMM can read the Thevenin voltage', 'R1T in outt ' + n(v.R1), 'R2T outt 0 ' + n(v.R2)]; }
+    },
+    mpt: { V: 'out 0 | Load voltage', A: ['RL | I'], O: function (v, r) { return [T(S(pos(r.RL, v.Rth)), 'RL')]; } },
+    nodal: { V: 'n 0 | Vn', A: ['V1 | I1', 'V2 | I2', 'R3 | I3'] },
+    battery: { V: 'out 0 | Load voltage', A: 'RL | Load current', O: function (v, r) { return [T(S(pos(r.r, 0.1)), 'r')]; } },
+    wire: { V: 'in load | Vd', A: 'Rcable | Cable current', O: function (v, r) { return [T(S(pos(r.R, 0.01)), 'R')]; } },
+    r2r: { V: 'n2 0 | Vout' },
+    deltawye: { O: function (v, r) { return [T(S(v.Rab, v.Rbc, v.Rca), 'Rsum'), T(S(pos(r.Ra, 1)), 'Ra'), T(S(pos(r.Rb, 1)), 'Rb'), T(S(pos(r.Rc, 1)), 'Rc')]; } },
+    energy: { V: 'in 0 | Mains voltage', A: 'RBULB1 | Lamp current' },
+    led: { V: 'in a | Vr', A: 'R1 | Ia', O: function (v, r) { return [T(S(pos(r.R, 330)), 'R'), T(S(pos(r.Rs, 330)), 'Rs')]; } },
+    ledser: { V: ['n1 0 | Vl', 'in n1 | Vr'], A: 'R1 | LED current', O: function (v, r) { return [T(S(pos(r.R, 100)), 'R')]; } },
+    ledpar: { V: 'in a1 | Voltage across R1', A: ['R1 | Current in each LED branch', 'Vs | Itot'], O: function (v, r) { return [T(S(pos(r.R, 100)), 'R')]; } },
+    zener: { V: 'out 0 | Zener / load voltage', A: ['Rs | Is', 'RL | IL', 'DZ1 | Iz'] },
+    zenrs: { V: 'out 0 | Zener voltage', A: 'DZ1 | Izmax', O: function (v, r) { return [T(S(pos(r.Rs, 220)), 'Rs')]; } },
+    drop: { V: ['lamp 0 | Lamp voltage', 'in lamp | Voltage across Rd'], A: 'Rd | Lamp current', O: function (v, r) { return [T(S(pos(r.R, 30)), 'R')]; } },
+    pot: {
+      V: ['outu 0 | Vun', 'out 0 | Vout'],
+      O: function (v, r) { return [T(S(pos(r.Rup, 1)), 'Rup'), T(S(pos(r.Rlow, 1)), 'Rlow'), T(PA(pos(r.Rlow, 1), v.RL), 'Rb')]; },
+      X: function (v, r) { return ['* Unloaded copy of the potentiometer (RL removed) so a DMM can read the unloaded output', 'RUP1 in outu ' + n(pos(r.Rup, 1)), 'RLOW1 outu 0 ' + n(pos(r.Rlow, 1))]; }
+    },
+    diodeP: { V: 'a 0 dc | Diode voltage Vf', A: 'D1 | Diode current If' },
+    capser: { V: ['a b | V1', 'b c | V2', 'c 0 | V3', 'in a | Voltage across Rs'] },
+    cappar: { V: 'a 0 | Voltage across C1, C2, C3' }, capQ: { V: 'a 0 | Capacitor voltage' }, capdiel: { V: 'a 0 | Capacitor voltage' },
+    indser: { A: 'R1 | Coil current' }, indpar: { V: 'a 0 | V' }, indE: { A: 'R1 | Coil current' }, indcoil: { A: 'R1 | Coil current' },
+    rcchg: { V: ['out 0 | Vc', 'in out | Vr'], A: 'R1 | I' },
+    rcdis: { V: 'out 0 | Vc', A: 'R1 | I' },
+    rcdelay: { V: 'out 0 | Capacitor voltage' }, rctau: { V: 'out 0 | Capacitor voltage' },
+    rlrise: { V: ['out 0 | VL', 'in out | Voltage across R1'], A: 'R1 | I,Imax' },
+    rldecay: { V: 'out 0 | VR', A: 'R1 | I' },
+    rltime: { A: 'R1 | Imax' }, ccharge: { V: 'a 0 | Capacitor voltage' },
+    xc: { V: 'a 0 | Voltage across C1', A: 'C1 | I' }, xl: { V: 'a 0 | Voltage across L1', A: 'L1 | I' },
+    zrl: { V: ['in a | VR', 'a 0 | VL', 'in 0 | Source voltage'], A: 'R1 | I' },
+    zrc: { V: ['in a | VR', 'a 0 | VC', 'in 0 | Source voltage'], A: 'R1 | I' },
+    zrlc: { V: ['in a | Voltage across R1', 'a b | Voltage across L1', 'b 0 | Voltage across C1', 'in 0 | Source voltage'], A: 'R1 | I' },
+    prlc: { V: 'in 0 | Voltage across R, L, C (the same for all)', A: ['R1 | IR', 'L1 | IL', 'C1 | IC', 'V1 | It'] },
+    acpower: { V: 'in 0 | Source voltage', A: 'R1 | Load current' },
+    pfc: { V: 'in 0 | Mains voltage', A: ['R1 | I1', 'V1 | I2'] },
+    rms: { V: 'in 0 | Vrms' },
+    xfmr: { V: 'out 0 | Vs', A: 'V1 | Ip' },
+    capdiv: { V: ['out 0 | Vout', 'in out | V1'] }, freqper: { V: 'in 0 | Source voltage' }, threeph: { V: 'a nn | Vph', A: 'Ra | Line current' },
+    rclp: { V: 'out 0 | Vo' }, rchp: { V: 'out 0 | Vo' }, rllp: { V: 'out 0 | Vo' }, rlhp: { V: 'out 0 | Vo' },
+    actlp: { O: function (v) { return [T(S(v.R1), 'Rin')]; } },
+    wien: { O: function (v, r) { return [T(S(pos(r.Rf, 2 * v.Rg)), 'Rf')]; } },
+    twint: { O: function (v, r) { return [T(S(pos(r.Rm, v.R / 2)), 'Rm')]; } },
+    hwr: { V: 'out 0 dc | Vdc', A: 'R1 dc | Idc' }, fwr: { V: 'p 0 dc | Vdc', A: 'R2 dc | Idc' }, fwrc: { V: 'p 0 dc | Vdc', A: 'R2 dc | Idc' },
+    clip: { V: 'out 0 ac | Output voltage' }, dbl: { V: 'out 0 dc | Vdc' },
+    linreg: { V: ['out 0 | Output voltage', 'vin out | drop'], A: 'RL | Output current' },
+    buck: { V: 'out 0 | Output voltage', A: 'RL | Output current' }, boost: { V: 'out 0 | Output voltage', A: 'Vin | Iin' },
+    battrun: { V: 'out 0 | Load voltage', A: 'RL | Load current' }, thermal: { V: 'in 0 | Supply voltage', A: 'R1 | Resistor current' },
+    loadreg: { V: 'out 0 | Load voltage', A: 'RL | Load current', O: function (v, r) { return [T(S(pos(r.Rout, 0.1)), 'Rout')]; } },
+    bjtfix: { V: 'c 0 | Vce', A: ['Q1@c | Ic', 'Q1@b | Ib'] },
+    bjtvd: {
+      V: ['bt 0 | Vth', 'c e | Vce'], A: ['Q1@b | Ib', 'Q1@c | Ic', 'Q1@e | Ie'], O: function (v) { return [T(PA(v.R1, v.R2), 'Rth')]; },
+      X: function (v) { return ['* Open-circuit copy of the base divider (transistor removed) so a DMM can read the Thevenin voltage', 'R1T vcc bt ' + n(v.R1), 'R2T bt 0 ' + n(v.R2)]; }
+    },
+    bjtsw: { V: 'c 0 | Collector voltage', A: 'Q1@b | Ibs', O: function (v, r) { return [T(S(pos(r.Rb, 4700)), 'Rb'), T(S(pos(r.Rstd, 4700)), 'Rstd')]; } },
+    ef: { V: 'e 0 | Ve', A: ['Re | Ie', 'Q1@vcc | Ic'] },
+    ce: { V: 'out 0 ac | Output voltage', O: function (v) { return [T(PA(v.Rc, v.RL), 'rc')]; } },
+    nmos: { V: 'd 0 | Vds', A: 'M1@d | Id' }, mossw: { V: 'd 0 | Drain voltage' },
+    relay: { A: ['Q1@c | Ic', 'Q1@b | Ib'], O: function (v, r) { return [T(S(pos(r.Rb, 4700)), 'Rb')]; } },
+    gm: { V: 'c 0 | Collector voltage', A: 'Q1@c | Collector current' },
+    mirror: { A: ['R1 | Iref', 'RL | Iout'] },
+    inv: { V: 'out 0 | Vout', A: 'R1 | Iin' }, noninv: { V: 'out 0 | Vout' },
+    sum: { V: 'out 0 | Vout', A: ['R1 | I1', 'R2 | I2', 'R3 | I3', 'Rf | If'] },
+    diffamp: { V: ['out 0 | Vout', 'b a | Vd'], O: function (v) { return [T(S(v.R1, v.R1), 'Rid')]; } },
+    intg: { V: 'out 0 | Vout' }, diffr: { V: 'out 0 | Vout' }, inamp: { V: 'out 0 | Vout' }, dbcalc: { V: 'out 0 | Output voltage' },
+    t555m: { V: 'ctrl 0 dc | Vth' },
+    t555d: { O: function (v, r) { return [T(S(pos(r.R2, 10000)), 'R2'), T(S(pos(r.R1, 1000)), 'R1')]; } },
+    phaseosc: { O: function (v, r) { return [T(S(pos(r.Rf, 290000)), 'Rf')]; } }
   };
+  g.CALC_LAST_METERS = [];
+  /* result key(s) of the calculator `id` -> readable text, e.g. 'I2' -> 'Current in R2 (A)' */
+  function tagInfo(id, tag) {
+    var item = null, d = g.CALC_DATA || [], i, keys = [], labs = [], ok = true;
+    for (i = 0; i < d.length; i++) if (d[i].id === id) { item = d[i]; break; }
+    tag = String(tag || '').trim(); if (!tag) return { keys: [], label: '' };
+    tag.split(',').forEach(function (k) {
+      k = k.trim(); var o = null;
+      if (item) item.outs.forEach(function (q) { if (q.k === k) o = q; });
+      if (o) { keys.push(k); labs.push(o.l + (o.u ? ' (' + o.u + ')' : '')); } else ok = false;
+    });
+    return ok ? { keys: keys, label: labs.join(' / ') } : { keys: [], label: tag };
+  }
   function instrument(net, id, v, r) {
-    var sp = MS[id] || {}, L = net.split('\n'), i, t, endAt = -1, add = [], cnt = {};
+    var sp = MS[id] || {}, L = net.split('\n'), i, t, endAt = -1, add = [], cnt = {}, kn = { V: 0, A: 0, O: 0 }, meters = [];
     L = L.filter(function (l) { return !/^\*\s*@(\w+)\s+(\S+)/.test(l); });
     for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
     if (endAt < 0) endAt = L.length;
@@ -453,34 +505,54 @@
     var next = function (pre) { cnt[pre] = (cnt[pre] || 0) + 1; return pre + cnt[pre]; };
     var isAc = function (mode) { return mode === 'ac' ? true : mode === 'dc' ? false : srcAc; };
     var findEl = function (name) { for (var k = 0; k < L.length; k++) { var x2 = L[k].trim(); if (x2 && x2.charAt(0) !== '*' && x2.charAt(0) !== '.' && tok(x2)[0].toLowerCase() === name.toLowerCase()) return k; } return -1; };
+    var KIND = { V: 'DMM volts', A: 'DMM amps', O: 'DMM ohms' };
+    /* remember the meter + write a comment line above it, e.g. "* DMM amps 2: Current in R2 (A)" */
+    var note = function (kind, name, tag, dflt) {
+      var inf = tagInfo(id, tag), no = ++kn[kind], label = inf.label || dflt;
+      meters.push({ kind: kind, no: no, name: name, keys: inf.keys, label: label });
+      add.push('* ' + KIND[kind] + ' ' + no + ': ' + label);
+    };
+    var split = function (q) { var p = String(q).split('|'); return { main: p[0].trim(), tag: p.slice(1).join('|').trim() }; };
+    /* extra parts (unloaded / open-circuit copies) */
+    if (sp.X) { var xl = sp.X(v || {}, r || {}); if (xl && xl.length) xl.forEach(function (l) { add.push(l); }); }
     /* DMM amps (in series) */
     list(sp.A).forEach(function (q) {
-      var w = q.split(/\s+/), mode = w[1], nm = w[0].split('@'), idx = findEl(nm[0]), nd = nm[1], n2, name, p2;
+      var sq = split(q), w = sq.main.split(/\s+/), mode = w[1], nm = w[0].split('@'), idx = findEl(nm[0]), nd = nm[1], n2, name, p2, num, kind;
       if (idx < 0) return;
-      t = tok(L[idx]); name = next(isAc(mode) ? 'VDMMAA' : 'VDMMDA');
+      t = tok(L[idx]); kind = isAc(mode) ? 'VDMMAA' : 'VDMMDA';
       if (/^V/i.test(t[0])) {        /* voltage source: open its + pin, current flows source -> meter -> circuit */
-        n2 = 'sm' + name.slice(-1) + (isAc(mode) ? 'a' : 'd'); add.push(name + ' ' + n2 + ' ' + t[1] + ' DC 0'); t[1] = n2; L[idx] = t.join(' ');
+        name = next(kind); num = name.slice(kind.length);
+        n2 = 'sm' + kind.slice(-2).toLowerCase() + num; note('A', name, sq.tag, 'Current from ' + nm[0]);
+        add.push(name + ' ' + n2 + ' ' + t[1] + ' DC 0'); t[1] = n2; L[idx] = t.join(' ');
         return;
       }
       if (!nd) nd = t[1] !== '0' ? t[1] : t[2];
       for (p2 = 1; p2 < t.length && p2 < 5; p2++) if (t[p2] === nd) break;
       if (p2 >= t.length || p2 >= 5) return;
-      n2 = 'dm' + name.slice(-1) + (isAc(mode) ? 'a' : 'd'); t[p2] = n2; L[idx] = t.join(' '); add.push(name + ' ' + nd + ' ' + n2 + ' DC 0');
+      name = next(kind); num = name.slice(kind.length);
+      n2 = 'dm' + kind.slice(-2).toLowerCase() + num; t[p2] = n2; L[idx] = t.join(' ');
+      note('A', name, sq.tag, 'Current in ' + nm[0]); add.push(name + ' ' + nd + ' ' + n2 + ' DC 0');
     });
     /* DMM volts (across) */
-    list(sp.V).forEach(function (q) { var w = q.split(/\s+/); add.push(next(isAc(w[2]) ? 'RDMMAV' : 'RDMMDV') + ' ' + w[0] + ' ' + w[1] + ' 10meg'); });
+    list(sp.V).forEach(function (q) {
+      var sq = split(q), w = sq.main.split(/\s+/), name = next(isAc(w[2]) ? 'RDMMAV' : 'RDMMDV');
+      note('V', name, sq.tag, 'Voltage ' + w[0] + ' to ' + w[1]);
+      add.push(name + ' ' + w[0] + ' ' + w[1] + ' 10meg');
+    });
     /* DMM ohms: reads an unpowered copy of the resistor(s) on its own island */
     var groups = sp.O ? sp.O(v || {}, r || {}) : [], rn = 0, hasOhm = false;
     groups.forEach(function (g2, gi) {
       var k = gi + 1, top = 'ohm' + (k > 1 ? k : '') + '_a', vals = g2.s || g2.p || [];
       if (!vals.length) return; hasOhm = true;
-      add.push('* DMM ohms ' + k + ': reads an unpowered copy of the resistor' + (vals.length > 1 ? 's (' + (g2.s ? 'in series' : 'in parallel') + ')' : '') + ' - a DMM cannot measure resistance in a powered circuit', 'VDMMOH' + k + ' ' + top + ' 0 DC 0.4');
+      note('O', 'VDMMOH' + k, g2.tag || '', 'Resistance');
+      add.push('* (reads an unpowered copy of the resistor' + (vals.length > 1 ? 's (' + (g2.s ? 'in series' : 'in parallel') + ')' : '') + ' - a DMM cannot measure resistance in a powered circuit)', 'VDMMOH' + k + ' ' + top + ' 0 DC 0.4');
       vals.forEach(function (val, j) {
         rn++;
         if (g2.s) add.push('RMEAS' + rn + ' ' + (j === 0 ? top : 'ohm' + k + '_' + j) + ' ' + (j === vals.length - 1 ? '0' : 'ohm' + k + '_' + (j + 1)) + ' ' + n(val));
         else add.push('RMEAS' + rn + ' ' + top + ' 0 ' + n(val));
       });
     });
+    g.CALC_LAST_METERS = meters;
     if (hasOhm && !L.some(function (l) { return /^\s*\.(op|tran|dc)\b/i.test(l); })) add.push('.op');
     if (!add.length) return L.join('\n');
     var at = endAt; for (i = 0; i < endAt; i++) if (/^\s*\./.test(L[i])) { at = i; break; }   /* meters go above the first .model / .op / .tran line */
@@ -558,6 +630,7 @@
   g.CALC_METERS = true;
   g.CALC_NET = function (id, v, r) {
     var net, raw, vec, out;
+    g.CALC_LAST_METERS = [];
     try { net = (B[id] || fallback)(v || {}, r || {}); } catch (e) { net = fallback(); }
     try { LIN_ID = id; net = ensureAnalyses(net); } catch (e) {}
     raw = net;
