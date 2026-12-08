@@ -197,6 +197,43 @@
     r = { mean, ac: Math.sqrt(Math.max(0, (sw ? s2 / sw : 0) - mean * mean)) };
     dsM.set(key, r); return r;
   }
+  /* ---------- DMM reading AT a given time (calculators of the type "value at time t") ----------
+     calc-sim.js writes the comment line  * @at <seconds>  into the sample circuit of an RC / RL charge or decay calculator. A DC DMM
+     (volts or amps) then shows the transient at that moment, like a real meter read at time t, so it gives the same number as the
+     calculator (the .tran trace on the scope still shows the whole curve). Any circuit without that line is read as before:
+     the operating point for a DC circuit, the average over the run for a circuit with a time-varying source. */
+  const SI_X = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+  function siNum(s) {
+    const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(meg|[tgkmunpfµ])?/i.exec(String(s).trim());
+    if (!m) return NaN;
+    return m[2] ? parseFloat(m[1]) * SI_X[m[2].toLowerCase()] : parseFloat(m[1]);
+  }
+  function atTime() {                                                          /* seconds from the netlist line "* @at t", or null */
+    const ta = document.getElementById('src'), m = ta && /^[ \t]*\*[ \t]*@at[ \t]+(\S+)/im.exec(ta.value || '');
+    const t = m ? siNum(m[1]) : NaN;
+    return isFinite(t) && t >= 0 ? t : null;
+  }
+  function frameAt(t) {                                                        /* the .tran frame at time t (linear interpolation between samples) */
+    const T = RS && RS.tran;
+    if (!T || !T.t || !T.X || T.t.length < 2 || T.t.length !== T.X.length) return null;
+    const ts = T.t, n = ts.length;
+    if (t <= ts[0]) return T.X[0];
+    if (t >= ts[n - 1]) return T.X[n - 1];
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+    const a = T.X[lo], b = T.X[hi], w = (t - ts[lo]) / ((ts[hi] - ts[lo]) || 1), y = new Float64Array(a.length);
+    for (let i = 0; i < a.length; i++) y[i] = a[i] + (b[i] - a[i]) * w;
+    return y;
+  }
+  let afR = null, afS = null, afX = null;
+  function atFrame() {                                                         /* the frame the DC DMMs read, or null (= read as before) */
+    const ta = document.getElementById('src'), sv = ta ? ta.value : '';
+    if (afR !== RS || afS !== sv) {
+      afR = RS; afS = sv; afX = null;
+      try { const t = atTime(); if (t !== null) afX = frameAt(t); } catch (e) { afX = null; }
+    }
+    return afX;
+  }
   function dmmRead(p, x) {
     const D = window.DMM, blank = { t: '', u: '' };
     if (!D || !x) return blank;
@@ -221,7 +258,11 @@
       if (st && D.acLive && D.acView && D.acView() === 'live') return D.acLive(p, m, inst - st.mean, st.ac);
       v = st ? st.ac : 0;
     }
-    else v = fr ? dmmStat(p, d, fr, amps).mean : inst;
+    else {
+      const xa = atFrame();                                                   /* DC volts / amps in a "value at time t" calculator circuit */
+      if (xa) { const Va = (i) => (i < 0 ? 0 : xa[i]); v = amps ? (xa[d.k] || 0) : Va(d.a) - Va(d.b); }
+      else v = fr ? dmmStat(p, d, fr, amps).mean : inst;
+    }
     return D.format(m, v);
   }
   /* Flip the LED itself, in place: its anode / cathode names swap but every pin stays where it is, so no wire moves
