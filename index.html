@@ -79,14 +79,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 :root[data-theme="dark"] #resistor,:root[data-theme="dark"] #rgSol{--rg-bg1:#12212d;--rg-bg2:#142633;--rg-card:#1a2f3f;--rg-in:#162938;--rg-line:#2b4659;--rg-ink:#dce9f3;--rg-mut:#94aebf;--rg-acc:#7bbfe8;--rg-acc2:#5aa6d6;--rg-head:#10202a;--rg-sh:0 10px 28px rgba(0,0,0,.35)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #resistor,:root:not([data-theme="light"]) #rgSol{--rg-bg1:#12212d;--rg-bg2:#142633;--rg-card:#1a2f3f;--rg-in:#162938;--rg-line:#2b4659;--rg-ink:#dce9f3;--rg-mut:#94aebf;--rg-acc:#7bbfe8;--rg-acc2:#5aa6d6;--rg-head:#10202a;--rg-sh:0 10px 28px rgba(0,0,0,.35)}}
 #resistor{scroll-margin-top:72px;padding:56px 0 60px;background:linear-gradient(160deg,var(--rg-bg1),var(--rg-bg2));color:var(--rg-ink);border-bottom:1px solid var(--rg-line)}
-/* Resistor game: always a dark, glowing "night circuit board" look (light and dark site themes) */
-#resistor,:root[data-theme="light"] #resistor,:root[data-theme="dark"] #resistor{--rg-bg1:#0b1a2a;--rg-bg2:#0e2236;--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;--rg-acc2:#4fa6dc;--rg-sh:0 18px 48px rgba(0,0,0,.55),0 0 0 1px rgba(111,192,240,.08),0 0 60px rgba(31,143,224,.10);--rg-grid:rgba(111,192,240,.055);position:relative;overflow:hidden;border-bottom:1px solid #1d3448;color:var(--rg-ink);background:radial-gradient(700px 320px at 10% 0%,rgba(31,143,224,.28),transparent 70%),radial-gradient(640px 320px at 92% 100%,rgba(0,200,200,.16),transparent 70%),radial-gradient(520px 260px at 60% 40%,rgba(120,90,230,.10),transparent 70%),linear-gradient(var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(160deg,#07121e 0%,#0b1d2f 50%,#08141f 100%)}
 #resistor>.wrap{position:relative;z-index:1}
-#resistor .eyebrow{color:#6fc0f0}
-#resistor .rg-head h2{color:#f2f8fd}
-#resistor .rg-btn.p{color:#06192a}
-#resistor .rg-btn.s{color:#f0c27a}
-#resistor .rg-msg.ok{color:limegreen!important;background:rgba(50,205,50,.14)!important;border:1.5px solid limegreen!important;box-shadow:0 0 14px rgba(50,205,50,.22)}#resistor .rg-msg.bad{color:#ff5a5a!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}#resistor .rg-msg.warn{color:#f5d36b!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important}
 #resistor .rg-head{text-align:center;max-width:760px;margin:0 auto 30px}
 #resistor .rg-head h2{margin:6px 0 8px;color:var(--rg-ink)}
 #resistor .eyebrow{color:var(--rg-acc)}
@@ -161,12 +154,6 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #rgSol .noalt{font-size:12.5px;color:var(--rg-mut);margin:0 0 10px}
 #rgSol .note{font-size:12.5px;color:#a8691a;margin:10px 0 0;font-weight:600}
 @media(max-width:600px){#rgSol{right:12px;left:12px;width:auto;bottom:12px}}
-/* Solution window: always dark, like the game */
-#rgSol,:root[data-theme="light"] #rgSol,:root[data-theme="dark"] #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
-#rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
-#rgSol .sh button{color:#f2f8fd}
-#rgSol i{border-color:rgba(255,255,255,.35)}
-#rgSol .note{color:#f0b35a}
 #rgSol .calc{color:var(--rg-ink)}
 
 
@@ -231,12 +218,12 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 
 <style>
 /* ============ Resistor section v2: white, beautiful background + Practice and Game share one size ============ */
-#resistor,:root[data-theme="light"] #resistor,:root[data-theme="dark"] #resistor,:root:not([data-theme="light"]) #resistor{
+#resistor,:root[data-theme="light"] #resistor{
  color-scheme:light;
  /* game palette (light) */
  --rg-card:#ffffff;--rg-in:#f3f7fc;--rg-line:#dfe8f2;--rg-ink:#14263a;--rg-mut:#5b6b7e;--rg-acc:#1f78d1;--rg-acc2:#1565c0;
  --rg-sh:0 2px 6px rgba(21,60,110,.06),0 22px 50px rgba(21,60,110,.12);--rg-grid:transparent;
- /* practice palette: always light, even when the site is in dark mode */
+ /* practice palette (light theme) */
  --panel:#ffffff;--ink:#14263a;--mut:#5b6b7e;--line:#dfe8f2;--accent:#1f78d1;--bg:#f3f7fc;--accent-t:rgba(31,120,209,.1);
  position:relative;overflow:hidden;color:var(--rg-ink);border-bottom:1px solid #eef2f7;
  background:#ffffff;
@@ -309,8 +296,8 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 /* color names must stay readable on white (yellow, silver, gold...) */
 #resistor .rg-t td.nm,#resistor .rcc-t th.rcc-n{filter:brightness(.62) saturate(1.15)}
 
-/* Solution window: light, to match */
-#rgSol,:root[data-theme="light"] #rgSol,:root[data-theme="dark"] #rgSol,:root:not([data-theme="light"]) #rgSol{
+/* Solution window (light theme) */
+#rgSol,:root[data-theme="light"] #rgSol{
  --rg-card:#ffffff;--rg-in:#f3f7fc;--rg-line:#dfe8f2;--rg-ink:#14263a;--rg-mut:#5b6b7e;--rg-acc:#1f78d1;color-scheme:light;
  background:linear-gradient(170deg,#ffffff,#f5f9fe);border-color:#d3e0ee;box-shadow:0 22px 60px rgba(21,60,110,.28),0 0 0 1px rgba(21,60,110,.04)}
 #rgSol .sh{background:linear-gradient(135deg,#3b8df0,#1565c0);color:#fff;border-bottom:0}
@@ -321,6 +308,72 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #rgSol .alts button.on{background:linear-gradient(135deg,#3b8df0,#1565c0);border-color:#1565c0;color:#fff}
 #rgSol .alts button.on .cnt{background:rgba(255,255,255,.28)}
 @media(max-width:420px){#resistor .rg-stage .rc-outer{padding:16px 12px 14px}#resistor .rg-stage .rg-card{padding:0 12px 14px}}
+
+/* ===== DARK THEME for Resistor Practice / Game / Solution: follows the moon button (data-theme) and the OS setting ===== */
+:root[data-theme="dark"] #resistor{color-scheme:dark;--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;--rg-acc2:#4fa6dc;--rg-sh:0 18px 48px rgba(0,0,0,.55),0 0 0 1px rgba(111,192,240,.08),0 0 60px rgba(31,143,224,.10);--rg-grid:rgba(111,192,240,.055);--panel:#14283b;--ink:#e3eef8;--mut:#9db6c9;--line:#28445c;--accent:#6fc0f0;--bg:#102233;--accent-t:rgba(111,192,240,.14);color:var(--rg-ink);border-bottom:1px solid #1d3448;background:radial-gradient(700px 320px at 10% 0%,rgba(31,143,224,.28),transparent 70%),radial-gradient(640px 320px at 92% 100%,rgba(0,200,200,.16),transparent 70%),radial-gradient(520px 260px at 60% 40%,rgba(120,90,230,.10),transparent 70%),linear-gradient(var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(160deg,#07121e 0%,#0b1d2f 50%,#08141f 100%)}
+:root[data-theme="dark"] #resistor .eyebrow{color:#6fc0f0}
+:root[data-theme="dark"] #resistor .rg-head h2{color:#f2f8fd}
+:root[data-theme="dark"] #resistor .rg-head .sub{color:var(--rg-mut)}
+:root[data-theme="dark"] #resistor .rg-mode{background:rgba(255,255,255,.06);border-color:var(--rg-line);box-shadow:none}
+:root[data-theme="dark"] #resistor .rg-mode button{color:var(--rg-mut)}
+:root[data-theme="dark"] #resistor .rg-mode button:hover{color:var(--rg-ink)}
+:root[data-theme="dark"] #resistor .rg-mode button[aria-selected="true"]{background:var(--rg-acc);color:#06192a;box-shadow:0 0 14px rgba(111,192,240,.35)}
+:root[data-theme="dark"] #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{background:var(--rg-card);border-color:var(--rg-line);box-shadow:var(--rg-sh)}
+:root[data-theme="dark"] #resistor .rg-stage .rcc,#resistor .rg-stage .rg-pick{background:var(--rg-card)}
+:root[data-theme="dark"] #resistor #rcPractice{--rc-ok:#4cd58a;--rc-err:#ff7a7a;--rc-warn:#f0b35a;--rc-code:#102233}
+:root[data-theme="dark"] #resistor #rcPractice #rcV{background:var(--rg-in);color:var(--rg-ink);border-color:var(--rg-line)}
+:root[data-theme="dark"] #resistor .rg-stage #rgNb,#resistor #rcPractice .rcc-nb select{background:var(--rg-in);color:var(--rg-ink);border-color:var(--rg-line)}
+:root[data-theme="dark"] #resistor .rg-stage .rg-s.on{box-shadow:0 0 0 1px var(--rg-card),0 0 8px #1e8ee1}
+:root[data-theme="dark"] #resistor #rcPractice .rcc-b.on{box-shadow:0 0 0 1px var(--rg-card),0 0 8px #1e8ee1}
+:root[data-theme="dark"] #resistor .rg-btn.p{color:#06192a;background:linear-gradient(135deg,#6fc0f0,#4fa6dc);border-color:#4fa6dc}
+:root[data-theme="dark"] #resistor .rg-btn.p:hover{background:linear-gradient(135deg,#86cdf5,#5db2e6)}
+:root[data-theme="dark"] #resistor .rg-btn.s{color:#f0c27a}
+:root[data-theme="dark"] #resistor .rg-msg.ok{color:#6ee7a1!important;background:rgba(50,205,50,.14)!important;border:1.5px solid limegreen!important;box-shadow:0 0 14px rgba(50,205,50,.22)}
+:root[data-theme="dark"] #resistor .rg-msg.bad{color:#ff9b9b!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}
+:root[data-theme="dark"] #resistor .rg-msg.warn{color:#ffc065!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important;box-shadow:none}
+:root[data-theme="dark"] #resistor .rg-t td.nm,#resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
+:root[data-theme="dark"] #resistor .rg-t th.wrong{color:#ff7a7a;border-bottom-color:#ff7a7a}
+:root[data-theme="dark"] #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;color-scheme:dark;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
+:root[data-theme="dark"] #rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
+:root[data-theme="dark"] #rgSol .sh button{color:#f2f8fd}
+:root[data-theme="dark"] #rgSol i{border-color:rgba(255,255,255,.35)}
+:root[data-theme="dark"] #rgSol .note{color:#f0b35a}
+:root[data-theme="dark"] #rgSol .alts .cnt{background:rgba(111,192,240,.2)}
+:root[data-theme="dark"] #rgSol .alts button.on{background:linear-gradient(135deg,#0f3d63,#1f6fa8);border-color:#6fc0f0;color:#fff}
+:root[data-theme="dark"] #rgSol .alts button.on .cnt{background:rgba(255,255,255,.2)}
+@media(prefers-color-scheme:dark){
+:root:not([data-theme="light"]) #resistor{color-scheme:dark;--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;--rg-acc2:#4fa6dc;--rg-sh:0 18px 48px rgba(0,0,0,.55),0 0 0 1px rgba(111,192,240,.08),0 0 60px rgba(31,143,224,.10);--rg-grid:rgba(111,192,240,.055);--panel:#14283b;--ink:#e3eef8;--mut:#9db6c9;--line:#28445c;--accent:#6fc0f0;--bg:#102233;--accent-t:rgba(111,192,240,.14);color:var(--rg-ink);border-bottom:1px solid #1d3448;background:radial-gradient(700px 320px at 10% 0%,rgba(31,143,224,.28),transparent 70%),radial-gradient(640px 320px at 92% 100%,rgba(0,200,200,.16),transparent 70%),radial-gradient(520px 260px at 60% 40%,rgba(120,90,230,.10),transparent 70%),linear-gradient(var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,var(--rg-grid) 1px,transparent 1px) 0 0/34px 34px,linear-gradient(160deg,#07121e 0%,#0b1d2f 50%,#08141f 100%)}
+:root:not([data-theme="light"]) #resistor .eyebrow{color:#6fc0f0}
+:root:not([data-theme="light"]) #resistor .rg-head h2{color:#f2f8fd}
+:root:not([data-theme="light"]) #resistor .rg-head .sub{color:var(--rg-mut)}
+:root:not([data-theme="light"]) #resistor .rg-mode{background:rgba(255,255,255,.06);border-color:var(--rg-line);box-shadow:none}
+:root:not([data-theme="light"]) #resistor .rg-mode button{color:var(--rg-mut)}
+:root:not([data-theme="light"]) #resistor .rg-mode button:hover{color:var(--rg-ink)}
+:root:not([data-theme="light"]) #resistor .rg-mode button[aria-selected="true"]{background:var(--rg-acc);color:#06192a;box-shadow:0 0 14px rgba(111,192,240,.35)}
+:root:not([data-theme="light"]) #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{background:var(--rg-card);border-color:var(--rg-line);box-shadow:var(--rg-sh)}
+:root:not([data-theme="light"]) #resistor .rg-stage .rcc,#resistor .rg-stage .rg-pick{background:var(--rg-card)}
+:root:not([data-theme="light"]) #resistor #rcPractice{--rc-ok:#4cd58a;--rc-err:#ff7a7a;--rc-warn:#f0b35a;--rc-code:#102233}
+:root:not([data-theme="light"]) #resistor #rcPractice #rcV{background:var(--rg-in);color:var(--rg-ink);border-color:var(--rg-line)}
+:root:not([data-theme="light"]) #resistor .rg-stage #rgNb,#resistor #rcPractice .rcc-nb select{background:var(--rg-in);color:var(--rg-ink);border-color:var(--rg-line)}
+:root:not([data-theme="light"]) #resistor .rg-stage .rg-s.on{box-shadow:0 0 0 1px var(--rg-card),0 0 8px #1e8ee1}
+:root:not([data-theme="light"]) #resistor #rcPractice .rcc-b.on{box-shadow:0 0 0 1px var(--rg-card),0 0 8px #1e8ee1}
+:root:not([data-theme="light"]) #resistor .rg-btn.p{color:#06192a;background:linear-gradient(135deg,#6fc0f0,#4fa6dc);border-color:#4fa6dc}
+:root:not([data-theme="light"]) #resistor .rg-btn.p:hover{background:linear-gradient(135deg,#86cdf5,#5db2e6)}
+:root:not([data-theme="light"]) #resistor .rg-btn.s{color:#f0c27a}
+:root:not([data-theme="light"]) #resistor .rg-msg.ok{color:#6ee7a1!important;background:rgba(50,205,50,.14)!important;border:1.5px solid limegreen!important;box-shadow:0 0 14px rgba(50,205,50,.22)}
+:root:not([data-theme="light"]) #resistor .rg-msg.bad{color:#ff9b9b!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}
+:root:not([data-theme="light"]) #resistor .rg-msg.warn{color:#ffc065!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important;box-shadow:none}
+:root:not([data-theme="light"]) #resistor .rg-t td.nm,#resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
+:root:not([data-theme="light"]) #resistor .rg-t th.wrong{color:#ff7a7a;border-bottom-color:#ff7a7a}
+:root:not([data-theme="light"]) #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;color-scheme:dark;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
+:root:not([data-theme="light"]) #rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
+:root:not([data-theme="light"]) #rgSol .sh button{color:#f2f8fd}
+:root:not([data-theme="light"]) #rgSol i{border-color:rgba(255,255,255,.35)}
+:root:not([data-theme="light"]) #rgSol .note{color:#f0b35a}
+:root:not([data-theme="light"]) #rgSol .alts .cnt{background:rgba(111,192,240,.2)}
+:root:not([data-theme="light"]) #rgSol .alts button.on{background:linear-gradient(135deg,#0f3d63,#1f6fa8);border-color:#6fc0f0;color:#fff}
+:root:not([data-theme="light"]) #rgSol .alts button.on .cnt{background:rgba(255,255,255,.2)}
+}
 </style>
 
 <section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
