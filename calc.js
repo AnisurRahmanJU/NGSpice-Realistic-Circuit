@@ -76,13 +76,7 @@
   /* ---------- embedded simulator (left window) ----------
      The simulator page (simulator/index.html) is loaded once in an iframe. Every time the calculator updates, calc-sim.js builds a sample
      netlist from the current values and it is sent to the simulator with its own loadText() (same method docs.html uses). */
-  var EMBED_CSS = 'html,body{overflow:hidden!important;height:100%!important}body{display:flex!important;flex-direction:column!important}' +
-    'header.top,footer.site-footer,aside.side,#rzSide{display:none!important}' +
-    '.work{display:grid!important;grid-template-columns:var(--palW,200px) 10px minmax(0,1fr)!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;padding:6px!important;margin:0!important;gap:0!important;overflow:hidden!important}' +
-    '#compPanel{display:flex!important;height:100%!important;max-height:none!important}#rzPal{display:block!important}' +
-    '.work>.center{width:auto!important;max-width:none!important;min-width:0!important;height:100%!important;min-height:0!important}' +
-    '@media(max-width:700px){#compPanel,#rzPal{display:none!important}.work{grid-template-columns:minmax(0,1fr)!important}}';
-  var sim = { frame: null, ready: false, last: '', pending: null, title: '', blocked: false };
+  var sim = { frame: null, ready: false, last: '', pending: null, title: '', blocked: false, sync: true };
   function simStatus(text, kind) { var el = $('simStatus'); if (!el) return; el.textContent = text; el.className = 'sim-status' + (kind ? ' ' + kind : ''); }
   function simNote(text) { var el = $('simNote'); if (!el) return; el.hidden = !text; el.textContent = text || ''; }
   function simFit() { try { var d = sim.frame.contentDocument, b = d && d.getElementById('tFit'); if (b) [150, 600, 1300].forEach(function (ms) { setTimeout(function () { try { b.click(); } catch (e) {} }, ms); }); } catch (e) {} }
@@ -94,7 +88,6 @@
       var tries = 0, d, w;
       try { d = sim.frame.contentDocument; w = sim.frame.contentWindow; if (!d || !w) throw new Error('no access'); }
       catch (e) { sim.blocked = true; simStatus('Simulator not linked', ''); simNote('The calculator cannot drive the simulator when this page is opened as a local file. Open it through a web server (http / https), for example the deployed site or "python -m http.server".'); return; }
-      try { if (!d.getElementById('embedFix')) { var st = d.createElement('style'); st.id = 'embedFix'; st.textContent = EMBED_CSS; d.head.appendChild(st); } } catch (e) {}
       var iv = setInterval(function () {
         tries++;
         try {
@@ -116,7 +109,7 @@
     var net = sim.pending, w = sim.frame.contentWindow;
     if (net === sim.last) { simStatus('Circuit up to date', 'ok'); return; }
     try {
-      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates. Meters: Ammeter (VAM1, in series with the supply), Voltmeter (RVM1, on the output), DMM volts (across the supply), DMM amps (in series with the load) and DMM ohms (on an unpowered copy of the first resistor).');
+      w.loadText(net, 'Sample circuit for “' + sim.title + '”. It follows the calculator values: change an input on the right and the circuit updates (turn off "Auto-update" to keep your own circuit). Meters: Ammeter (VAM1, in series with the supply), Voltmeter (RVM1, on the output), DMM volts (across the supply), DMM amps (in series with the load) and DMM ohms (on an unpowered copy of the first resistor).');
       sim.last = net; simNote(''); simStatus('Circuit updated', 'ok'); simFit();
     } catch (e) { console.error(e); simStatus('Could not load circuit', ''); }
   }
@@ -125,6 +118,7 @@
     sim.title = state.active.t;
     sim.pending = window.CALC_NET(state.active.id, vals, results);
     if (sim.blocked) return;
+    if (!sim.sync && sim.ready) { simStatus('Auto-update off — your circuit is kept', ''); return; }
     if (sim.ready) sendCircuit(); else simStatus('Waiting for simulator…', 'busy');
   }
   /* "Full simulator": open simulator/ in a new tab and load the same circuit there */
@@ -149,8 +143,10 @@
     $('resultList').innerHTML='<div class="result-placeholder">Change the input values and press Calculate.</div>';
     $('formulaList').innerHTML='';
     $('calculatorWorkspace').hidden=false;
+    sim.last = ''; var keep = sim.sync; sim.sync = true;
     simInit();
     calculate();
+    sim.sync = keep && $('simSync') ? $('simSync').checked : keep;
     $('calculatorWorkspace').scrollIntoView({behavior:'smooth',block:'start'});
   }
   function calculate(live){
@@ -174,6 +170,8 @@
   $('clearFilters').addEventListener('click',function(){state.category=-1;state.search='';$('calcSearch').value='';render();});
   $('calculateBtn').addEventListener('click',function(){calculate();});
   $('simOpen').addEventListener('click',openFull);
+  $('simSync').addEventListener('change',function(){sim.sync=this.checked;if(sim.sync){sim.last='';if(sim.ready)sendCircuit();}else simStatus('Auto-update off — your circuit is kept','');});
+  $('simReload').addEventListener('click',function(){sim.last='';if(sim.ready)sendCircuit();});
   $('resetBtn').addEventListener('click',function(){if(!state.active)return;state.active.ins.forEach(function(x){$('v_'+x.k).value=x.d;});calculate();});
   $('closeWorkspace').addEventListener('click',function(){$('calculatorWorkspace').hidden=true;state.active=null;});
   $('inputForm').addEventListener('submit',function(e){e.preventDefault();calculate();});
