@@ -208,3 +208,12 @@
   @media (max-width:1000px) { .sim-pane { height:65vh; } }
   @media (max-width:600px) { .sim-pane { height:62vh; } }
 }
+
+
+/* Full simulator inside the iframe */
+.sim-pane{height:max(760px,calc(100vh - 96px))}
+.sim-sync{display:inline-flex;align-items:center;gap:6px;font:700 11.5px inherit;color:var(--ink);cursor:pointer;user-select:none}
+.sim-sync input{accent-color:var(--accent);margin:0}
+.sim-frame iframe{overflow:auto}
+@media(max-width:1000px){.sim-pane{height:max(640px,80vh);max-height:none}}
+@media(max-width:600px){.sim-pane{height:max(600px,85vh);max-height:none}}
