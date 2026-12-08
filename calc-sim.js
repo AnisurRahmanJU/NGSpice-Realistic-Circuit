@@ -28,7 +28,7 @@
   function cl(x, lo, hi) { x = Number(x); if (!isFinite(x)) return lo; return Math.min(hi, Math.max(lo, x)); }
   function pos(x, d) { x = Number(x); return (isFinite(x) && x > 0) ? x : d; }
   function end(a) { return a.join('\n') + '\n.end'; }
-  function tr(T, step) { return '.tran ' + n(step || T / 400) + ' ' + n(T); }
+  function tr(T, step) { if (typeof T === 'string') T = sv(T); if (typeof step === 'string') step = sv(step); return '.tran ' + n(step || T / 400) + ' ' + n(T); }
   function dc(src, top, steps) { top = Math.abs(Number(top)); if (!(top > 0)) top = 1; return '.dc ' + src + ' 0 ' + n(top) + ' ' + n(top / (steps || 12)); }
   function acRange(f1, f2) { f1 = pos(f1, 1000); f2 = pos(f2, f1 * 10); return '.ac dec 50 ' + n(f1) + ' ' + n(f2); }
   function acAround(f0, f) { var a = pos(f0, 1000), b = pos(f, a), lo = Math.min(a, b), hi = Math.max(a, b); return acRange(Math.max(lo / 100, 0.01), hi * 100); }
@@ -167,7 +167,7 @@
   B.rlrise = function (v) { var I = v.Vs / v.R, T = 5 * v.L / v.R; return end(['* RL current rise' + (I > 1 ? ' (note: more than 1 A at DC overloads an inductor)' : ''), 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
   B.rldecay = function (v) { var T = 5 * v.L / v.R; return end(['* RL current decay from I0 (the inductor discharges through R)', 'R1 out 0 ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: v.I0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
   B.rltime = function (v) { var T = 5 * v.L / v.R; return end(['* RL: time to reach a current (plot i(L1))', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
-  B.ccharge = function (v, r) { var T = pos(r.t, 1); return end(['* Constant-current capacitor charge (1 Mohm leakage)', 'I1 0 a DC ' + n(v.I), CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.dV * 1.3 }), 'Rleak a 0 1meg', '* @out a', '* @load Rleak', tr(T * 1.2) + ' uic']); };
+  B.ccharge = function (v, r) { var T = pos(r.t, 1), RK = Math.min(1e6, 40 / Math.max(Math.abs(v.I), 1e-9)); return end(['* Constant-current capacitor charge (leak resistor keeps the DC operating point below the 50 V capacitor limit)', 'I1 0 a DC ' + n(v.I), CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.dV * 1.3 }), 'Rleak a 0 ' + n(RK), '* @out a', '* @load Rleak', tr(T * 1.2) + ' uic']); };
 
   /* ======================================================= 5. AC circuits ======================================================= */
   B.xc = function (v, r) {
@@ -318,7 +318,7 @@
   B.noninv = function (v) { return end(['* Non-inverting amplifier', 'Vin in 0 DC ' + n(v.Vin), 'Rf out inv ' + n(v.Rf), 'Rg inv 0 ' + n(v.R1), 'E1 out 0 in inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op', '.dc Vin -1 1 0.1']); };
   B.sum = function (v) { return end(['* Summing amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'V3 c 0 DC ' + n(v.V3), 'R1 a inv ' + n(v.R1), 'R2 b inv ' + n(v.R2), 'R3 c inv ' + n(v.R3), 'Rf inv out ' + n(v.Rf), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']); };
   B.diffamp = function (v) { return end(['* Difference amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'R1 a inv ' + n(v.R1), 'Rf inv out ' + n(v.Rf), 'R3 b np ' + n(v.R1), 'R4 np 0 ' + n(v.Rf), 'E1 out 0 np inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']); };
-  B.intg = function (v) { var tau = v.R * v.C; return end(['* Op-amp integrator (10 Mohm resistor across C keeps the output from drifting)', 'Vin in 0 PULSE(-' + n(v.Vin) + ' ' + n(v.Vin) + ' 0 1n 1n ' + n(2 * tau) + ' ' + n(4 * tau) + ')', 'R1 in inv ' + n(v.R), CAP('C1', 'inv', 'out', v.C, {}), 'Rf inv out 10meg', 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(8 * tau)]); };
+  B.intg = function (v) { var tau = v.R * v.C, RF = Math.min(1e7, 30 * v.R / Math.max(Math.abs(v.Vin), 1e-6)); return end(['* Op-amp integrator (a large resistor across C keeps the DC output below the 50 V capacitor limit)', 'Vin in 0 PULSE(-' + n(v.Vin) + ' ' + n(v.Vin) + ' 0 1n 1n ' + n(2 * tau) + ' ' + n(4 * tau) + ')', 'R1 in inv ' + n(v.R), CAP('C1', 'inv', 'out', v.C, {}), 'Rf inv out ' + n(RF), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(8 * tau)]); };
   B.diffr = function (v) { var tau = v.R * v.C; return end(['* Op-amp differentiator (100 ohm in series with C for stability)', 'Vin in 0 PWL(0 0 ' + n(10 * tau) + ' 1 ' + n(20 * tau) + ' 0 ' + n(30 * tau) + ' 1 ' + n(40 * tau) + ' 0)', 'Rs in x 100', CAP('C1', 'x', 'inv', v.C, {}), 'Rf inv out ' + n(v.R), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(40 * tau)]); };
   B.schmitt = function (v, r) {
     var Vup = pos(r.Vup, 1), Vpk = Math.max(2 * Vup + 0.5, 1);
@@ -488,12 +488,83 @@
     return L.join('\n');
   }
 
+  /* ---------- simulation: analyses + .control block (plot / print) so the oscilloscope under the circuit shows the simulation ----------
+     DC circuits  -> .op and .dc          AC circuits -> .tran (time) and .ac (frequency)
+     The simulator runs only when the netlist has a .control block with a plot / print line; the check box
+     "update simulation" in the simulator re-runs it. */
+  function sv(t) {
+    var m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(meg|[tgkmunpf])?/i.exec(String(t || '')); if (!m) return NaN;
+    var k = { t: 1e12, g: 1e9, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+    return Number(m[1]) * (m[2] ? (/^meg/i.test(m[2]) ? 1e6 : k[m[2].toLowerCase()]) : 1);
+  }
+  var LIN_ID = '', LIN_AC = { xc: 1, xl: 1, zrl: 1, zrc: 1, prlc: 1, acpower: 1, capdiv: 1 };
+  function srcLine(L) {
+    var i, x, first = -1;
+    for (i = 0; i < L.length; i++) { x = L[i].trim(); if (/^[VI]\S*\s/i.test(x) && x.charAt(0) !== '*') { if (first < 0) first = i; if (/\b(SIN|AC|PULSE|PWL)\b/i.test(x)) return i; } }
+    return first;
+  }
+  function ensureAnalyses(net) {
+    var L = net.split('\n'), i, has = function (re) { return L.some(function (l) { return re.test(l.trim()); }); };
+    var vi = srcLine(L); if (vi < 0) return net;
+    var src = L[vi], tk = src.trim().split(/\s+/), isAc = /\b(SIN|AC)\b/i.test(src), hasSin = /SIN\(/i.test(src), add = [], f, m, endAt = -1;
+    for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
+    if (endAt < 0) endAt = L.length;
+    if (isAc && !hasSin) {                 /* AC-only source: give it a sine as well so the time-domain scope has something to draw */
+      var al = L.filter(function (l) { return /^\s*\.ac\b/i.test(l); })[0], f1, f2;
+      m = al && /^\s*\.ac\s+\w+\s+\d+\s+(\S+)\s+(\S+)/i.exec(al);
+      f1 = m ? sv(m[1]) : 100; f2 = m ? sv(m[2]) : 10000; f = Math.sqrt(f1 * f2); if (!(f > 0) || !isFinite(f)) f = 1000;
+      L[vi] = src.replace(/\bAC\s+([+-]?[\d.]+(?:e[+-]?\d+)?)/i, function (_, a) { return 'SIN(0 ' + n(Number(a)) + ' ' + n(f) + ') AC ' + a; });
+      add.push('.tran ' + n(1 / (f * 60)) + ' ' + n(6 / f));
+    } else if (isAc && hasSin && !has(/^\.ac\b/i) && LIN_AC[LIN_ID] ) {
+      m = /SIN\(\s*\S+\s+\S+\s+(\S+)/i.exec(src); f = m ? sv(m[1]) : 1000;
+      if (f > 0) add.push('.ac dec 50 ' + n(Math.max(f / 100, 0.01)) + ' ' + n(f * 100));
+    }
+    if (!isAc && !has(/^\.dc\b/i) && !has(/^\.tran\b/i) && /\bDC\b/i.test(src)) {   /* DC circuit: .op + .dc sweep of the first source */
+      var di = tk.map(function (x) { return x.toUpperCase(); }).indexOf('DC'), top = Math.abs(sv(tk[di + 1]));
+      if (!(top > 0) || !isFinite(top)) top = 1;
+      add.push(dc(tk[0], top, 10));
+    }
+    if (!isAc && !has(/^\.tran\b/i) && !has(/^\.op\b/i)) add.push('.op');
+    if (!add.length) return L.join('\n');
+    L.splice.apply(L, [endAt, 0].concat(add));
+    return L.join('\n');
+  }
+  /* traces for the plot / print lines: the input, the output (* @out hint) and the nodes the DMM volts look at */
+  var PLOT = {
+    t555a: 'v(out) v(trig)', t555d: 'v(out) v(trig)', t555m: 'v(out) v(trig) v(dis)', colpitts: 'v(a) v(m)', threeph: 'v(a) v(b) v(c)',
+    sallen: 'v(in) v(a) v(out)', gbw: 'v(in) v(out)', slew: 'v(in) v(out)', phaseosc: 'v(in) v(c) v(out)', wien: 'v(in) v(out) v(amp)',
+    ce: 'v(in) v(b) v(c) v(out)', relay: 'v(in) v(c) v(lamp)', mirror: 'v(c1) v(out)', r2r: 'v(n0) v(n1) v(n2)', schmitt: 'v(in) v(out)', fwr: 'v(a) v(p)'
+  };
+  function plotVecs(net, id) {
+    if (PLOT[id]) return PLOT[id];
+    var L = net.split('\n'), out = null, nodes = [], vi = srcLine(L), t, sp = MS[id] || {};
+    L.forEach(function (l) { var m = /^\*\s*@out\s+(\S+)/.exec(l); if (m) out = m[1]; });
+    if (vi >= 0) { t = L[vi].trim().split(/\s+/); nodes.push(/^I/i.test(t[0]) ? (t[2] !== '0' ? t[2] : t[1]) : (t[1] !== '0' ? t[1] : t[2])); }
+    if (out) nodes.push(out);
+    [].concat(sp.V || []).forEach(function (q) { q.split(/\s+/).slice(0, 2).forEach(function (x) { nodes.push(x); }); });
+    var seen = {}, vec = [];
+    nodes.forEach(function (x) { if (x && x !== '0' && !seen[x] && vec.length < 4) { seen[x] = 1; vec.push('v(' + x + ')'); } });
+    return vec.join(' ') || 'v(in)';
+  }
+  function addControl(net, vec) {
+    var L = net.split('\n'), i, endAt = -1;
+    if (L.some(function (l) { return /^\s*\.control\b/i.test(l); })) return net;
+    for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
+    if (endAt < 0) endAt = L.length;
+    L.splice.apply(L, [endAt, 0, '.control', 'run', '  plot ' + vec, '  print ' + vec, '  * You can update simulation using checkbox', '.endc']);
+    return L.join('\n');
+  }
+
   g.CALC_METERS = true;
   g.CALC_NET = function (id, v, r) {
-    var net;
+    var net, raw, vec, out;
     try { net = (B[id] || fallback)(v || {}, r || {}); } catch (e) { net = fallback(); }
-    if (g.CALC_METERS === false) return net.split('\n').filter(function (l) { return !/^\*\s*@/.test(l); }).join('\n');
-    try { return instrument(net, id, v || {}, r || {}); } catch (e) { return net; }
+    try { LIN_ID = id; net = ensureAnalyses(net); } catch (e) {}
+    raw = net;
+    try { vec = plotVecs(raw, id); } catch (e) { vec = 'v(in)'; }
+    if (g.CALC_METERS === false) out = net.split('\n').filter(function (l) { return !/^\*\s*@/.test(l); }).join('\n');
+    else { try { out = instrument(net, id, v || {}, r || {}); } catch (e) { out = net; } }
+    return addControl(out, vec);
   };
   g.CALC_NET_HAS = function (id) { return !!B[id]; };
 })(window);
