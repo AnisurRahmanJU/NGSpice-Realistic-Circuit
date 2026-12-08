@@ -145,6 +145,11 @@
     st.textContent = '.dmm-chip{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--accent-t);color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;vertical-align:middle}' +
       '.dmm-list{margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:8px;background:var(--panel)}' +
       '.dmm-list-title{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:6px}' +
+      '.dmm-chip.sm{margin-left:4px;padding:0 6px;font-size:10px}' +
+      '.tot-box{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);display:grid;gap:10px}' +
+      '.tot-row{padding-bottom:8px;border-bottom:1px dashed var(--line)}.tot-row:last-child{border-bottom:0;padding-bottom:0}' +
+      '.tot-title{font-size:12px;font-weight:700;color:var(--mut)}.tot-f{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--accent);margin:2px 0}' +
+      '.tot-eq{font-size:13px;line-height:1.9;overflow-wrap:anywhere}.tot-val{font-weight:700}.tot-src{color:var(--mut);font-size:12px}' +
       '.dmm-row{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mut);padding:2px 0}.dmm-row .dmm-chip{margin-left:0;min-width:84px;text-align:center}';
     document.head.appendChild(st);
   })();
@@ -157,6 +162,46 @@
     if (!meters.length) return '';
     return '<div class="dmm-list"><div class="dmm-list-title">DMMs in the circuit ('+meters.length+')</div>' +
       meters.map(function (m) { return '<div class="dmm-row"><span class="dmm-chip">'+esc(dmmName(m))+'</span><span>'+esc(m.label)+'</span></div>'; }).join('') + '</div>';
+  }
+  /* ---------- TOTALS: a "total" result is shown with each of its parts (and the DMM that reads every part) ----------
+     Total current = 0.5 mA (DMM amps 1) + 0.5 mA (DMM amps 2) = 1 mA      rows come from window.CALC_TOTALS(id) in calc-sim.js */
+  function fv(v, u) { var s = fmt(v); if (typeof v === 'string' || s === '—') return s; return s + (/ [GMkmµnp]$/.test(s) ? '' : ' ') + (u || ''); }
+  function meterOf(meters, p) {
+    var f = null;
+    if (p.k) f = meters.filter(function (m) { return m.keys.indexOf(p.k) >= 0; })[0];
+    if (!f && p.m) f = meters.filter(function (m) { return m.label === p.m; })[0];
+    return f || null;
+  }
+  function partHtml(meters, p, val, u, recip) {
+    var m = meterOf(meters, p), s = recip ? '1/' + fv(val, u) : fv(val, u);
+    if (!recip && typeof val === 'number' && val < 0) s = '(' + s + ')';
+    return '<span class="tot-val">' + esc(s) + '</span>' + (m ? '<span class="dmm-chip sm">' + esc(dmmName(m)) + '</span>' : '');
+  }
+  function evalPart(p, env) { if (!p.e) return NaN; try { return evaluate(p.e, env); } catch (e) { return NaN; } }
+  function totalsHtml(meters, vals, results) {
+    if (typeof window.CALC_TOTALS !== 'function' || !state.active) return '';
+    var rows = window.CALC_TOTALS(state.active.id) || [], env = Object.assign({}, vals, results), out = [];
+    rows.forEach(function (r) {
+      var parts = typeof r.parts === 'function' ? r.parts(vals, results) : r.parts, u = r.u || '', tv = evalPart(r.tot, env), names, line1, line2, vs;
+      if (!parts || !parts.length) return;
+      vs = parts.map(function (p) { return evalPart(p, env); });
+      names = parts.map(function (p) { return p.n; });
+      if (r.mode === 'recip') {
+        line1 = '1/' + r.tot.n + ' = ' + names.map(function (n) { return '1/' + n; }).join(' + ');
+        line2 = parts.map(function (p, i) { return partHtml(meters, p, vs[i], u, true); }).join(' + ') + ' &nbsp;→&nbsp; <b>' + esc(r.tot.n) + ' = </b>' + partHtml(meters, r.tot, tv, u);
+      } else if (r.mode === 'same') {
+        line1 = r.tot.n + ' = ' + names.join(' = ');
+        line2 = '= ' + partHtml(meters, r.tot, tv, u) + (r.src ? ' <span class="tot-src">(' + esc(r.src) + ')</span>' : '');
+      } else if (r.mode === 'text') {
+        line1 = r.f || (r.tot.n + ' = ' + names.join(' + '));
+        line2 = parts.map(function (p, i) { return '<b>' + esc(p.n) + '</b> = ' + partHtml(meters, p, vs[i], u); }).join(' , &nbsp;') + ' &nbsp;→&nbsp; <b>' + esc(r.tot.n) + ' = </b>' + partHtml(meters, r.tot, tv, u);
+      } else {
+        line1 = r.tot.n + ' = ' + names.join(' + ');
+        line2 = '= ' + parts.map(function (p, i) { return partHtml(meters, p, vs[i], u); }).join(' + ') + ' = ' + partHtml(meters, r.tot, tv, u) + (r.src ? ' <span class="tot-src">= ' + esc(r.src) + '</span>' : '');
+      }
+      out.push('<div class="tot-row"><div class="tot-title">' + esc(r.t) + '</div><div class="tot-f">' + esc(line1) + '</div><div class="tot-eq">' + line2 + '</div></div>');
+    });
+    return out.length ? '<div class="tot-box"><div class="dmm-list-title">Totals — each part of the total</div>' + out.join('') + '</div>' : '';
   }
   function openCalculator(id){
     var item=data.find(function(x){return x.id===id;});if(!item)return;
@@ -187,7 +232,7 @@
         var v=results[o.k];
         return '<div class="result-item"><div class="result-label">'+esc(o.l)+dmmChips(meters,o.k)+'</div><div class="result-value">'+esc(fmt(v,o.u))+'<span class="result-unit">'+esc(o.u||'')+'</span></div>'+(o.n?'<div class="result-note">'+esc(o.n)+'</div>':'')+'</div>';
       });
-      $('resultList').innerHTML=rows.join('')+dmmSummary(meters);
+      $('resultList').innerHTML=rows.join('')+totalsHtml(meters,vals,results)+dmmSummary(meters);
     }catch(err){$('resultList').innerHTML='<div class="result-placeholder">Could not evaluate this formula. Check that all values are valid and non-zero where required.</div>';console.error(err);}
     $('formulaList').innerHTML=state.active.outs.map(function(o){return '<div class="formula-row"><code>'+esc(o.k+' = '+o.e)+'</code><span>'+esc(o.l+(o.u?' · '+o.u:''))+'</span></div>'+(o.n?'<div class="formula-row"><span>'+esc(o.n)+'</span></div>':'');}).join('');
   }
