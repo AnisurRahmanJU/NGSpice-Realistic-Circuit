@@ -185,11 +185,14 @@
   let dsR = null, dsM = new Map();
   function dmmStat(p, d, fr, amps) {
     if (dsR !== RS) { dsR = RS; dsM = new Map(); }
-    const key = p.id + '|' + d.nm + '|' + (amps ? 'A' : 'V') + '|' + fr.length; let r = dsM.get(key); if (r) return r;
     const tm = RS.tran && fr === RS.tran.X && RS.tran.t && RS.tran.t.length === fr.length ? RS.tran.t : null;
+    /* "* @from t0" (calc-sim.js): the reading covers only the steady part of the run, t >= t0 (a whole number of cycles) */
+    let i0 = 0; const t0 = tm ? fromTime() : null;
+    if (t0 !== null && t0 > 0) { const n = tm.length; while (i0 < n - 2 && tm[i0] < t0 * (1 - 1e-6)) i0++; }
+    const key = p.id + '|' + d.nm + '|' + (amps ? 'A' : 'V') + '|' + fr.length + '|' + i0; let r = dsM.get(key); if (r) return r;
     const val = (row) => (amps ? (row[d.k] || 0) : ((d.a < 0 ? 0 : row[d.a]) - (d.b < 0 ? 0 : row[d.b])));
-    let sw = 0, s1 = 0, s2 = 0; const st = Math.max(1, Math.floor(fr.length / 4000));
-    for (let i = 0; i < fr.length; i += st) {
+    let sw = 0, s1 = 0, s2 = 0; const st = Math.max(1, Math.floor((fr.length - i0) / 4000));
+    for (let i = i0; i < fr.length; i += st) {
       const j = Math.min(fr.length - 1, i + st), w = tm ? Math.max(0, tm[j] - tm[i]) || 1e-30 : 1, y = val(fr[i]);
       sw += w; s1 += w * y; s2 += w * y * y;
     }
@@ -212,6 +215,14 @@
     const ta = document.getElementById('src'), m = ta && /^[ \t]*\*[ \t]*@at[ \t]+(\S+)/im.exec(ta.value || '');
     const t = m ? siNum(m[1]) : NaN;
     return isFinite(t) && t >= 0 ? t : null;
+  }
+  /* seconds from the netlist line "* @from t0", or null.  calc-sim.js writes it into AC / switching sample circuits: the DMMs (DC average
+     and AC RMS) then read only the steady part of the run from t0 to the end - a whole number of cycles after the start-up transient has died
+     away - like a real meter that settles before you read it (the scope still shows the whole run). */
+  function fromTime() {
+    const ta = document.getElementById('src'), m = ta && /^[ \t]*\*[ \t]*@from[ \t]+(\S+)/im.exec(ta.value || '');
+    const t = m ? siNum(m[1]) : NaN;
+    return isFinite(t) && t > 0 ? t : null;
   }
   function frameAt(t) {                                                        /* the .tran frame at time t (linear interpolation between samples) */
     const T = RS && RS.tran;
@@ -352,10 +363,11 @@
       return null;
     }
     if ((p.t === 'C' || p.t === 'Cp') && d.t === 'C') {
-      /* ratings come from the Properties panel (Vmax / fmax in the part value); defaults 50 V and 90 kHz */
+      /* ratings come from the Properties panel (Vmax / fmax in the part value); defaults 50 V and 90 kHz.
+         A capacitor named CNP... is non-polarised (motor-run / power-factor film capacitor, bipolar electrolytic): no reverse-polarity limit, even at 4.7 uF and above */
       const v = V(d.a) - V(d.b), f = freqs().max, cl = window.RAT.capLim(p.v);
       if (Math.abs(v) > cl.vmax * 1.005) return { r: Math.abs(v) / cl.vmax, m: 'Voltage ' + fm(Math.abs(v), 'V') + ' is above the ' + cl.vmax + ' V limit' };
-      if (p.t === 'Cp' && v < -0.7) return { r: 2, m: 'Reverse polarity (the + pin must be at the higher voltage)' };
+      if (p.t === 'Cp' && v < -0.7 && !/^cnp/i.test(String(p.n || d.nm))) return { r: 2, m: 'Reverse polarity (the + pin must be at the higher voltage)' };
       if (f > cl.fmax * 1.0001) return { r: Math.min(4, f / cl.fmax + 1), m: 'Frequency ' + fm(f, 'Hz') + ' is above the ' + window.RAT.fmtHz(cl.fmax) + ' limit' };
       return null;
     }
