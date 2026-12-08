@@ -186,7 +186,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #rcPractice .rcc-click{text-align:center;font-weight:700;font-size:16px;color:#fff;background:#1e8ee1;border-radius:10px;padding:11px 0;margin:0 0 10px}
 #rcPractice .rcc-t{width:100%;border-collapse:separate;border-spacing:4px 4px;table-layout:fixed}
 #rcPractice .rcc-t th{font:500 14px ui-monospace,Menlo,Consolas,monospace;color:var(--mut);text-align:center;padding:2px 0 5px;border-bottom:1px solid var(--line)}
-#rcPractice .rcc-t th.rcc-n{text-align:left;font-size:13.5px;letter-spacing:.02em;text-transform:uppercase;width:23%;overflow:hidden;text-overflow:clip;border-bottom:0;padding:0}
+#rcPractice .rcc-t th.rcc-n{text-align:left;font:700 13.5px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;text-transform:uppercase;width:23%;overflow:hidden;text-overflow:clip;border-bottom:0;padding:0}
 #rcPractice .rcc-t thead th:first-child{text-align:left}
 #rcPractice .rcc-t td{padding:0;text-align:center}
 #rcPractice .rcc-b{display:block;width:100%;height:34px;padding:0;border:1px solid rgba(0,0,0,.35);border-radius:7px;font:700 14px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 1px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;touch-action:manipulation}
@@ -213,7 +213,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #rcPractice .rcc-act{font-size:15px;color:var(--ink);margin:8px 0 0;line-height:1.55}
 #rcPractice .rcc-act small{color:var(--mut)}
 #rcPractice .rcc-act .pos{color:var(--rc-ok);font-weight:700}#rcPractice .rcc-act .neg{color:var(--rc-err);font-weight:700}
-@media(max-width:420px){#rcPractice .rc-outer{padding:14px 10px 12px}#rcPractice .rcc{padding:14px 10px 10px}#rcPractice .rcc-t th.rcc-n{font-size:12px}#rcPractice .rcc-b{font-size:13px}}
+@media(max-width:420px){#rcPractice .rc-outer{padding:14px 10px 12px}#rcPractice .rcc{padding:14px 10px 10px}#rcPractice .rcc-t th.rcc-n{font-size:12px;font-weight:700}#rcPractice .rcc-b{font-size:13px}}
 </style>
 
 <style>
@@ -331,7 +331,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 :root[data-theme="dark"] #resistor .rg-msg.ok{color:#6ee7a1!important;background:rgba(50,205,50,.14)!important;border:1.5px solid limegreen!important;box-shadow:0 0 14px rgba(50,205,50,.22)}
 :root[data-theme="dark"] #resistor .rg-msg.bad{color:#ff9b9b!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}
 :root[data-theme="dark"] #resistor .rg-msg.warn{color:#ffc065!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important;box-shadow:none}
-:root[data-theme="dark"] #resistor .rg-t td.nm,#resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
+:root[data-theme="dark"] #resistor .rg-t td.nm,:root[data-theme="dark"] #resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
 :root[data-theme="dark"] #resistor .rg-t th.wrong{color:#ff7a7a;border-bottom-color:#ff7a7a}
 :root[data-theme="dark"] #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;color-scheme:dark;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
 :root[data-theme="dark"] #rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
@@ -363,7 +363,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 :root:not([data-theme="light"]) #resistor .rg-msg.ok{color:#6ee7a1!important;background:rgba(50,205,50,.14)!important;border:1.5px solid limegreen!important;box-shadow:0 0 14px rgba(50,205,50,.22)}
 :root:not([data-theme="light"]) #resistor .rg-msg.bad{color:#ff9b9b!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}
 :root:not([data-theme="light"]) #resistor .rg-msg.warn{color:#ffc065!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important;box-shadow:none}
-:root:not([data-theme="light"]) #resistor .rg-t td.nm,#resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
+:root:not([data-theme="light"]) #resistor .rg-t td.nm,:root:not([data-theme="light"]) #resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
 :root:not([data-theme="light"]) #resistor .rg-t th.wrong{color:#ff7a7a;border-bottom-color:#ff7a7a}
 :root:not([data-theme="light"]) #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;color-scheme:dark;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
 :root:not([data-theme="light"]) #rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
