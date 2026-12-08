@@ -287,5 +287,13 @@
   $('totalCount').textContent=data.length;$('categoryCount').textContent=cats.length;
   if(!data.length){$('calculatorGrid').innerHTML='<p>Calculator data could not be loaded. Check calc-data.js.</p>';return;}
   render();
-  if(location.hash){var wanted=decodeURIComponent(location.hash.slice(1));if(data.some(function(x){return x.id===wanted;}))openCalculator(wanted);}
+  if(location.hash){
+    var wanted=decodeURIComponent(location.hash.slice(1));
+    if(wanted==='random'&&!data.some(function(x){return x.id==='random';})){   /* calc.html#random (the DMM on the home page): load one of the calculators at random */
+      var pick=data[Math.floor(Math.random()*data.length)];
+      wanted=pick.id;state.category=pick.cat;render();
+      try{history.replaceState(null,'','#'+encodeURIComponent(wanted));}catch(e){}
+    }
+    if(data.some(function(x){return x.id===wanted;}))openCalculator(wanted);
+  }
 })();

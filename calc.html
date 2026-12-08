@@ -81,7 +81,7 @@
   }, true);
   const btns = Array.from(list.querySelectorAll('[data-cat]'));
   const dc = btns.find(b => /^\s*DC\b/i.test(b.textContent)) || btns[0];
-  if (dc) dc.click();
+  if (dc && !location.hash) dc.click();   /* a calculator asked for in the URL (#id or #random) keeps its own category */
 })();
 </script>
 <script>
