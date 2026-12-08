@@ -37,6 +37,15 @@
   function dc(src, top, steps) { top = Math.abs(Number(top)); if (!(top > 0)) top = 1; return '.dc ' + src + ' 0 ' + n(top) + ' ' + n(top / (steps || 12)); }
   function acRange(f1, f2) { f1 = pos(f1, 1000); f2 = pos(f2, f1 * 10); return '.ac dec 50 ' + n(f1) + ' ' + n(f2); }
   function acAround(f0, f) { var a = pos(f0, 1000), b = pos(f, a), lo = Math.min(a, b), hi = Math.max(a, b); return acRange(Math.max(lo / 100, 0.01), hi * 100); }
+  /* AC / switching circuits: run until the start-up transient has died away, then a whole number of cycles. The line  * @from t0
+     tells the simulator's DMMs (simulator/live-effects.js) to read only that steady part (DC average / AC RMS), like a meter that has
+     settled, so they show the same number as the calculator.  settle = slowest time constant of the circuit (s), cyc = cycles to read. */
+  function steady(f, settle, cyc, ppc) {
+    f = pos(f, 50); var P = 1 / f, K = Math.max(1, Math.min(200, Math.ceil(8 * Math.max(0, Number(settle) || 0) / P))), N = K + (cyc || 4);
+    return ['.tran ' + n(P / (ppc || 200)) + ' ' + n(N * P), '* @from ' + n(K * P)];
+  }
+  /* near-ideal rectifier diode (a few mV forward drop, 1 uA leakage): the calculator's diode drop is then written as a resistor */
+  var DI = '.model DI D(Is=1u N=0.02)';
   function per(f, cyc) { return n(cyc / Math.max(f, 1e-3)); }
   function sin(vpk, f, off) { return 'SIN(' + n(off || 0) + ' ' + n(vpk) + ' ' + n(f) + ')'; }
 
@@ -96,7 +105,7 @@
   B.wire = function (v, r) { var Rw = pos(r.R, 0.01), RL = Math.max(v.Vs / pos(v.I, 1) - Rw, 0.05 * v.Vs / pos(v.I, 1)); return end(['* Cable (round-trip resistance Rcable) feeding a load', 'V1 in 0 DC ' + n(v.Vs), 'Rcable in load ' + n(Rw), 'RL load 0 ' + n(RL), '* @out load', '* @load RL', '.op', dc('V1', v.Vs)]); };
   B.r2r = function (v) {
     var b = function (x) { return x >= 0.5 ? v.Vref : 0; };
-    return end(['* R-2R ladder DAC, 3 bit (bit sources: Vb2 = MSB)', 'Vb2 b2 0 DC ' + n(b(v.D2)), 'Vb1 b1 0 DC ' + n(b(v.D1)), 'Vb0 b0 0 DC ' + n(b(v.D0)), 'R2b b2 n2 20k', 'R1b b1 n1 20k', 'R0b b0 n0 20k', 'Rt n0 0 20k', 'Ra n0 n1 10k', 'Rb n1 n2 10k', 'RLd n2 0 1meg', '* @out n2', '* @load RLd', '.op']);
+    return end(['* R-2R ladder DAC, 3 bit (bit sources: Vb2 = MSB)', 'Vb2 b2 0 DC ' + n(b(v.D2)), 'Vb1 b1 0 DC ' + n(b(v.D1)), 'Vb0 b0 0 DC ' + n(b(v.D0)), 'R2b b2 n2 2k', 'R1b b1 n1 2k', 'R0b b0 n0 2k', 'Rt n0 0 2k', 'Ra n0 n1 1k', 'Rb n1 n2 1k', 'RLd n2 0 100meg', '* @out n2', '* @load RLd', '.op']);
   };
   B.deltawye = function (v, r) {
     return end(['* Delta network feeding two load resistors (compare with the Wye values from the calculator)', 'V1 a 0 DC 10', 'Rab a b ' + n(v.Rab), 'Rbc b c ' + n(v.Rbc), 'Rca c a ' + n(v.Rca), 'RL1 b 0 2.2k', 'RL2 c 0 2.2k', '* @out b', '* @load RL1', '.op', dc('V1', 10, 10)]);
@@ -115,10 +124,10 @@
     for (i = 1; i <= N; i++) a.push('R' + i + ' in a' + i + ' ' + n(R), LEDP('D' + i, 'a' + i, '0', v.Vf, v.If));
     a.push(ledmod(v.Vf, v.If), '* @out a1', '* @load R1', '.op'); return end(a);
   };
-  B.zener = function (v) { return end(['* Zener shunt regulator', 'Vin in 0 DC ' + n(v.Vin), 'Rs in out ' + n(v.Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(v.RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=1m)', '* @out out', '* @load RL', '.op', dc('Vin', v.Vin, 40)]); };
+  B.zener = function (v) { var Iz = Math.max((v.Vin - v.Vz) / pos(v.Rs, 220) - v.Vz / pos(v.RL, 1000), 1e-6); return end(['* Zener shunt regulator (zener model: exactly Vz at the working current)', 'Vin in 0 DC ' + n(v.Vin), 'Rs in out ' + n(v.Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(v.RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=' + n(Iz) + ')', '* @out out', '* @load RL', '.op', dc('Vin', v.Vin, 40)]); };
   B.zenrs = function (v, r) {
-    var Rs = pos(r.Rs, 220), RL = v.ILmax > 0 ? v.Vz / v.ILmax : 1000;
-    return end(['* Zener regulator with the designed Rs (nominal input, full load)', 'Vin in 0 DC ' + n((v.Vmin + v.Vmax) / 2), 'Rs in out ' + n(Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=1m)', '* @out out', '* @load RL', '.op', dc('Vin', v.Vmax, 40)]);
+    var Rs = pos(r.Rs, 220), RL = v.ILmin > 0 ? v.Vz / v.ILmin : 100e6, Iz = Math.max(pos(r.Izmax, 1e-3), 1e-6);
+    return end(['* Zener regulator with the designed Rs, worst case for the zener: highest input, smallest load (RL draws ILmin; no load = 100 Mohm)', 'Vin in 0 DC ' + n(v.Vmax), 'Rs in out ' + n(Rs), 'DZ1 0 out ZD', 'RL out 0 ' + n(RL), '.model ZD D(Is=1n N=1 Bv=' + n(v.Vz) + ' Ibv=' + n(Iz) + ')', '* @out out', '* @load RL', '.op', dc('Vin', v.Vmax, 40)]);
   };
   B.drop = function (v, r) { var Rl = pos(v.Vl / v.Il, 90); return end(['* Series dropping resistor Rd for a ' + n(v.Vl) + ' V lamp', 'Vs in 0 DC ' + n(v.Vs), 'Rd in lamp ' + n(pos(r.R, 30)), BULB('RBULB1', 'lamp', '0', Rl, v.Vl), '* @out lamp', '* @load RBULB1', '.op', dc('Vs', v.Vs)]); };
   B.pot = function (v) {
@@ -129,9 +138,11 @@
 
   /* ======================================================= 3. Capacitors & inductors ======================================================= */
   B.capser = function (v, r) {
-    var Ct = pos(r.Ct, 6e-6), T = 5 * 100 * Ct, o = { ic: 0, vpk: v.V };
-    return end(['* Capacitors in series charged from a DC source (1 Mohm balancing resistors keep every node defined)', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100', CAP('C1', 'a', 'b', v.C1, o), CAP('C2', 'b', 'c', v.C2, o), CAP('C3', 'c', '0', v.C3, o),
-      'Rb1 a b 1meg', 'Rb2 b c 1meg', 'Rb3 c 0 1meg', '* @out c', '* @load Rs', tr(T) + ' uic']);
+    var Ct = pos(r.Ct, 6e-6), T = 10 * 100 * Ct, o = { ic: 0, vpk: v.V }, k = 1e6 * Math.min(v.C1, v.C2, v.C3);
+    /* balancing resistors Rb = k / C (the same time constant on every capacitor): they keep every node defined and share the voltage exactly like
+       the capacitors (Q / C), so the DMMs read the calculator split; they read at the end of the charge (t = 10 time constants) */
+    return end(['* Capacitors in series charged from a DC source (balancing resistors Rb = k / C share the voltage like the capacitors)', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100', CAP('C1', 'a', 'b', v.C1, o), CAP('C2', 'b', 'c', v.C2, o), CAP('C3', 'c', '0', v.C3, o),
+      'Rb1 a b ' + n(k / v.C1), 'Rb2 b c ' + n(k / v.C2), 'Rb3 c 0 ' + n(k / v.C3), '* @out c', '* @load Rs', at(T), tr(T) + ' uic']);
   };
   B.cappar = function (v, r) {
     var Ct = pos(r.Ct, 8e-5), T = 5 * 100 * Ct, o = { ic: 0, vpk: v.V };
@@ -149,7 +160,8 @@
   B.indpar = function (v, r) {
     var Leq = pos(r.Lt, 6e-3), dI = pos(v.dI, 1000), Ipk = 0.9, T = Ipk / dI;
     return end(['* Inductors in parallel fed by a current ramp of ' + n(dI) + ' A/s: voltage = Leq x dI/dt (coil resistance 0.1 ohm each)', 'I1 0 a PWL(0 0 ' + n(T) + ' ' + n(Ipk) + ' ' + n(T * 1.5) + ' ' + n(Ipk) + ')',
-      IND('L1', 'a', 'l1', v.L1), 'Rl1 l1 0 0.1', IND('L2', 'a', 'l2', v.L2), 'Rl2 l2 0 0.1', IND('L3', 'a', 'l3', v.L3), 'Rl3 l3 0 0.1', '* @out a', '* @load Rl1', tr(T * 1.5)]);
+      IND('L1', 'a', 'l1', v.L1), 'Rl1 l1 0 0.1', IND('L2', 'a', 'l2', v.L2), 'Rl2 l2 0 0.1', IND('L3', 'a', 'l3', v.L3), 'Rl3 l3 0 0.1', '* @out a', '* @load Rl1',
+      '* the DMMs read while the current is still rising (t = ' + n(T / 10) + ' s): V = Leq x dI/dt', at(T / 10), tr(T * 1.5)]);
   };
   B.indE = function (v) {
     var R = 10, L = pos(v.L, 0.1), T = 5 * L / R;
@@ -187,15 +199,16 @@
     var X = pos(r.XL, 100), vpk = v.V * SQ2;
     return end(['* Inductive reactance: an inductor on an AC source (small sense resistor)', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'Rs in a ' + n(X / 1000), IND('L1', 'a', '0', v.L), '* @out a', '* @load Rs', tr(per(v.f, 3))]);
   };
-  B.zrl = function (v) { var vpk = v.V * SQ2; return end(['* Series R-L', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), IND('L1', 'a', '0', v.L), '* @out a', '* @load R1', tr(per(v.f, 3))]); };
-  B.zrc = function (v) { var vpk = v.V * SQ2, off = polBias(v.C, vpk); return end(['* Series R-C', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), CAP('C1', 'a', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out a', '* @load R1', tr(per(v.f, 3))]); };
+  B.zrl = function (v) { var vpk = v.V * SQ2; return end(['* Series R-L', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), IND('L1', 'a', '0', v.L), '* @out a', '* @load R1'].concat(steady(v.f, v.L / v.R, 4))); };
+  B.zrc = function (v) { var vpk = v.V * SQ2, off = polBias(v.C, vpk); return end(['* Series R-C', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), CAP('C1', 'a', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out a', '* @load R1'].concat(steady(v.f, v.R * v.C, 4))); };
   B.zrlc = function (v, r) {
     var vpk = v.V * SQ2, off = polBias(v.C, vpk), Q = Math.max(2, pos(r.Q, 1));
-    return end(['* Series R-L-C', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), IND('L1', 'a', 'b', v.L), CAP('C1', 'b', '0', v.C, { vpk: (vpk + off) * Q, f: v.f }), '* @out b', '* @load R1', tr(per(v.f, 4)), acAround(pos(r.f0, v.f), v.f)]);
+    return end(['* Series R-L-C', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.V), 'R1 in a ' + n(v.R), IND('L1', 'a', 'b', v.L), CAP('C1', 'b', '0', v.C, { vpk: (vpk + off) * Q, f: v.f }), '* @out b', '* @load R1', acAround(pos(r.f0, v.f), v.f)].concat(steady(v.f, Math.max(2 * v.L / v.R, v.R * v.C), 4)));
   };
   B.prlc = function (v, r) {
-    var vpk = v.V * SQ2, XL = pos(2 * Math.PI * v.f * v.L, 10);
-    return end(['* Parallel R-L-C (coil resistance 2 % of its reactance)', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'R1 in 0 ' + n(v.R), IND('L1', 'in', 'l1', v.L), 'Rcoil l1 0 ' + n(XL * 0.02), CAP('C1', 'in', '0', v.C, { vpk: vpk, f: v.f }), '* @out in', '* @load R1', tr(per(v.f, 3))]);
+    var vpk = v.V * SQ2, XL = pos(2 * Math.PI * v.f * v.L, 10), Rc = XL * 0.0001, i0 = -vpk * XL / (Rc * Rc + XL * XL);   /* i0 = steady-state coil current at t = 0 */
+    var tr0 = steady(v.f, 0, 4); tr0[0] += ' uic';
+    return end(['* Parallel R-L-C (coil resistance 0.01 % of its reactance; the coil starts at its steady-state current, so there is no slow start-up offset)', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.V), 'R1 in 0 ' + n(v.R), IND('L1', 'in', 'l1', v.L, { ic: i0 }), 'Rcoil l1 0 ' + n(Rc), CAP('C1', 'in', '0', v.C, { ic: 0, vpk: vpk, f: v.f }), '* @out in', '* @load R1'].concat(tr0));
   };
   B.acpower = function (v) {
     var Z = v.V / pos(v.I, 1), pf = cl(v.pf, 0.05, 1), phi = Math.acos(pf), R = Z * Math.cos(phi), X = Z * Math.sin(phi);
@@ -203,13 +216,15 @@
   };
   B.pfc = function (v, r) {
     /* a scaled-down copy keeps the correction capacitor below 4.7 uF (a film capacitor) - the power factors are identical */
-    var C = pos(r.C, 8e-5), k = Math.min(1, 4.5e-6 / C), P = v.P * k, Cs = C * k, Z = v.V * v.V / P, pf1 = cl(v.pf1, 0.05, 1), phi = Math.acos(pf1), R = Z * Math.cos(phi), X = Z * Math.sin(phi), w = 2 * Math.PI * v.f, Vp = v.V * SQ2;
-    return end(['* Inductive load (' + n(P) + ' W copy of the ' + n(v.P) + ' W load, pf ' + n(pf1) + ') + correction capacitor Ccorr, switched by RSW1', 'V1 in 0 ' + sin(Vp, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(R), IND('L1', 'a', '0', Math.max(X, 1e-3) / w), 'RSW1 in cc 1m', CAP('Ccorr', 'cc', '0', Cs, { vpk: Vp, f: v.f }), '* @out in', '* @load R1', tr(3 / v.f)]);
+    /* the real load and the real capacitor: CNPcorr is a non-polarised (motor-run / PFC film) capacitor, so it may be large on AC */
+    var C = pos(r.C, 8e-5), P = pos(v.P, 1), Z = v.V * v.V * cl(v.pf1, 0.05, 1) / P, pf1 = cl(v.pf1, 0.05, 1), phi = Math.acos(pf1), R = Z * Math.cos(phi), X = Z * Math.sin(phi), w = 2 * Math.PI * v.f, Vp = v.V * SQ2, Lx = Math.max(X, 1e-3) / w;
+    return end(['* Inductive load (' + n(P) + ' W, pf ' + n(pf1) + ') + non-polarised correction capacitor CNPcorr, switched by RSW1 (a real 10 A DMM shows OL above 10 A: use the extended range)', 'V1 in 0 ' + sin(Vp, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(R), IND('L1', 'a', '0', Lx), 'RSW1 in cc 1m', CAP('CNPcorr', 'cc', '0', C, { vpk: Vp, f: v.f }), '* @out in', '* @load R1'].concat(steady(v.f, Lx / R, 4)));
   };
   B.rms = function (v) { return end(['* Sine wave, peak ' + n(v.Vp), 'V1 in 0 ' + sin(v.Vp, 50) + ' AC ' + n(v.Vp / SQ2), 'R1 in 0 1k', '* @out in', '* @load R1', '.tran 0.1m 60m']); };
   B.xfmr = function (v) {
-    var q = xratio(v.Np / pos(v.Ns, 1)), Vsec = v.Vp * q[1] / q[0], RL = pos(Vsec / pos(v.Is, 1), 10);
-    return end(['* Transformer ' + q[0] + ':' + q[1] + ' (the nearest ratio the simulator has to ' + n(v.Np) + ':' + n(v.Ns) + ' turns) with a load drawing ' + n(v.Is) + ' A', 'V1 in 0 ' + sin(v.Vp * SQ2, 50) + ' AC ' + n(v.Vp), 'XT1 in 0 out 0 XFMR_' + q[0] + 'TO' + q[1], 'RL out 0 ' + n(RL), '* @out out', '* @load RL', '.tran 0.2m 60m']);
+    var q = xratio(v.Np / pos(v.Ns, 1)), Vsec = v.Vp * q[1] / q[0], RL = pos(0.991 * Vsec / pos(v.Is, 1), 10), Lp = q[0] / q[1] >= 5 ? 20 : 2, Cm = 1 / (Math.pow(2 * Math.PI * 50, 2) * Lp);
+    return end(['* Transformer ' + q[0] + ':' + q[1] + ' (the nearest ratio the simulator has to ' + n(v.Np) + ':' + n(v.Ns) + ' turns) with a load drawing ' + n(v.Is) + ' A (RL allows for the 0.9 % the real windings lose)', 'V1 in 0 ' + sin(v.Vp * SQ2, 50) + ' AC ' + n(v.Vp), 'XT1 in 0 out 0 XFMR_' + q[0] + 'TO' + q[1],
+      '* Cm resonates with the primary inductance at 50 Hz: it supplies the magnetising current, so the primary DMM reads Is / n like an ideal transformer', CAP('Cm', 'in', '0', Cm, { vpk: v.Vp * SQ2, f: 50 }), 'RL out 0 ' + n(RL), '* @out out', '* @load RL'].concat(steady(50, 0, 4)));
   };
   B.capdiv = function (v) {
     var m = Math.max(v.C1, v.C2), s = m < 4.69e-6 ? 1 : Math.pow(10, -Math.ceil(Math.log(m / 4.69e-6) / Math.LN10)), vpk = v.Vin * SQ2;
@@ -225,14 +240,14 @@
   /* ======================================================= 6. Filters & resonance ======================================================= */
   B.rclp = function (v, r) {
     var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2, off = polBias(v.C, vpk);
-    return end(['* RC low-pass', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.Vin), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]);
+    return end(['* RC low-pass', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.Vin), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { vpk: vpk + off, f: v.f }), '* @out out', '* @load R1', acAround(fc, v.f)].concat(steady(v.f, v.R * v.C, 4)));
   };
   B.rchp = function (v, r) {
     var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2, off = polBias(v.C, vpk);
-    return end(['* RC high-pass', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.Vin), CAP('C1', 'in', 'out', v.C, { vpk: vpk + off, f: v.f }), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]);
+    return end(['* RC high-pass', 'V1 in 0 ' + sin(vpk, v.f, off) + ' AC ' + n(v.Vin), CAP('C1', 'in', 'out', v.C, { vpk: vpk + off, f: v.f }), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', acAround(fc, v.f)].concat(steady(v.f, v.R * v.C, 4)));
   };
-  B.rllp = function (v, r) { var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2; return end(['* RL low-pass', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.Vin), IND('L1', 'in', 'out', v.L), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]); };
-  B.rlhp = function (v, r) { var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2; return end(['* RL high-pass', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.Vin), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L), '* @out out', '* @load R1', tr(per(v.f, 4)), acAround(fc, v.f)]); };
+  B.rllp = function (v, r) { var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2; return end(['* RL low-pass', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.Vin), IND('L1', 'in', 'out', v.L), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', acAround(fc, v.f)].concat(steady(v.f, v.L / v.R, 4))); };
+  B.rlhp = function (v, r) { var fc = pos(r.fc, 1000), vpk = v.Vin * SQ2; return end(['* RL high-pass', 'V1 in 0 ' + sin(vpk, v.f) + ' AC ' + n(v.Vin), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L), '* @out out', '* @load R1', acAround(fc, v.f)].concat(steady(v.f, v.L / v.R, 4))); };
   B.rlcbp = function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Series RLC band-pass (output across R)', 'V1 in 0 AC 1', IND('L1', 'in', 'a', v.L), CAP('C1', 'a', 'out', v.C, {}), 'R1 out 0 ' + n(v.R), '* @out out', '* @load R1', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); };
   B.lclp = function (v, r) { var f0 = pos(r.f0, 1000); return end(['* Second-order LC low-pass with load RL', 'V1 in 0 AC 1', IND('L1', 'in', 'out', v.L), CAP('C1', 'out', '0', v.C, {}), 'RL out 0 ' + n(v.RL), '* @out out', '* @load RL', '.ac dec 100 ' + n(f0 / 20) + ' ' + n(f0 * 20)]); };
   B.actlp = function (v, r) { var fc = pos(r.fc, 1000); return end(['* Active inverting low-pass (op-amp)', 'Vin in 0 AC 1', 'R1 in inv ' + n(v.R1), 'Rf inv out ' + n(v.R2), CAP('Cf', 'inv', 'out', v.C, {}), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.ac dec 50 ' + n(fc / 100) + ' ' + n(fc * 100)]); };
@@ -250,24 +265,28 @@
 
   /* ======================================================= 7. Rectifiers & power ======================================================= */
   B.hwr = function (v) {
-    var vpk = v.Vrms * SQ2;
-    return end(['* Half-wave rectifier (diode drop ' + n(v.Vf) + ' V at the peak current)', 'V1 in 0 ' + sin(vpk, 50) + ' AC ' + n(v.Vrms), 'D1 in out DR', 'R1 out 0 ' + n(v.RL), dmod('DR', v.Vf, vpk / v.RL), '* @out out', '* @load R1', '.tran 0.1m 60m']);
+    var vpk = v.Vrms * SQ2, Vf = cl(v.Vf, 0, vpk * 0.9), Rd = pos(v.RL, 100) * Vf / (vpk - Vf);
+    /* diode = near-ideal switch + bulk resistance Rd: the drop is Vf at the peak current, so the output is the calculator's (Vp - Vf) half-sine */
+    return end(['* Half-wave rectifier (diode D1 + its bulk resistance Rd1: drop ' + n(Vf) + ' V at the peak current)', 'V1 in 0 ' + sin(vpk, 50) + ' AC ' + n(v.Vrms), 'D1 in d1 DI', 'Rd1 d1 out ' + n(Rd), 'R1 out 0 ' + n(v.RL), DI, '* @out out', '* @load R1'].concat(steady(50, 0, 4)));
   };
   B.fwr = function (v) {
-    var vpk = v.Vrms * SQ2, f = pos(v.f, 50);
-    return end(['* Full-wave bridge rectifier (4 diodes)', 'V1 a b ' + sin(vpk, f) + ' AC ' + n(v.Vrms), 'R1 b 0 1meg', 'D1 a p DR', 'D2 b p DR', 'D3 0 a DR', 'D4 0 b DR', 'R2 p 0 ' + n(v.RL), dmod('DR', v.Vf, vpk / v.RL), '* @out p', '* @load R2', tr(3 / f, 0.1e-3)]);
+    var vpk = v.Vrms * SQ2, f = pos(v.f, 50), Vf = cl(v.Vf, 0, vpk * 0.45), Rd = pos(v.RL, 100) * 2 * Vf / (vpk - 2 * Vf);
+    /* diodes = near-ideal switches + Rd (bulk resistance of the two diodes that conduct): the drop is 2 Vf at the peak current */
+    return end(['* Full-wave bridge rectifier (4 diodes; Rd = bulk resistance of the two conducting diodes: drop 2 x ' + n(Vf) + ' V at the peak current)', 'V1 s b ' + sin(vpk, f) + ' AC ' + n(v.Vrms), 'Rd s a ' + n(Rd), 'R1 b 0 1meg', 'D1 a p DI', 'D2 b p DI', 'D3 0 a DI', 'D4 0 b DI', 'R2 p 0 ' + n(v.RL), DI, '* @out p', '* @load R2'].concat(steady(f, 0, 4)));
   };
   B.fwrc = function (v) {
-    var f = pos(v.f, 50), Rsrc = Math.max(0.5, v.Vp / 8);
-    return end(['* Bridge rectifier + reservoir capacitor (Rsrc = transformer winding resistance, limits the charging pulses)', 'V1 s b ' + sin(v.Vp, f), 'Rsrc s a ' + n(Rsrc), 'R1 b 0 1meg', 'D1 a p DX', 'D2 b p DX', 'D3 0 a DX', 'D4 0 b DX', CAP('C1', 'p', '0', v.C, { vpk: v.Vp, f: 2 * f }), 'R2 p 0 ' + n(v.RL), DX, '* @out p', '* @load R2', tr(5 / f, 0.1e-3)]);
+    var f = pos(v.f, 50), Rsrc = 0.05;
+    /* Vp is the peak AFTER the rectifier (calculator input): near-ideal diodes and a small winding resistance, so the capacitor charges to Vp */
+    return end(['* Bridge rectifier + reservoir capacitor (Vp = peak after the rectifier: near-ideal diodes, Rsrc = small winding resistance)', 'V1 s b ' + sin(v.Vp, f), 'Rsrc s a ' + n(Rsrc), 'R1 b 0 1meg', 'D1 a p DI', 'D2 b p DI', 'D3 0 a DI', 'D4 0 b DI', CAP('C1', 'p', '0', v.C, { vpk: v.Vp, f: 2 * f }), 'R2 p 0 ' + n(v.RL), DI, '* @out p', '* @load R2'].concat(steady(f, 1 / f, 4, 400)));
   };
   B.clip = function (v) {
     var Vp = v.Vp, Ic = Math.max((Vp - v.Vb - v.Vf) / 1000, 1e-4);
     return end(['* Biased diode clipper', 'V1 in 0 ' + sin(Vp, 1000) + ' AC ' + n(Vp / SQ2), 'Vb ref 0 DC ' + n(v.Vb), 'R1 in out 1k', 'D1 out ref DC1', dmod('DC1', v.Vf, Ic, 1), '* @out out', '* @load R1', '.tran 5u 3m']);
   };
   B.dbl = function (v) {
-    var vpk = v.Vrms * SQ2, Rsrc = Math.max(1, vpk / 8);
-    return end(['* Voltage doubler (Rsrc = transformer winding resistance)', 'V1 s 0 ' + sin(vpk, 50) + ' AC ' + n(v.Vrms), 'Rsrc s in ' + n(Rsrc), CAP('C1', 'a', 'in', 100e-6, { vpk: vpk, f: 50 }), 'D1 0 a DD', 'D2 a out DD', CAP('C2', 'out', '0', 100e-6, { vpk: 2 * vpk, f: 50 }), 'R1 out 0 10k', dmod('DD', v.Vf, 1e-3, 1), '* @out out', '* @load R1', '.tran 0.1m 400m']);
+    var vpk = v.Vrms * SQ2, Rsrc = Math.max(1, vpk / 8), Vf = pos(v.Vf, 0.7), N = Vf / (60 * VT);
+    /* no load (R1 = 1 Gohm bleeder): the diodes carry only tiny top-up pulses, so their model gives Vf at the top-up pulse current, about 3 mA (steep curve: nearly a constant drop) */
+    return end(['* Voltage doubler, no load (R1 = 1 Gohm bleeder; Rsrc = transformer winding resistance)', 'V1 s 0 ' + sin(vpk, 50) + ' AC ' + n(v.Vrms), 'Rsrc s in ' + n(Rsrc), CAP('C1', 'a', 'in', 100e-6, { vpk: vpk, f: 50 }), 'D1 0 a DD', 'D2 a out DD', CAP('C2', 'out', '0', 100e-6, { vpk: 2 * vpk, f: 50 }), 'R1 out 0 1g', dmod('DD', Vf, 3e-3, N), '* @out out', '* @load R1'].concat(steady(50, 0.04, 4)));
   };
   B.linreg = function (v) {
     var Vz = v.Vout + 0.7, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 10), Ib = v.Iout / 100, R1 = Math.max((v.Vin - Vz) / (Ib + 3e-3), 10);
@@ -278,8 +297,10 @@
     return end(['* Buck converter (switch driven by PWM, duty ' + n(D * 100) + ' %)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', 'S1 vin sw g 0 SWM', 'D1 0 sw DX', IND('L1', 'sw', 'out', v.L), CAP('C1', 'out', '0', 100e-6, { ic: 0, vpk: v.Vin, f: v.f }), 'RL out 0 ' + n(R), '.model SWM SW(Ron=0.05 Roff=10meg Vt=2.5 Vh=0.1)', DX, '* @out out', '* @load RL', '.tran ' + n(T / 50) + ' ' + n(T * 150) + ' uic']);
   };
   B.boost = function (v, r) {
-    var D = cl(r.D, 0.05, 0.9), T = 1 / v.f, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 20);
-    return end(['* Boost converter (switch driven by PWM, duty ' + n(D * 100) + ' %)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', IND('L1', 'vin', 'sw', v.L), 'S1 sw 0 g 0 SWM', 'D1 sw out DX', CAP('C1', 'out', '0', 100e-6, { ic: 0, vpk: v.Vout, f: v.f }), 'RL out 0 ' + n(R), '.model SWM SW(Ron=0.05 Roff=10meg Vt=2.5 Vh=0.1)', DX, '* @out out', '* @load RL', '.tran ' + n(T / 50) + ' ' + n(T * 200) + ' uic']);
+    var D = cl(r.D, 0.05, 0.9), T = 1 / v.f, R = pos(v.Vout / Math.max(v.Iout, 1e-3), 20), Iin = pos(r.Iin, 1), dI = pos(r.dI, 0), I0 = Math.max(0, Iin - dI / 2);
+    /* the converter starts at its steady state (inductor at the valley current Iin - dI/2, capacitor at Vout), low-loss switch and diode;
+       fine time step (1/1200 of a cycle) so the duty cycle is exact; the DMMs read the average of the last 8 switching cycles */
+    return end(['* Boost converter (switch driven by PWM, duty ' + n(D * 100) + ' %; starts at its steady state)', 'Vin vin 0 DC ' + n(v.Vin), 'Vg g 0 PULSE(0 5 0 5n 5n ' + n(D * T) + ' ' + n(T) + ')', IND('L1', 'vin', 'sw', v.L, { ic: I0 }), 'S1 sw 0 g 0 SWM', 'D1 sw out DI', CAP('C1', 'out', '0', 100e-6, { ic: v.Vout, vpk: v.Vout, f: v.f }), 'RL out 0 ' + n(R), '.model SWM SW(Ron=5m Roff=10meg Vt=2.5 Vh=0.1)', DI, '* @out out', '* @load RL', '.tran ' + n(T / 1200) + ' ' + n(T * 16) + ' uic', '* @from ' + n(T * 8)]);
   };
   B.battrun = function (v) { var Rl = pos(3.6 / Math.max(v.I, 1e-4), 24); return end(['* Battery (3.7 V cell with 0.1 ohm internal resistance) driving a load of ' + n(v.I) + ' A', 'Vb in 0 DC 3.7', 'Rint in out 0.1', 'RL out 0 ' + n(Rl), '* @out out', '* @load RL', '.op']); };
   B.thermal = function (v) { var R = pos(24 * 24 / Math.max(v.P, 0.1), 10); return end(['* ' + n(v.P) + ' W dissipated in a power resistor on a heat sink', 'V1 in 0 DC 24', 'R1 in 0 ' + n(R), '* @out in', '* @load R1', '.op', dc('V1', 24)]); };
@@ -290,7 +311,7 @@
   B.bjtvd = function (v, r) { return end(['* BJT voltage-divider bias', 'Vcc vcc 0 DC ' + n(v.Vcc), 'R1 vcc b ' + n(v.R1), 'R2 b 0 ' + n(v.R2), 'Rc vcc c ' + n(v.Rc), 'Re e 0 ' + n(v.Re), 'Q1 c b e QN', qmod('QN', v.beta, v.Vbe, pos(r.Ic, 1e-3)), '* @out c', '* @load Rc', '.op', dc('Vcc', v.Vcc, 24)]); };
   B.bjtsw = function (v, r) {
     var Vcc = 5, Rc = pos(Vcc / Math.max(v.Ic, 1e-4), 50);
-    return end(['* BJT as a switch driving a ' + n(v.Ic) + ' A lamp', 'Vcc vcc 0 DC ' + n(Vcc), 'Vin in 0 PULSE(0 ' + n(v.Vin) + ' 0 1u 1u 1m 2m)', 'Rb in b ' + n(pos(r.Rstd || r.Rb, 4700)), BULB('RBULB1', 'vcc', 'c', Rc, Vcc), 'Q1 c b 0 QN', qmod('QN', v.beta, v.Vbe, v.Ic), '* @out c', '* @load RBULB1', '.tran 10u 4m']);
+    return end(['* BJT as a switch driving a ' + n(v.Ic) + ' A lamp', 'Vcc vcc 0 DC ' + n(Vcc), 'Vin in 0 PULSE(0 ' + n(v.Vin) + ' 0 1u 1u 1m 2m)', 'Rb in b ' + n(pos(r.Rstd || r.Rb, 4700)), BULB('RBULB1', 'vcc', 'c', Rc, Vcc), 'Q1 c b 0 QN', qmod('QN', v.beta, v.Vbe, v.Ic), '* @out c', '* @load RBULB1', '* the DMMs read while the drive is high (switch ON, t = 0.5 ms)', at(0.5e-3), '.tran 10u 4m']);
   };
   B.ef = function (v, r) {
     var top = Math.max(v.Vb * 2, 1);
@@ -310,7 +331,7 @@
   };
   B.relay = function (v, r) {
     var vs = [5, 6, 9, 12, 24], rate = vs.reduce(function (a, b) { return Math.abs(b - v.Vcc) < Math.abs(a - v.Vcc) ? b : a; }), Rl = Math.max(v.Vcc * v.Vcc / 6, 5), Ic = v.Vcc / ({ 5: 70, 6: 100, 9: 225, 12: 400, 24: 1600 })[rate];
-    return end(['* Transistor relay driver: NPN + relay K1 (coil) + flyback diode D1 switching a lamp', 'V1 vcc 0 DC ' + n(v.Vcc), 'VIN in 0 PULSE(0 ' + n(v.Vin) + ' 5m 10u 10u 30m 60m)', 'RB1 in b ' + n(pos(r.Rb, 4700)), 'Q1 c b 0 QN', 'XK1 vcc c vcc lamp nc RELAY_' + rate + 'V', 'D1 c vcc 1N4148', BULB('RBULB1', 'lamp', '0', Rl, v.Vcc), qmod('QN', v.beta, v.Vbe, Ic), '.model 1N4148 D(Is=2.52n N=1.75)', '* @out c', '* @load RBULB1', '.tran 0.1m 120m uic']);
+    return end(['* Transistor relay driver: NPN + relay K1 (coil) + flyback diode D1 switching a lamp', 'V1 vcc 0 DC ' + n(v.Vcc), 'VIN in 0 PULSE(0 ' + n(v.Vin) + ' 5m 10u 10u 30m 60m)', 'RB1 in b ' + n(pos(r.Rb, 4700)), 'Q1 c b 0 QN', 'XK1 vcc c vcc lamp nc RELAY_' + rate + 'V', 'D1 c vcc 1N4148', BULB('RBULB1', 'lamp', '0', Rl, v.Vcc), qmod('QN', v.beta, v.Vbe, Ic), '.model 1N4148 D(Is=2.52n N=1.75)', '* @out c', '* @load RBULB1', '* the DMMs read while the drive is high and the coil current has settled (t = 30 ms)', at(30e-3), '.tran 0.1m 120m uic']);
   };
   B.gm = function (v) {
     var Ic = pos(v.Ic, 1e-3), Rb = (12 - 0.7) / (Ic / pos(v.beta, 100));
@@ -327,8 +348,20 @@
   B.noninv = function (v) { return end(['* Non-inverting amplifier', 'Vin in 0 DC ' + n(v.Vin), 'Rf out inv ' + n(v.Rf), 'Rg inv 0 ' + n(v.R1), 'E1 out 0 in inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op', '.dc Vin -1 1 0.1']); };
   B.sum = function (v) { return end(['* Summing amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'V3 c 0 DC ' + n(v.V3), 'R1 a inv ' + n(v.R1), 'R2 b inv ' + n(v.R2), 'R3 c inv ' + n(v.R3), 'Rf inv out ' + n(v.Rf), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']); };
   B.diffamp = function (v) { return end(['* Difference amplifier', 'V1 a 0 DC ' + n(v.V1), 'V2 b 0 DC ' + n(v.V2), 'R1 a inv ' + n(v.R1), 'Rf inv out ' + n(v.Rf), 'R3 b np ' + n(v.R1), 'R4 np 0 ' + n(v.Rf), 'E1 out 0 np inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', '.op']); };
-  B.intg = function (v) { var tau = v.R * v.C, RF = Math.min(1e7, 30 * v.R / Math.max(Math.abs(v.Vin), 1e-6)); return end(['* Op-amp integrator (a large resistor across C keeps the DC output below the 50 V capacitor limit)', 'Vin in 0 PULSE(-' + n(v.Vin) + ' ' + n(v.Vin) + ' 0 1n 1n ' + n(2 * tau) + ' ' + n(4 * tau) + ')', 'R1 in inv ' + n(v.R), CAP('C1', 'inv', 'out', v.C, {}), 'Rf inv out ' + n(RF), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(8 * tau)]); };
-  B.diffr = function (v) { var tau = v.R * v.C; return end(['* Op-amp differentiator (100 ohm in series with C for stability)', 'Vin in 0 PWL(0 0 ' + n(10 * tau) + ' 1 ' + n(20 * tau) + ' 0 ' + n(30 * tau) + ' 1 ' + n(40 * tau) + ' 0)', 'Rs in x 100', CAP('C1', 'x', 'inv', v.C, {}), 'Rf inv out ' + n(v.R), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', tr(40 * tau)]); };
+  B.intg = function (v) {
+    /* constant input Vin from t = 0, capacitor empty: the output ramps at -Vin / RC. Rf (leak resistor across C) keeps the DC operating point at
+       45 V at most; it slows the ramp a little, so the DMMs read at the moment this circuit reaches the ideal value -Vin * t / RC */
+    var tau = pos(v.R * v.C, 1e-3), Vin = Number(v.Vin) || 0, t = Math.max(0, Number(v.t) || 0), RF = Math.min(1e9, 45 * v.R / Math.max(Math.abs(Vin), 1e-6)), Tf = RF * v.C,
+      x = t / Tf, ta = x < 0.95 ? -Tf * Math.log(1 - x) : t, T = Math.max(1.25 * ta, 2 * tau);
+    var cap = Vin >= 0 ? CAP('C1', 'inv', 'out', v.C, { ic: 0, vpk: Math.abs(Vin) * T / tau }) : CAP('C1', 'out', 'inv', v.C, { ic: 0, vpk: Math.abs(Vin) * T / tau });
+    return end(['* Op-amp integrator: constant input ' + n(Vin) + ' V from t = 0 (the DMMs read the output at t = ' + n(t) + ' s, like the calculator)', 'Vin in 0 DC ' + n(Vin), 'R1 in inv ' + n(v.R), cap, 'Rf inv out ' + n(RF), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', at(ta), tr(T) + ' uic']);
+  };
+  B.diffr = function (v) {
+    /* triangle input whose slope is exactly the calculator rate (up for 10 RC, down for 10 RC): the output settles at -RC x rate on the rising ramp;
+       the DMMs read it at t = 8 RC */
+    var tau = pos(v.R * v.C, 1e-4), rate = Number(v.rate) || 0, Tr = 10 * tau, Vt = rate * Tr;
+    return end(['* Op-amp differentiator (100 ohm in series with C for stability; input slope ' + n(rate) + ' V/s, the DMMs read on the rising ramp)', 'Vin in 0 PWL(0 0 ' + n(Tr) + ' ' + n(Vt) + ' ' + n(2 * Tr) + ' 0 ' + n(3 * Tr) + ' ' + n(Vt) + ' ' + n(4 * Tr) + ' 0)', 'Rs in x 100', CAP('C1', 'x', 'inv', v.C, {}), 'Rf inv out ' + n(v.R), 'E1 out 0 0 inv 100000', 'RL out 0 10k', '* @out out', '* @load RL', at(0.8 * Tr), tr(4 * Tr)]);
+  };
   B.schmitt = function (v, r) {
     var Vup = pos(r.Vup, 1), Vpk = Math.max(2 * Vup + 0.5, 1);
     return end(['* Inverting Schmitt trigger: op-amp + positive feedback R1/R2 (clamp diodes limit the output to about +/-' + n(v.Vsat) + ' V)', 'Vin in 0 ' + sin(Vpk, 1000) + ' AC 1', 'E1 x 0 np in 500', 'Rx x y 5k', 'Vcp vp 0 DC ' + n(v.Vsat - 0.6), 'Vcn vn 0 DC -' + n(v.Vsat - 0.6), 'D1 y vp DX', 'D2 vn y DX', 'Ro y out 10', 'R1 out np ' + n(v.R1), 'R2 np 0 ' + n(v.R2), 'RL out 0 100k', DX, '* @out out', '* @load RL', '.tran 5u 3m']);
@@ -475,7 +508,7 @@
     loadreg: { V: 'out 0 | Load voltage', A: 'RL | Load current', O: function (v, r) { return [T(S(pos(r.Rout, 0.1)), 'Rout')]; } },
     bjtfix: { V: 'c 0 | Vce', A: ['Q1@c | Ic', 'Q1@b | Ib'] },
     bjtvd: {
-      V: ['bt 0 | Vth', 'c e | Vce'], A: ['Q1@b | Ib', 'Q1@c | Ic', 'Q1@e | Ie'], O: function (v) { return [T(PA(v.R1, v.R2), 'Rth')]; },
+      V: ['bt 0 | Vth', 'c e | Vce'], A: ['Q1@b | Ib', 'Q1@c | Ic', 'Re@e | Ie'], O: function (v) { return [T(PA(v.R1, v.R2), 'Rth')]; },
       X: function (v) { return ['* Open-circuit copy of the base divider (transistor removed) so a DMM can read the Thevenin voltage', 'R1T vcc bt ' + n(v.R1), 'R2T bt 0 ' + n(v.R2)]; }
     },
     bjtsw: { V: 'c 0 | Collector voltage', A: 'Q1@b | Ibs', O: function (v, r) { return [T(S(pos(r.Rb, 4700)), 'Rb'), T(S(pos(r.Rstd, 4700)), 'Rstd')]; } },
@@ -508,7 +541,7 @@
   }
   function instrument(net, id, v, r) {
     var sp = MS[id] || {}, L = net.split('\n'), i, t, endAt = -1, add = [], cnt = {}, kn = { V: 0, A: 0, O: 0 }, meters = [];
-    L = L.filter(function (l) { return !/^\*\s*@(\w+)\s+(\S+)/.test(l) || /^\*\s*@at\s/i.test(l); });   /* @out / @load are hints for this file only; @at stays: the simulator's DMMs read it */
+    L = L.filter(function (l) { return !/^\*\s*@(\w+)\s+(\S+)/.test(l) || /^\*\s*@(at|from)\s/i.test(l); });   /* @out / @load are hints for this file only; @at / @from stay: the simulator's DMMs read them */
     for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
     if (endAt < 0) endAt = L.length;
     var tok = function (l) { return l.trim().split(/\s+/); };
