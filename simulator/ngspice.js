@@ -987,6 +987,22 @@ function fit(){const b=bounds(),r=svg.getBoundingClientRect(),ar=(r.width||1000)
   let w=(b.x1-b.x0)*U+80,h=(b.y1-b.y0)*U+80;if(w/h<ar)w=h*ar;else h=w/ar;w=Math.max(w,(r.width||1000)/1.5);
   S.vb={x:(b.x0+b.x1)/2*U-w/2,y:(b.y0+b.y1)/2*U-h/2,w,h};setVB()}
 function zoom(f,cx,cy){const v=S.vb;if(cx==null){cx=v.x+v.w/2;cy=v.y+v.h/2}const nw=Math.max(120,Math.min(8000,v.w*f)),k=nw/v.w;v.x=cx-(cx-v.x)*k;v.y=cy-(cy-v.y)*k;v.w=nw;S.touched=true;setVB()}
+/* focusPart(name): select the part with this netlist name (e.g. VDMMDA1, RDMMDV2, VDMMOH1), zoom the view onto it and pulse a ring around it.
+   Used by the calculator (calc.js): clicking a "DMM amps 1" label in the results shows that DMM in the circuit. Returns false when there is no such part. */
+function focusPart(name,opt){opt=opt||{};
+  const p=S.M.parts.find(q=>String(q.n).toLowerCase()===String(name).toLowerCase());if(!p)return false;
+  const b=partBox(p),cx=(b[0]+b[2])/2*U,cy=(b[1]+b[3])/2*U,bw=(b[2]-b[0])*U,bh=(b[3]-b[1])*U,r=svg.getBoundingClientRect(),ar=(r.width||1000)/(r.height||600);
+  let w=Math.max(bw*(opt.k||2.6),bh*(opt.k||2.6)*ar,260);
+  const fb=bounds();if(fb){let fw=(fb.x1-fb.x0)*U+80,fh=(fb.y1-fb.y0)*U+80;if(fw/fh<ar)fw=fh*ar;w=Math.min(w,Math.max(fw,260))}   /* never zoom out further than "Fit" */
+  S.vb={x:cx-w/2,y:cy-w/ar/2,w:w,h:w/ar};S.touched=true;S.sel=new Set([p.id]);S.selW=null;S.selNet=null;
+  setVB();draw();inspect();
+  try{const old=svg.querySelector('#focusRing');if(old)old.remove();
+    const ring=document.createElementNS('http://www.w3.org/2000/svg','rect'),pad=8;
+    ring.setAttribute('id','focusRing');ring.setAttribute('x',b[0]*U-pad);ring.setAttribute('y',b[1]*U-pad);ring.setAttribute('width',bw+2*pad);ring.setAttribute('height',bh+2*pad);ring.setAttribute('rx',10);
+    ring.setAttribute('fill','none');ring.setAttribute('stroke','var(--accent)');ring.setAttribute('stroke-width','3');ring.setAttribute('pointer-events','none');
+    ring.innerHTML='<animate attributeName="stroke-opacity" values="1;.15;1;.15;1;0" dur="1.8s" fill="freeze"/>';
+    svg.appendChild(ring);setTimeout(()=>{try{ring.remove()}catch(e){}},1900)}catch(e){}
+  return true}
 function toWorld(e){const r=svg.getBoundingClientRect(),v=S.vb;return[v.x+(e.clientX-r.left)/r.width*v.w,v.y+(e.clientY-r.top)/r.height*v.h]}
 /* ---------- drawing ---------- */
 function showShort(sc){try{const st=document.querySelector('.canvas-wrap .status');if(!st)return;let el=document.getElementById('sShort');
