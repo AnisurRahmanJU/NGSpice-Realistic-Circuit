@@ -27,7 +27,12 @@
   }
   function cl(x, lo, hi) { x = Number(x); if (!isFinite(x)) return lo; return Math.min(hi, Math.max(lo, x)); }
   function pos(x, d) { x = Number(x); return (isFinite(x) && x > 0) ? x : d; }
-  function end(a) { return a.join('\n') + '\n.end'; }
+  function end(a) { return a.filter(function (x) { return x !== null && x !== undefined && x !== false; }).join('\n') + '\n.end'; }
+  /* "value at time t" calculators (RC / RL charge and decay ...): the line  * @at <seconds>  tells the simulator's DMMs to show the
+     transient at that moment (simulator/live-effects.js), so a DMM reads the same number as the calculator, like a meter read at time t.
+     The .tran window is stretched when t is later than the default 5 time constants. */
+  function at(t) { if (t === null || t === undefined || t === '') return null; t = Number(t); return (isFinite(t) && t >= 0) ? '* @at ' + n(t) : null; }
+  function span(tau, t) { var T = 5 * tau; t = Number(t); if (isFinite(t) && t > 0 && tau > 0) T = Math.max(T, Math.min(1.1 * t, 20 * tau)); return T; }
   function tr(T, step) { if (typeof T === 'string') T = sv(T); if (typeof step === 'string') step = sv(step); return '.tran ' + n(step || T / 400) + ' ' + n(T); }
   function dc(src, top, steps) { top = Math.abs(Number(top)); if (!(top > 0)) top = 1; return '.dc ' + src + ' 0 ' + n(top) + ' ' + n(top / (steps || 12)); }
   function acRange(f1, f2) { f1 = pos(f1, 1000); f2 = pos(f2, f1 * 10); return '.ac dec 50 ' + n(f1) + ' ' + n(f2); }
@@ -156,18 +161,22 @@
   };
 
   /* ======================================================= 4. RC & RL transient ======================================================= */
-  B.rcchg = function (v) { var T = 5 * v.R * v.C; return end(['* RC charging', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: 0, vpk: v.Vs }), '* @out out', '* @load R1', tr(T) + ' uic']); };
-  B.rcdis = function (v) { var T = 5 * v.R * v.C; return end(['* RC discharging from V0', 'R1 out 0 ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: v.V0, vpk: v.V0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.rcchg = function (v) { var T = span(v.R * v.C, v.t); return end(['* RC charging (the DMMs read the circuit at t = ' + n(v.t) + ' s, like the calculator)', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: 0, vpk: v.Vs }), '* @out out', '* @load R1', at(v.t), tr(T) + ' uic']); };
+  B.rcdis = function (v) { var T = span(v.R * v.C, v.t); return end(['* RC discharging from V0 (the DMMs read the circuit at t = ' + n(v.t) + ' s, like the calculator)', 'R1 out 0 ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: v.V0, vpk: v.V0 }), '* @out out', '* @load R1', at(v.t), tr(T) + ' uic']); };
   B.rcdelay = function (v, r) {
-    var tau = v.R * v.C, T = 5 * tau, Vth = cl(v.Vth, 0.05, Math.max(v.Vs * 0.95, 0.06));
+    var tau = v.R * v.C, Vth = cl(v.Vth, 0.05, Math.max(v.Vs * 0.95, 0.06)), tw = -tau * Math.log(1 - Vth / v.Vs), T = span(tau, tw);   /* tw = the calculator's delay: the DMM reads the capacitor at that moment (= Vth) */
     return end(['* RC time delay: when the capacitor reaches Vth the switch S1 turns the LED on', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { ic: 0, vpk: v.Vs }), 'Vref ref 0 DC ' + n(Vth),
-      'S1 in la out ref SWD', 'Rled la d ' + n(Math.max(100, (v.Vs - 2) / 0.01)), LEDP('D1', 'd', '0', 2, 0.01), ledmod(2, 0.01), '.model SWD SW(Vt=0 Vh=0.01 Ron=1 Roff=10meg)', '* @out out', '* @load R1', tr(T) + ' uic']);
+      'S1 in la out ref SWD', 'Rled la d ' + n(Math.max(100, (v.Vs - 2) / 0.01)), LEDP('D1', 'd', '0', 2, 0.01), ledmod(2, 0.01), '.model SWD SW(Vt=0 Vh=0.01 Ron=1 Roff=10meg)', '* @out out', '* @load R1', at(tw), tr(T) + ' uic']);
   };
   B.rctau = function (v) { var T = 10 * v.R * v.C; return end(['* RC square-wave response (tau = RC)', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(5 * v.R * v.C) + ' ' + n(10 * v.R * v.C) + ')', 'R1 in out ' + n(v.R), CAP('C1', 'out', '0', v.C, { vpk: 5, f: 1 / T }), '* @out out', '* @load R1', tr(T)]); };
-  B.rlrise = function (v) { var I = v.Vs / v.R, T = 5 * v.L / v.R; return end(['* RL current rise' + (I > 1 ? ' (note: more than 1 A at DC overloads an inductor)' : ''), 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
-  B.rldecay = function (v) { var T = 5 * v.L / v.R; return end(['* RL current decay from I0 (the inductor discharges through R)', 'R1 out 0 ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: v.I0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
+  B.rlrise = function (v) { var I = v.Vs / v.R, T = span(v.L / v.R, v.t); return end(['* RL current rise' + (I > 1 ? ' (note: more than 1 A at DC overloads an inductor)' : '') + ' (the DMMs read the circuit at t = ' + n(v.t) + ' s, like the calculator)', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', at(v.t), tr(T) + ' uic']); };
+  B.rldecay = function (v) { var T = span(v.L / v.R, v.t); return end(['* RL current decay from I0 (the inductor discharges through R; the DMMs read the circuit at t = ' + n(v.t) + ' s, like the calculator)', 'R1 out 0 ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: v.I0 }), '* @out out', '* @load R1', at(v.t), tr(T) + ' uic']); };
   B.rltime = function (v) { var T = 5 * v.L / v.R; return end(['* RL: time to reach a current (plot i(L1))', 'V1 in 0 DC ' + n(v.Vs), 'R1 in out ' + n(v.R), IND('L1', 'out', '0', v.L, { ic: 0 }), '* @out out', '* @load R1', tr(T) + ' uic']); };
-  B.ccharge = function (v, r) { var T = pos(r.t, 1), RK = Math.min(1e6, 40 / Math.max(Math.abs(v.I), 1e-9)); return end(['* Constant-current capacitor charge (leak resistor keeps the DC operating point below the 50 V capacitor limit)', 'I1 0 a DC ' + n(v.I), CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.dV * 1.3 }), 'Rleak a 0 ' + n(RK), '* @out a', '* @load Rleak', tr(T * 1.2) + ' uic']); };
+  B.ccharge = function (v, r) {
+    var T = pos(r.t, 1), RK = Math.min(1e6, 40 / Math.max(Math.abs(v.I), 1e-9)), tp = -RK * v.C * Math.log(1 - v.dV / (Math.abs(v.I) * RK)), ta = (isFinite(tp) && tp > 0) ? tp : null;
+    /* the leak resistor makes the capacitor a little slower than the ideal C*dV/I, so the DMMs read it at the moment this circuit really reaches dV */
+    return end(['* Constant-current capacitor charge (leak resistor keeps the DC operating point below the 50 V capacitor limit; the DMMs read when the capacitor reaches dV)', 'I1 0 a DC ' + n(v.I), CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.dV * 1.3 }), 'Rleak a 0 ' + n(RK), '* @out a', '* @load Rleak', at(ta), tr(Math.max(T * 1.2, ta ? 1.1 * ta : 0)) + ' uic']);
+  };
 
   /* ======================================================= 5. AC circuits ======================================================= */
   B.xc = function (v, r) {
@@ -441,8 +450,8 @@
     rcchg: { V: ['out 0 | Vc', 'in out | Vr'], A: 'R1 | I' },
     rcdis: { V: 'out 0 | Vc', A: 'R1 | I' },
     rcdelay: { V: 'out 0 | Capacitor voltage' }, rctau: { V: 'out 0 | Capacitor voltage' },
-    rlrise: { V: ['out 0 | VL', 'in out | Voltage across R1'], A: 'R1 | I,Imax' },
-    rldecay: { V: 'out 0 | VR', A: 'R1 | I' },
+    rlrise: { V: ['out 0 | VL', 'in out | Voltage across R1'], A: 'R1 | I' },
+    rldecay: { V: '0 out | VR', A: 'R1@0 | I' },   /* probes and meter turned so the decaying current reads positive, like the calculator */
     rltime: { A: 'R1 | Imax' }, ccharge: { V: 'a 0 | Capacitor voltage' },
     xc: { V: 'a 0 | Voltage across C1', A: 'C1 | I' }, xl: { V: 'a 0 | Voltage across L1', A: 'L1 | I' },
     zrl: { V: ['in a | VR', 'a 0 | VL', 'in 0 | Source voltage'], A: 'R1 | I' },
@@ -499,7 +508,7 @@
   }
   function instrument(net, id, v, r) {
     var sp = MS[id] || {}, L = net.split('\n'), i, t, endAt = -1, add = [], cnt = {}, kn = { V: 0, A: 0, O: 0 }, meters = [];
-    L = L.filter(function (l) { return !/^\*\s*@(\w+)\s+(\S+)/.test(l); });
+    L = L.filter(function (l) { return !/^\*\s*@(\w+)\s+(\S+)/.test(l) || /^\*\s*@at\s/i.test(l); });   /* @out / @load are hints for this file only; @at stays: the simulator's DMMs read it */
     for (i = L.length - 1; i >= 0; i--) if (/^\s*\.end\s*$/i.test(L[i])) { endAt = i; break; }
     if (endAt < 0) endAt = L.length;
     var tok = function (l) { return l.trim().split(/\s+/); };
