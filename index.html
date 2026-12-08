@@ -364,6 +364,8 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 :root:not([data-theme="light"]) #resistor .rg-msg.bad{color:#ff9b9b!important;background:rgba(235,50,50,.14)!important;border:1.5px solid #e53935!important;box-shadow:0 0 14px rgba(229,57,53,.22)}
 :root:not([data-theme="light"]) #resistor .rg-msg.warn{color:#ffc065!important;background:rgba(240,200,60,.12)!important;border:1.5px solid rgba(240,200,60,.55)!important;box-shadow:none}
 :root:not([data-theme="light"]) #resistor .rg-t td.nm,:root:not([data-theme="light"]) #resistor .rcc-t th.rcc-n{filter:brightness(1.45) saturate(1.05)}
+:root[data-theme="dark"] #resistor .rg-t td.nm[data-k="Gold"],:root[data-theme="dark"] #resistor .rcc-t th.rcc-n[data-k="Gold"]{color:#e59a2e!important;filter:none!important}
+:root:not([data-theme="light"]) #resistor .rg-t td.nm[data-k="Gold"],:root:not([data-theme="light"]) #resistor .rcc-t th.rcc-n[data-k="Gold"]{color:#e59a2e!important;filter:none!important}
 :root:not([data-theme="light"]) #resistor .rg-t th.wrong{color:#ff7a7a;border-bottom-color:#ff7a7a}
 :root:not([data-theme="light"]) #rgSol{--rg-card:#14283b;--rg-in:#102233;--rg-line:#28445c;--rg-ink:#e3eef8;--rg-mut:#9db6c9;--rg-acc:#6fc0f0;color-scheme:dark;background:linear-gradient(170deg,#162d43,#0f2133);border-color:#2f5069;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 40px rgba(31,143,224,.12)}
 :root:not([data-theme="light"]) #rgSol .sh{background:linear-gradient(135deg,#0f3d63,#1f6fa8);color:#f2f8fd;border-bottom:1px solid #2f5069}
@@ -506,7 +508,7 @@ function drawPick(){
  rs.forEach(function(r){h+='<th class="'+(G.wrong[r]?'wrong':'')+'" title="'+RLAB[r]+(G.wrong[r]?' - check this band':'')+'">'+HEAD[r]+'</th>'});
  h+='</tr></thead><tbody>';
  COL.forEach(function(c,i){
-  h+='<tr><td class="nm" style="color:'+(i===0||i===9?'var(--rg-ink)':c.c)+'">'+c.k+'</td>';
+  h+='<tr><td class="nm" data-k="'+c.k+'" style="color:'+(i===0||i===9?'var(--rg-ink)':c.c)+'">'+c.k+'</td>';
   rs.forEach(function(r){
    if(!allowed(r,i)){h+='<td></td>';return}
    var on=G.P[r]===i;
@@ -754,7 +756,7 @@ function table(){
  var lab=function(r,i){return r[0]==='d'?String(i):r==='mul'?MULLAB[i]:r==='tol'?tolText(COL[i].tol):String(COL[i].tc)};
  var h='<table class="rcc-t"><thead><tr><th>NAME</th>'+cols.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'</tr></thead><tbody>';
  COL.forEach(function(c,i){
-  h+='<tr><th class="rcc-n" style="color:'+(i===9?'var(--mut)':(c.c==='#15171a'?'var(--ink)':c.c))+'">'+c.k+'</th>';
+  h+='<tr><th class="rcc-n" data-k="'+c.k+'" style="color:'+(i===9?'var(--mut)':(c.c==='#15171a'?'var(--ink)':c.c))+'">'+c.k+'</th>';
   cols.forEach(function(q){
    if(!has(q[0],i)){h+='<td></td>';return}
    var on=cur[q[0]]===i;
