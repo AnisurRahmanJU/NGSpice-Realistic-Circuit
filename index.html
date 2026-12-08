@@ -389,7 +389,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
  <div id="rcPractice" role="tabpanel" aria-labelledby="rgTabPractice">
   <div class="rc-outer">
    <label class="rc-fl" for="rcV">Resistance</label>
-   <input id="rcV" type="text" value="330" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 330, 4.7k, 1M" aria-label="Resistance in ohms">
+   <input id="rcV" type="text" value="1k" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 1k, 330, 4.7k, 1M" aria-label="Resistance in ohms">
    <div class="rcc" id="rcc"></div>
   </div>
  </div>
@@ -715,7 +715,7 @@ function derive(v,nd){
 }
 
 /* the part: bands are the truth (digits dg, multiplier exponent me); the Resistance box is written from them */
-var P={nb:4,tol:5,tc:100,dg:[3,3],me:1,ok:true,exact:true,rt:false,rf:0,note:''};
+var P={nb:4,tol:5,tc:100,dg:[1,0],me:2,ok:true,exact:true,rt:false,rf:0,note:''};
 var nd=function(){return P.nb>=5?3:2};
 var tolOf=function(){return P.nb===3?20:P.tol};
 var nom=function(){return P.ok?value(P.dg,P.me):NaN};
@@ -850,7 +850,7 @@ writeV();render();
 
 /* ---------- Practice / Game switch: only one of them is shown ---------- */
 var head={
- practice:['Resistor Practice','Resistor Color Code','Practice first. This is the same Color code panel as the Resistor properties in the simulator. Type a resistance or click the color boxes: the bands and the value follow each other. When you are ready, switch to the Game.'],
+ practice:['Resistor Practice','Resistor Color Code','Practice first. This is the same color code panel as the resistor properties in the simulator. Type a resistance or click the color boxes: the bands and the value follow each other. When you are ready, switch to the game.'],
  game:['Resistor Game','Build the Resistor','A value is given. Build that resistor by picking the right color for every band. Match it to win. If you get stuck, open the solution, but a round where you looked at the solution is not a win.']
 };
 var tp=$('rgTabPractice'),tg=$('rgTabGame'),pp=$('rcPractice'),gp=$('rgGamePane');
