@@ -41,8 +41,10 @@
         <!-- LEFT: embedded simulator, shows a sample circuit built from the calculator values -->
         <div class="sim-pane" aria-label="Simulator with sample circuit">
           <div class="pane-bar">
-            <div class="pane-name"><i class="fa-solid fa-microchip"></i> Simulator <span class="pane-sub">sample circuit</span></div>
+            <div class="pane-name"><i class="fa-solid fa-microchip"></i> Simulator <span class="pane-sub">full simulator</span></div>
             <span class="sim-status" id="simStatus" role="status">Loading simulator…</span>
+            <label class="sim-sync" title="When on, every calculator change reloads the sample circuit. Turn off while you draw your own circuit."><input type="checkbox" id="simSync" checked> Auto-update</label>
+            <button type="button" class="pane-btn" id="simReload" title="Load the sample circuit again from the current calculator values"><i class="fa-solid fa-rotate"></i> Sample circuit</button>
             <button type="button" class="pane-btn" id="simOpen" title="Open this circuit in the full simulator"><i class="fa-solid fa-up-right-from-square"></i> Full simulator</button>
           </div>
           <div class="sim-frame">
@@ -55,7 +57,7 @@
         </div>
         <!-- RIGHT: calculator -->
         <div class="calc-pane" aria-label="Calculator">
-          <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form><div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M. The circuit on the left updates with your values.</p></div>
+          <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form><div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M. The simulator on the left is the full simulator: draw your own circuit, or keep Auto-update on and the sample circuit follows these values.</p></div>
           <div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="resultList" class="result-list" aria-live="polite"><div class="result-placeholder">Enter values and calculate to see results.</div></div></div>
           <details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div id="formulaList" class="formula-list"></div></details>
         </div>
