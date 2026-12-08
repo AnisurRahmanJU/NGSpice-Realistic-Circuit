@@ -401,7 +401,7 @@
     ohm: { V: 'in 0 | Source voltage', A: 'R1 | I' },
     series: { V: ['in a | V1', 'a b | V2', 'b 0 | V3', 'in 0 | Total voltage (source)'], A: 'V1 | I', O: function (v) { return [T(S(v.R1, v.R2, v.R3), 'Rt')]; } },
     parallel: { V: 'in 0 | Voltage across R1, R2, R3 (the same for all)', A: ['R1 | I1', 'R2 | I2', 'R3 | I3', 'V1 | It'], O: function (v) { return [T(PA(v.R1, v.R2, v.R3), 'Rp')]; } },
-    divider: { V: ['out 0 | Vout', 'in out | Voltage across R1'], A: 'R1 | I' },
+    divider: { V: ['out 0 | Vout', 'in out | Voltage across R1', 'in 0 | Total voltage (source)'], A: 'R1 | I' },
     loadeddiv: {
       V: ['outu 0 | Vun', 'out 0 | Vout', 'in out | Voltage across R1'], A: 'RL | IL', O: function (v) { return [T(PA(v.R2, v.RL), 'Rb')]; },
       X: function (v) { return ['* Unloaded copy of the divider (no RL) so a DMM can read the unloaded output', 'R1U in outu ' + n(v.R1), 'R2U outu 0 ' + n(v.R2)]; }
@@ -420,8 +420,12 @@
     deltawye: { O: function (v, r) { return [T(S(v.Rab, v.Rbc, v.Rca), 'Rsum'), T(S(pos(r.Ra, 1)), 'Ra'), T(S(pos(r.Rb, 1)), 'Rb'), T(S(pos(r.Rc, 1)), 'Rc')]; } },
     energy: { V: 'in 0 | Mains voltage', A: 'RBULB1 | Lamp current' },
     led: { V: 'in a | Vr', A: 'R1 | Ia', O: function (v, r) { return [T(S(pos(r.R, 330)), 'R'), T(S(pos(r.Rs, 330)), 'Rs')]; } },
-    ledser: { V: ['n1 0 | Vl', 'in n1 | Vr'], A: 'R1 | LED current', O: function (v, r) { return [T(S(pos(r.R, 100)), 'R')]; } },
-    ledpar: { V: 'in a1 | Voltage across R1', A: ['R1 | Current in each LED branch', 'Vs | Itot'], O: function (v, r) { return [T(S(pos(r.R, 100)), 'R')]; } },
+    ledser: {
+      V: function (v) { var N = cl(Math.round(v.N), 1, 5), a = [], i; for (i = 1; i <= N; i++) a.push('n' + i + ' ' + (i === N ? '0' : 'n' + (i + 1)) + ' | LED ' + i + ' voltage'); a.push('n1 0 | Vl', 'in n1 | Vr', 'in 0 | Source voltage'); return a; },
+      A: 'R1 | LED current', O: function (v, r) { return [T(S(pos(r.R, 100)), 'R')]; } },
+    ledpar: {
+      V: 'in a1 | Voltage across R1',
+      A: function (v) { var N = cl(Math.round(v.N), 1, 6), a = [], i; for (i = 1; i <= N; i++) a.push('R' + i + ' | LED ' + i + ' current'); a.push('Vs | Itot'); return a; }, O: function (v, r) { return [T(S(pos(r.R, 100)), 'R')]; } },
     zener: { V: 'out 0 | Zener / load voltage', A: ['Rs | Is', 'RL | IL', 'DZ1 | Iz'] },
     zenrs: { V: 'out 0 | Zener voltage', A: 'DZ1 | Izmax', O: function (v, r) { return [T(S(pos(r.Rs, 220)), 'Rs')]; } },
     drop: { V: ['lamp 0 | Lamp voltage', 'in lamp | Voltage across Rd'], A: 'Rd | Lamp current', O: function (v, r) { return [T(S(pos(r.R, 30)), 'R')]; } },
@@ -431,7 +435,7 @@
       X: function (v, r) { return ['* Unloaded copy of the potentiometer (RL removed) so a DMM can read the unloaded output', 'RUP1 in outu ' + n(pos(r.Rup, 1)), 'RLOW1 outu 0 ' + n(pos(r.Rlow, 1))]; }
     },
     diodeP: { V: 'a 0 dc | Diode voltage Vf', A: 'D1 | Diode current If' },
-    capser: { V: ['a b | V1', 'b c | V2', 'c 0 | V3', 'in a | Voltage across Rs'] },
+    capser: { V: ['a b | V1', 'b c | V2', 'c 0 | V3', 'in 0 | Total voltage (source)', 'in a | Voltage across Rs'] },
     cappar: { V: 'a 0 | Voltage across C1, C2, C3' }, capQ: { V: 'a 0 | Capacitor voltage' }, capdiel: { V: 'a 0 | Capacitor voltage' },
     indser: { A: 'R1 | Coil current' }, indpar: { V: 'a 0 | V' }, indE: { A: 'R1 | Coil current' }, indcoil: { A: 'R1 | Coil current' },
     rcchg: { V: ['out 0 | Vc', 'in out | Vr'], A: 'R1 | I' },
@@ -449,7 +453,7 @@
     pfc: { V: 'in 0 | Mains voltage', A: ['R1 | I1', 'V1 | I2'] },
     rms: { V: 'in 0 | Vrms' },
     xfmr: { V: 'out 0 | Vs', A: 'V1 | Ip' },
-    capdiv: { V: ['out 0 | Vout', 'in out | V1'] }, freqper: { V: 'in 0 | Source voltage' }, threeph: { V: 'a nn | Vph', A: 'Ra | Line current' },
+    capdiv: { V: ['out 0 | Vout', 'in out | V1', 'in 0 | Total voltage (source)'] }, freqper: { V: 'in 0 | Source voltage' }, threeph: { V: 'a nn | Vph', A: 'Ra | Line current' },
     rclp: { V: 'out 0 | Vo' }, rchp: { V: 'out 0 | Vo' }, rllp: { V: 'out 0 | Vo' }, rlhp: { V: 'out 0 | Vo' },
     actlp: { O: function (v) { return [T(S(v.R1), 'Rin')]; } },
     wien: { O: function (v, r) { return [T(S(pos(r.Rf, 2 * v.Rg)), 'Rf')]; } },
@@ -516,7 +520,7 @@
     /* extra parts (unloaded / open-circuit copies) */
     if (sp.X) { var xl = sp.X(v || {}, r || {}); if (xl && xl.length) xl.forEach(function (l) { add.push(l); }); }
     /* DMM amps (in series) */
-    list(sp.A).forEach(function (q) {
+    list(typeof sp.A === 'function' ? sp.A(v || {}, r || {}) : sp.A).forEach(function (q) {
       var sq = split(q), w = sq.main.split(/\s+/), mode = w[1], nm = w[0].split('@'), idx = findEl(nm[0]), nd = nm[1], n2, name, p2, num, kind;
       if (idx < 0) return;
       t = tok(L[idx]); kind = isAc(mode) ? 'VDMMAA' : 'VDMMDA';
@@ -534,7 +538,7 @@
       note('A', name, sq.tag, 'Current in ' + nm[0]); add.push(name + ' ' + nd + ' ' + n2 + ' DC 0');
     });
     /* DMM volts (across) */
-    list(sp.V).forEach(function (q) {
+    list(typeof sp.V === 'function' ? sp.V(v || {}, r || {}) : sp.V).forEach(function (q) {
       var sq = split(q), w = sq.main.split(/\s+/), name = next(isAc(w[2]) ? 'RDMMAV' : 'RDMMDV');
       note('V', name, sq.tag, 'Voltage ' + w[0] + ' to ' + w[1]);
       add.push(name + ' ' + w[0] + ' ' + w[1] + ' 10meg');
@@ -613,7 +617,7 @@
     L.forEach(function (l) { var m = /^\*\s*@out\s+(\S+)/.exec(l); if (m) out = m[1]; });
     if (vi >= 0) { t = L[vi].trim().split(/\s+/); nodes.push(/^I/i.test(t[0]) ? (t[2] !== '0' ? t[2] : t[1]) : (t[1] !== '0' ? t[1] : t[2])); }
     if (out) nodes.push(out);
-    [].concat(sp.V || []).forEach(function (q) { q.split(/\s+/).slice(0, 2).forEach(function (x) { nodes.push(x); }); });
+    [].concat(typeof sp.V === 'function' ? sp.V({}, {}) : (sp.V || [])).forEach(function (q) { q.split(/\s+/).slice(0, 2).forEach(function (x) { nodes.push(x); }); });
     var seen = {}, vec = [];
     nodes.forEach(function (x) { if (x && x !== '0' && !seen[x] && vec.length < 4) { seen[x] = 1; vec.push('v(' + x + ')'); } });
     return vec.join(' ') || 'v(in)';
@@ -626,6 +630,70 @@
     L.splice.apply(L, [endAt, 0, '.control', 'run', '  plot ' + vec, '  print ' + vec, '  * You can update simulation using checkbox', '.endc']);
     return L.join('\n');
   }
+
+  /* ---------- TOTALS: every "total" result is shown together with its parts (each part with its own DMM) ----------
+     window.CALC_TOTALS(id) -> rows for calc.js:
+       { t: title, mode: 'sum' | 'recip' | 'same' | 'text', u: unit, parts: [pt] | function (v, r) -> [pt], tot: pt, src: 'note', f: 'formula' }
+       pt = { n: name, e: expression (inputs + results), k: result key of the DMM that reads it, m: label of a free DMM }
+     sum    Total = part + part + part = total          recip  1/Total = 1/part + 1/part ...          same  every part carries the same value
+     text   parts are listed one by one, then the total (used where the parts do not simply add, e.g. phasors) */
+  function pt(n, e, k, m) { return { n: n, e: e, k: k || '', m: m || '' }; }
+  function row(t, mode, u, parts, tot, extra) { var o = { t: t, mode: mode, u: u, parts: parts, tot: tot }; if (extra) for (var q in extra) o[q] = extra[q]; return o; }
+  function ledParts(nMax, fn) { return function (v) { var N = cl(Math.round(v.N), 1, nMax), a = [], i; for (i = 1; i <= N; i++) a.push(fn(i)); return a; }; }
+  var TOT = {
+    series: [
+      row('Total resistance', 'sum', 'Ω', [pt('R1', 'R1'), pt('R2', 'R2'), pt('R3', 'R3')], pt('Rt', 'Rt', 'Rt')),
+      row('Total current', 'same', 'A', [pt('I(R1)'), pt('I(R2)'), pt('I(R3)')], pt('I', 'I', 'I')),
+      row('Total voltage', 'sum', 'V', [pt('V1', 'V1', 'V1'), pt('V2', 'V2', 'V2'), pt('V3', 'V3', 'V3')], pt('V', 'V', '', 'Total voltage (source)'), { src: 'source voltage' }),
+      row('Total power', 'sum', 'W', [pt('P(R1)', 'V1*I'), pt('P(R2)', 'V2*I'), pt('P(R3)', 'V3*I')], pt('P', 'P'))
+    ],
+    parallel: [
+      row('Equivalent resistance', 'recip', 'Ω', [pt('R1', 'R1'), pt('R2', 'R2'), pt('R3', 'R3')], pt('Rp', 'Rp', 'Rp')),
+      row('Total current', 'sum', 'A', [pt('I1', 'I1', 'I1'), pt('I2', 'I2', 'I2'), pt('I3', 'I3', 'I3')], pt('It', 'It', 'It')),
+      row('Total voltage', 'same', 'V', [pt('V(R1)'), pt('V(R2)'), pt('V(R3)')], pt('V', 'V', '', 'Voltage across R1, R2, R3 (the same for all)'), { src: 'source voltage' }),
+      row('Total power', 'sum', 'W', [pt('P(R1)', 'V*I1'), pt('P(R2)', 'V*I2'), pt('P(R3)', 'V*I3')], pt('P', 'P'))
+    ],
+    divider: [
+      row('Total voltage', 'sum', 'V', [pt('V(R1)', 'Vin-Vout', '', 'Voltage across R1'), pt('V(R2)', 'Vout', 'Vout')], pt('Vin', 'Vin', '', 'Total voltage (source)'), { src: 'source voltage' }),
+      row('Total current', 'same', 'A', [pt('I(R1)'), pt('I(R2)')], pt('I', 'I', 'I')),
+      row('Total power', 'sum', 'W', [pt('P(R1)', '(Vin-Vout)*I'), pt('P(R2)', 'Vout*I')], pt('P', 'P'))
+    ],
+    idiv: [row('Total current', 'sum', 'A', [pt('I1', 'I1', 'I1'), pt('I2', 'I2', 'I2')], pt('It', 'It'))],
+    nodal: [row('Current in R3 (KCL at the node)', 'sum', 'A', [pt('I1', 'I1', 'I1'), pt('I2', 'I2', 'I2')], pt('I3', 'I3', 'I3'))],
+    battery: [
+      row('Source voltage', 'sum', 'V', [pt('V(r)', 'Il*r'), pt('V(load)', 'Vl', '', 'Load voltage')], pt('Voc', 'Voc')),
+      row('Total power', 'sum', 'W', [pt('P(r)', 'Pint', 'Pint'), pt('P(load)', 'Pload', 'Pload')], pt('P', 'Voc*Il'))
+    ],
+    ledser: [
+      row('Total LED voltage', 'sum', 'V', ledParts(5, function (i) { return pt('V(LED' + i + ')', 'Vf', '', 'LED ' + i + ' voltage'); }), pt('Vl', 'Vl', 'Vl')),
+      row('Source voltage', 'sum', 'V', [pt('V(LEDs)', 'Vl', 'Vl'), pt('V(R1)', 'Vr', 'Vr')], pt('Vs', 'Vs', '', 'Source voltage'), { src: 'source voltage' })
+    ],
+    ledpar: [
+      row('Total supply current', 'sum', 'A', ledParts(6, function (i) { return pt('I(LED' + i + ')', 'If', '', 'LED ' + i + ' current'); }), pt('Itot', 'Itot', 'Itot')),
+      row('Total supply power', 'sum', 'W', ledParts(6, function (i) { return pt('P(branch ' + i + ')', 'Vs*If'); }), pt('Ptot', 'Ptot'))
+    ],
+    zener: [row('Current through Rs', 'sum', 'A', [pt('IL', 'IL', 'IL'), pt('Iz', 'Iz', 'Iz')], pt('Is', 'Is', 'Is'))],
+    capser: [
+      row('Total capacitance', 'recip', 'F', [pt('C1', 'C1'), pt('C2', 'C2'), pt('C3', 'C3')], pt('Ct', 'Ct')),
+      row('Total voltage', 'sum', 'V', [pt('V(C1)', 'V1', 'V1'), pt('V(C2)', 'V2', 'V2'), pt('V(C3)', 'V3', 'V3')], pt('V', 'V', '', 'Total voltage (source)'), { src: 'source voltage' })
+    ],
+    cappar: [
+      row('Total capacitance', 'sum', 'F', [pt('C1', 'C1'), pt('C2', 'C2'), pt('C3', 'C3')], pt('Ct', 'Ct')),
+      row('Total charge', 'sum', 'C', [pt('Q1', 'C1*V'), pt('Q2', 'C2*V'), pt('Q3', 'C3*V')], pt('Q', 'Q')),
+      row('Total stored energy', 'sum', 'J', [pt('E1', '0.5*C1*V^2'), pt('E2', '0.5*C2*V^2'), pt('E3', '0.5*C3*V^2')], pt('E', 'E'))
+    ],
+    capdiv: [
+      row('Total capacitance', 'recip', 'F', [pt('C1', 'C1'), pt('C2', 'C2')], pt('Ct', 'Ct')),
+      row('Total voltage', 'sum', 'V', [pt('V(C1)', 'V1', 'V1'), pt('V(C2)', 'Vout', 'Vout')], pt('Vin', 'Vin', '', 'Total voltage (source)'), { src: 'source voltage' })
+    ],
+    indser: [row('Total inductance', 'sum', 'H', [pt('L1', 'L1'), pt('L2', 'L2'), pt('L3', 'L3')], pt('Lt', 'Lt'))],
+    indpar: [row('Total inductance', 'recip', 'H', [pt('L1', 'L1'), pt('L2', 'L2'), pt('L3', 'L3')], pt('Lt', 'Lt'))],
+    prlc: [row('Total current (the branch currents are 90° apart, so they add as vectors)', 'text', 'A', [pt('IR', 'IR', 'IR'), pt('IL', 'IL', 'IL'), pt('IC', 'IC', 'IC'), pt('Ix = IC − IL', 'Ix')], pt('It', 'It', 'It'), { f: 'It = √(IR² + (IC − IL)²)' })],
+    sum: [row('Feedback current (KCL at the inverting input)', 'sum', 'A', [pt('I1', 'I1', 'I1'), pt('I2', 'I2', 'I2'), pt('I3', 'I3', 'I3')], pt('If', 'If', 'If'))],
+    bjtvd: [row('Emitter current', 'sum', 'A', [pt('Ic', 'Ic', 'Ic'), pt('Ib', 'Ib', 'Ib')], pt('Ie', 'Ie', 'Ie'))],
+    mossw: [row('Total loss', 'sum', 'W', [pt('Pc', 'Pc'), pt('Psw', 'Psw')], pt('Pt', 'Pt'))]
+  };
+  g.CALC_TOTALS = function (id) { return TOT[id] || []; };
 
   g.CALC_METERS = true;
   g.CALC_NET = function (id, v, r) {
