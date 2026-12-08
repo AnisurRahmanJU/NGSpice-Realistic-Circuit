@@ -281,6 +281,25 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-stage .rg-alt .rg-stats{display:flex;flex-wrap:wrap;gap:8px}
 #resistor .rg-stage .rg-alt{margin-top:auto}
 #resistor .rg-stage .rg-pick{margin-bottom:16px}
+/* Practice color table = Game color table (same NAME header, name column, row pitch) */
+#resistor .rg-stage .rcc-t{width:100%;height:auto;border-collapse:separate;border-spacing:4px 4px;table-layout:fixed}
+#resistor .rg-stage .rcc-t thead th:first-child{font-size:13.5px;letter-spacing:.02em;text-transform:uppercase;width:23%;border-bottom:0;padding:0}
+#resistor .rg-stage .rcc-t th.rcc-n{width:23%}
+#resistor .rg-stage .rcc-t td{padding:0;text-align:center;height:auto}
+#resistor .rg-stage .rcc-b{display:block;width:100%;height:34px;min-height:0;padding:0;border-radius:7px;font:700 14px ui-monospace,Menlo,Consolas,monospace}
+@media(max-width:420px){#resistor .rg-stage .rcc-t thead th:first-child{font-size:12px}#resistor .rg-stage .rcc-b{font-size:13px}}
+/* Game: Alternative panel (shown after a correct Check), same look as Practice */
+#resistor .rg-stage .rg-altbox{margin:0 0 16px}
+#resistor .rg-stage .rg-altbox[hidden]{display:none}
+#rgAlt{--rg-code:#f3f7fc}
+:root[data-theme="dark"] #rgAlt{--rg-code:var(--rg-in)}
+:root:not([data-theme="light"]) #rgAlt{--rg-code:var(--rg-in)}
+#rgAlt .rg-a{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin:0 0 7px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--rg-code);color:var(--ink);font:600 14px system-ui,sans-serif;text-align:left}
+#rgAlt .rg-a.on{outline:2px solid var(--accent);outline-offset:1px}
+#rgAlt .rg-sw{display:flex;gap:2px;flex:none}
+#rgAlt .rg-sw i{display:block;width:12px;height:24px;border-radius:2px;border:1px solid rgba(0,0,0,.4)}
+#rgAlt .rg-at{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+#rgAlt .rg-ac{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
 /* bottom panel, like Practice's dashed "Alternative" panel */
 #resistor .rg-stage .rg-alt{margin:16px 0 0;padding:14px;border:1px dashed var(--line);border-radius:12px}
 #resistor .rg-stage .rg-alth{font-size:18px;font-weight:700;color:var(--ink);margin-bottom:8px}
@@ -417,6 +436,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
     <div class="rg-click">Click Color Box</div>
     <div id="rgPick"></div>
    </div>
+   <div class="rg-alt rg-altbox" id="rgAlt" hidden></div>
    <div class="rg-alt"><div class="rg-alth">Your score</div>
     <div class="rg-stats"><span>Wins <b id="rgWins">0</b></span><span>Streak <b id="rgStreak">0</b></span><span>Best <b id="rgBest">0</b></span><span>Tries <b id="rgTries">0</b></span></div>
     <div class="rg-alth" style="margin-top:16px">How to play</div>
@@ -518,13 +538,29 @@ function drawPick(){
  });
  $('rgPick').innerHTML=h+'</tbody></table>';
 }
+function drawAlt(dg,me){
+ var box=$('rgAlt'),val=G.T.val,all=repList(val,G.nb>=5?3:2);
+ if(!all.length){box.hidden=true;box.innerHTML='';return}
+ var isCur=function(a){return a.me===me&&a.dg.join('')===dg.join('')},n=all.length-1;
+ var h='<div class="rg-alth">Alternative : '+n+'</div>';
+ if(!n)h+='<p class="hint">Only one color code gives '+fmt(val)+' with '+G.nb+' bands.</p>';
+ else{
+  all.forEach(function(a){
+   var cur=isCur(a),mi=mulIdx(a.me);
+   var sw=a.dg.map(function(d){return '<i style="background:'+COL[d].c+'" title="'+COL[d].k+'"></i>'}).join('')+'<i style="background:'+COL[mi].c+'" title="'+COL[mi].k+'"></i>';
+   h+='<div class="rg-a'+(cur?' on':'')+'"><span class="rg-sw">'+sw+'</span><span class="rg-at"><b>'+a.dg.join('')+'</b> '+MULLAB[mi]+' = '+fmt(val)+'</span>'+(cur?'<span class="rg-ac">in use</span>':'')+'</div>';
+  });
+  h+='<p class="hint">All of these color codes are the same resistance. Any of them is accepted by Check.</p>';
+ }
+ box.innerHTML=h;box.hidden=false;
+}
 function stats(){$('rgWins').textContent=G.wins;$('rgStreak').textContent=G.streak;$('rgBest').textContent=G.best;$('rgTries').textContent=G.tries}
 function msg(t,cls){var m=$('rgMsg');m.className='rg-msg'+(cls?' '+cls:'');m.innerHTML=t}
 
 function newRound(){
  G.nb=+$('rgNb').value;G.T=newTarget(G.nb);G.P={};G.revealed=false;G.done=false;G.wrong={};G.tries=0;G.alt=0;G.sb=G.nb;
  $('rgVal').innerHTML=fmt(G.T.val)+(G.nb===3?'<small>±20%</small>':'<small>±'+G.T.tol+'%</small>')+(G.nb===6?'<small>'+G.T.tc+' ppm/K</small>':'');
- closeSol();drawPick();drawPv();stats();
+ closeSol();$('rgAlt').hidden=true;drawPick();drawPv();stats();
  $('rgCheck').disabled=false;$('rgSolBtn').disabled=false;
  msg('Pick a color for each band, then press Check.');
 }
@@ -539,7 +575,7 @@ function check(){
  var okV=Math.abs(v-G.T.val)<=1e-9*G.T.val&&v>0,okT=tolU===G.T.tol,okC=G.nb!==6||tcU===G.T.tc;
  G.wrong={};
  if(okV&&okT&&okC){
-  G.done=true;stats();
+  G.done=true;stats();drawAlt(dg,me);
   $('rgCheck').disabled=true;
   if(G.revealed){drawPick();msg('<b>Correct</b> ('+fmt(v)+' ±'+tolU+'%), but you looked at the solution, so this round is <b>not a win</b>. Press <b>New random resistor</b> to try again.','warn');return}
   G.wins++;G.streak++;if(G.streak>G.best)G.best=G.streak;save();stats();drawPick();
