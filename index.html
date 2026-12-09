@@ -593,6 +593,170 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 }
 </style>
 
+<style>
+/* ===== v9: MOBILE / TABLET: Resistor Practice + Game fill the screen height exactly, no scrolling ===== */
+@media(max-width:899px){
+ #resistor{height:calc(100vh - var(--rg-top,0px));height:calc(100svh - var(--rg-top,0px));min-height:0!important;overflow:hidden;padding:6px 0!important}
+ #resistor>.wrap{width:96%!important}
+ #resistor .rg-head{display:none}
+ #resistor .rg-mode{margin:0 auto 6px;padding:3px}
+ #resistor .rg-mode button{padding:6px 16px;font-size:13.5px}
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{overflow:hidden!important;display:flex!important;flex-direction:column;gap:clamp(4px,1vh,8px);padding:clamp(6px,1.2vh,12px)!important;justify-content:space-between}
+ /* compact pieces so everything fits */
+ #resistor .rc-fl{margin:0 0 3px;font-size:13px}
+ #resistor #rcV{padding:clamp(5px,1vh,9px) 10px;font-size:16px}
+ #resistor .rcc-view{flex:none;justify-content:flex-start}
+ #resistor .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-view .rcc-pv{height:clamp(40px,9vh,80px)!important;margin:2px auto 2px!important}
+ #resistor .rcc-view .rcc-big,#resistor .rg-stage .rg-val{font-size:clamp(22px,3.8vh,32px)}
+ #resistor .rcc-view .rcc-tol,#resistor .rg-stage .rg-val small{font-size:clamp(13px,2vh,17px)}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:clamp(22px,3.7vh,32px)!important;font-size:12px}
+ #resistor .rg-stage .rcc-t,#resistor .rg-stage .rg-t{border-spacing:3px 2px}
+ #resistor .rg-stage .rcc-h,#resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click,#resistor .rg-stage .rcc-nb{margin-bottom:3px;padding-top:4px;padding-bottom:4px}
+ #resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click{font-size:13px}
+ #resistor .rg-stage .rcc-nb{margin-top:0}
+ #resistor .rg-stage .rcc-nb select{padding:3px 8px;font-size:14px}
+ #resistor .rg-stage .rcc-sub,#resistor .rg-stage .rg-names{margin:0 0 2px;font-size:12px;min-height:0}
+ #resistor .rcc-extra{flex:none}
+ #resistor .hint,#resistor .rcc-alt .hint,#resistor .rg-alt .hint,#resistor .rg-alth+.hint,#resistor .rg-alth[style]{display:none!important}
+ #resistor .rcc-alt,#resistor .rg-stage .rg-alt,#resistor .rg-stage .rcc-alt{margin:2px 0 0!important;padding:5px 8px!important}
+ #resistor .rcc-alth,#resistor .rg-alth{font-size:13px;margin-bottom:3px}
+ #resistor .rcc-a{padding:3px 8px;margin:0 0 3px;font-size:12px}
+ #resistor .rcc-sw i{height:16px}
+ #resistor .rcc-rt{margin:3px 0 0;font-size:13px}
+ #resistor .rcc-rt button{padding:4px 10px;font-size:13px}
+ #resistor .rcc-act{display:none}
+ #resistor .rg-top{margin-bottom:2px}
+ #resistor .rg-row{margin-top:4px}
+ #resistor .rg-btn{padding:6px 6px;font-size:13px}
+ #resistor .rg-msg{margin-top:4px;padding:4px 8px;font-size:12px;line-height:1.3}
+ #resistor .rg-stats{gap:4px}
+ #resistor .rg-stats span{font-size:11.5px;padding:2px 8px}
+ #resistor .rg-stage .rg-card>.rg-pick{padding:0!important}
+}
+@media(max-width:899px) and (max-height:640px){
+ #resistor .rcc-alt,#resistor .rg-altbox{display:none!important}
+}
+</style>
+
+<style>
+/* ===== v10: MOBILE: panels use the full height; colour rows stretch/shrink to fill (nothing clipped) ===== */
+@media(max-width:899px){
+ #resistor .rg-stage{display:grid;grid-template-rows:minmax(0,1fr)}
+ #resistor .rg-stage>#rcPractice,#resistor .rg-stage>#rgGamePane{height:100%;min-height:0;display:flex!important;flex-direction:column}
+ #resistor .rg-stage>#rcPractice[hidden],#resistor .rg-stage>#rgGamePane[hidden]{display:none!important}
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{flex:1 1 auto;height:auto!important;min-height:0;justify-content:flex-start!important}
+ /* fixed-size parts */
+ #resistor .rc-fl,#resistor #rcV,#resistor .rcc-view,#resistor .rcc-extra,#resistor .rg-stick,#resistor .rg-alt{flex:none}
+ /* the colour-code panel takes all the remaining height */
+ #resistor .rg-stage .rc-outer>.rcc,#resistor .rg-stage .rg-card>.rg-pick{flex:1 1 0!important;min-height:0!important;display:flex!important;flex-direction:column;overflow:hidden!important;padding:6px 8px!important}
+ #resistor .rg-stage .rcc-h,#resistor .rg-stage .rcc-nb,#resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click{flex:none}
+ #resistor .rg-stage #rgPick{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+ #resistor .rg-stage .rcc-t,#resistor .rg-stage #rgPick table.rg-t{flex:1 1 0;min-height:0;height:100%!important;max-width:380px}
+ #resistor .rg-stage .rcc-t thead th,#resistor .rg-stage .rg-t thead th{height:auto}
+ #resistor .rg-stage .rcc-t td,#resistor .rg-stage .rg-t td{height:auto;min-height:0}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:100%!important;min-height:16px!important;max-height:none;font-size:clamp(10px,1.8vh,13px);line-height:1}
+ #resistor .rg-stage .rcc-t th.rcc-n,#resistor .rg-stage .rg-t td.nm{font-size:clamp(9.5px,1.6vh,12px)}
+ /* picture shrinks with the screen */
+ #resistor .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-view .rcc-pv{height:clamp(34px,8vh,70px)!important}
+}
+</style>
+
+<style>
+/* ===== v11: MOBILE: everything compact so resistor window + colour code window fill the full height, all rows visible ===== */
+@media(max-width:899px){
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{gap:4px;padding:6px!important}
+ #resistor .rc-fl{font-size:12px;margin:0 0 2px}
+ #resistor #rcV{padding:4px 10px;font-size:15px;border-radius:8px}
+ #resistor .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-view .rcc-pv{height:clamp(28px,6vh,52px)!important;margin:0 auto!important}
+ #resistor .rcc-view .rcc-big,#resistor .rg-stage .rg-val{font-size:clamp(20px,3.3vh,28px);line-height:1.05}
+ #resistor .rcc-view .rcc-res{margin:0}
+ #resistor .rg-stage .rcc-sub,#resistor .rg-stage .rg-names{font-size:11px;line-height:1.25;margin:0}
+ #resistor .rcc-act{display:block;font-size:11px;margin:0;line-height:1.25}
+ #resistor .rg-stage .rcc-h{font-size:11px;margin:0 0 2px}
+ #resistor .rg-stage .rcc-nb{font-size:12px;margin:0 0 2px}
+ #resistor .rg-stage .rcc-nb select{min-width:90px;font-size:13px;padding:2px 8px}
+ #resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click{font-size:12px;padding:3px 0;margin-bottom:2px;border-radius:8px}
+ #resistor .rg-stage .rcc-t,#resistor .rg-stage #rgPick table.rg-t{border-spacing:3px 1px}
+ #resistor .rg-stage .rcc-t th,#resistor .rg-stage .rg-t th{font-size:11px;padding:0 0 2px}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{min-height:0!important;border-radius:4px;font-size:clamp(9px,1.6vh,12px);overflow:hidden}
+ #resistor .rg-stage .rcc-t td,#resistor .rg-stage .rg-t td{overflow:hidden}
+ #resistor .rg-stage .rcc-t th.rcc-n,#resistor .rg-stage .rg-t td.nm{font-size:clamp(9px,1.5vh,11.5px);padding:0;line-height:1}
+ /* alternatives + tolerance row: slim */
+ #resistor .rcc-alt,#resistor .rg-stage .rg-alt,#resistor .rg-stage .rcc-alt{padding:3px 6px!important;margin:0!important}
+ #resistor .rcc-alth,#resistor .rg-alth{font-size:12px;margin:0 0 2px}
+ #resistor .rcc-a{padding:2px 8px;margin:0 0 2px;font-size:11.5px;gap:6px}
+ #resistor .rcc-a *{font-size:11.5px}
+ #resistor .rcc-sw i{width:9px;height:13px}
+ #resistor .rcc-rt{margin:2px 0 0;font-size:12px}
+ #resistor .rcc-rt input{width:16px;height:16px}
+ #resistor .rcc-rt button{padding:2px 10px;font-size:12px}
+ #resistor .rg-btn{padding:4px 6px;font-size:12px}
+ #resistor .rg-msg{font-size:11px;padding:3px 6px;margin-top:3px}
+ #resistor .rg-stats span{font-size:10.5px;padding:1px 7px}
+}
+</style>
+
+<style>
+/* ===== v12: selected colour box indicator always visible (drawn inside the box, never clipped) ===== */
+#resistor .rg-stage .rcc-t td,#resistor .rg-stage .rg-t td{overflow:visible!important}
+#resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{overflow:visible!important;position:relative}
+#resistor .rg-stage .rcc-b.on,#resistor .rg-stage .rg-s.on{
+ outline:3px solid #1e8ee1!important;outline-offset:-3px!important;
+ box-shadow:inset 0 0 0 2px #fff,0 0 8px #1e8ee1!important;z-index:2}
+#resistor .rg-stage .rcc-b.on::after,#resistor .rg-stage .rg-s.on::after{
+ content:"\2713";position:absolute;top:-1px;right:2px;font:800 clamp(8px,1.4vh,11px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #1e8ee1,0 0 3px #1e8ee1,0 0 3px #000}
+</style>
+
+<style>
+/* ===== v13: roomy + professional: full-height section that never squeezes its content (mobile and desktop mode) ===== */
+#resistor{height:auto!important;min-height:max(calc(100vh - var(--rg-top,0px)),720px);min-height:max(calc(100svh - var(--rg-top,0px)),720px);overflow:visible!important;padding:clamp(14px,2.2vh,28px) 0!important}
+#resistor>.wrap{height:auto!important;min-height:0}
+#resistor .rg-stage{flex:1 1 auto}
+#resistor .rg-stage>#rcPractice,#resistor .rg-stage>#rgGamePane{height:auto!important;min-height:100%}
+#resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{height:auto!important;min-height:100%;overflow:visible!important}
+@media(min-width:900px){
+ #resistor .rg-stage .rc-left,#resistor .rg-stage .rc-outer>.rcc,#resistor .rg-stage .rg-left,#resistor .rg-stage .rg-card>.rg-pick{overflow:visible!important;height:auto!important}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:clamp(30px,4.4vh,44px)!important}
+ #resistor .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-view .rcc-pv{height:clamp(90px,17vh,150px)!important}
+}
+@media(max-width:899px){
+ #resistor .rg-head{display:block;margin-bottom:8px}
+ #resistor .rg-head .sub,#resistor .eyebrow{display:none}
+ #resistor .rg-head h2{font-size:22px}
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{gap:10px;padding:12px!important}
+ #resistor .rc-fl{font-size:14px;margin:0 0 4px}
+ #resistor #rcV{padding:9px 12px;font-size:17px}
+ #resistor .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-view .rcc-pv{height:clamp(70px,11vh,110px)!important;margin:6px auto!important}
+ #resistor .rcc-view .rcc-big,#resistor .rg-stage .rg-val{font-size:clamp(28px,4.5vh,38px)}
+ #resistor .rcc-view .rcc-tol,#resistor .rg-stage .rg-val small{font-size:17px}
+ #resistor .rg-stage .rcc-sub,#resistor .rg-stage .rg-names{font-size:13.5px;margin:2px 0}
+ #resistor .rcc-act{font-size:13.5px;margin:4px 0 0}
+ #resistor .rg-stage .rc-outer>.rcc,#resistor .rg-stage .rg-card>.rg-pick{flex:none!important;overflow:visible!important;padding:12px!important}
+ #resistor .rg-stage #rgPick{flex:none}
+ #resistor .rg-stage .rcc-t,#resistor .rg-stage #rgPick table.rg-t{flex:none;height:auto!important;border-spacing:4px 4px}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:34px!important;min-height:34px!important;border-radius:7px;font-size:13px}
+ #resistor .rg-stage .rcc-t th.rcc-n,#resistor .rg-stage .rg-t td.nm{font-size:12px}
+ #resistor .rg-stage .rcc-t th,#resistor .rg-stage .rg-t th{font-size:13px;padding:0 0 4px}
+ #resistor .rg-stage .rcc-h{font-size:13px;margin:0 0 6px}
+ #resistor .rg-stage .rcc-nb{font-size:15px;margin:0 0 8px}
+ #resistor .rg-stage .rcc-nb select{font-size:16px;padding:6px 10px}
+ #resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click{font-size:15px;padding:9px 0;margin-bottom:8px}
+ #resistor .rcc-alt,#resistor .rg-stage .rg-alt,#resistor .rg-stage .rcc-alt{padding:10px!important;margin:4px 0 0!important}
+ #resistor .rcc-alth,#resistor .rg-alth{font-size:16px;margin:0 0 6px}
+ #resistor .rcc-a{padding:7px 10px;margin:0 0 6px;font-size:14px}
+ #resistor .rcc-a *{font-size:14px}
+ #resistor .rcc-sw i{width:12px;height:22px}
+ #resistor .rcc-rt{margin:8px 0 0;font-size:15px}
+ #resistor .rcc-rt input{width:20px;height:20px}
+ #resistor .rcc-rt button{padding:7px 14px;font-size:15px}
+ #resistor .rg-btn{padding:9px 8px;font-size:14px}
+ #resistor .rg-msg{font-size:13.5px;padding:8px 11px;margin-top:8px}
+ #resistor .rg-stats span{font-size:12.5px;padding:3px 10px}
+ #resistor .rcc-alt,#resistor .rg-altbox{display:block!important}
+ #resistor .hint{display:block!important;font-size:13.5px}
+}
+</style>
+
 <section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
  <div class="rg-head"><div class="eyebrow" id="rgEyebrow">Resistor Practice</div><h2 id="rgTitle">Resistor Color Code</h2>
  <p class="sub" id="rgSub">Practice first. This is the same color code panel as the resistor properties in the simulator. Type a resistance or click the color boxes: the bands and the value follow each other. When you are ready, switch to the game.</p></div>
