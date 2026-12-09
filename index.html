@@ -397,6 +397,188 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 }
 </style>
 
+<style>
+/* ===== Resistor Practice + Game: fill 100% of the visible height and 90% of the width on every screen ===== */
+#resistor{
+ box-sizing:border-box;
+ height:calc(100vh - var(--rg-top,0px));
+ height:calc(100dvh - var(--rg-top,0px));
+ min-height:420px;
+ padding:clamp(8px,1.6vh,18px) 0!important;
+ display:flex;
+ scroll-margin-top:var(--rg-top,0px);
+}
+#resistor>.wrap{
+ box-sizing:border-box;
+ width:90%!important;max-width:none!important;
+ margin:0 auto!important;padding:0!important;
+ height:100%;min-height:0;
+ display:flex;flex-direction:column;
+}
+#resistor .rg-head{flex:none;max-width:none;width:100%;margin:0 auto clamp(6px,1.2vh,14px)}
+#resistor .rg-head h2{margin:2px 0 4px;font-size:clamp(20px,4.2vh,36px);line-height:1.15}
+#resistor .rg-head .sub{font-size:clamp(12.5px,1.9vh,16px);line-height:1.4;max-width:900px}
+#resistor .eyebrow{font-size:clamp(11px,1.5vh,13px)}
+#resistor .rg-mode{flex:none;margin:0 auto clamp(6px,1.2vh,14px)}
+#resistor .rg-mode button{padding:clamp(6px,1.2vh,10px) clamp(14px,3vw,24px)}
+
+/* the stage takes all remaining height and the full 90% width */
+#resistor .rg-stage{
+ flex:1 1 auto;min-height:0;
+ width:100%;max-width:none;margin:0;
+ grid-template-columns:minmax(0,1fr);
+ grid-template-rows:minmax(0,1fr);
+}
+#resistor .rg-stage>#rcPractice,
+#resistor .rg-stage>#rgGamePane{height:100%;min-height:0;width:100%}
+#resistor .rg-stage .rc-outer,
+#resistor .rg-stage .rg-card{
+ height:100%;min-height:0;box-sizing:border-box;
+ overflow-y:auto;overflow-x:hidden;
+ padding:clamp(10px,2vh,20px) clamp(10px,2vw,22px)!important;
+}
+#resistor .rg-stage .rcc{flex:1 1 auto;min-height:0}
+
+/* use the extra room: bigger resistor picture and color boxes that grow with the screen */
+#resistor .rcc-pv,#resistor .rg-stage .rg-pv{max-height:clamp(52px,13vh,110px)}
+#resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:clamp(28px,5vh,46px)}
+#resistor .rg-stage .rg-click{padding:clamp(6px,1.2vh,11px) 0}
+#resistor .rg-stage .rg-msg{padding:clamp(6px,1vh,11px) 13px}
+#resistor .rg-stage .rg-alt{margin-top:clamp(8px,1.4vh,16px);padding:clamp(8px,1.4vh,14px)}
+
+/* short screens (laptops, phones in landscape): hide the long intro text and tighten */
+@media(max-height:760px){
+ #resistor .rg-head .sub{display:none}
+ #resistor .eyebrow{display:none}
+ #resistor .rcc-sub,#resistor .rg-stage .rg-names{margin-bottom:6px}
+}
+@media(max-height:560px){
+ #resistor .rg-head{display:none}
+ #resistor .rcc-pv,#resistor .rg-stage .rg-pv{max-height:56px}
+}
+@media(max-width:600px){#resistor>.wrap{width:94%!important}}
+/* ===== Two windows: resistor (left) + color code (right) on desktop, stacked up/down on mobile ===== */
+#resistor .rc-left{display:flex;flex-direction:column;min-width:0}
+#resistor .rcc-view{display:flex;flex-direction:column;justify-content:center;flex:1 1 auto;min-height:0}
+#resistor .rcc-view .rcc-pv{margin:clamp(6px,2vh,24px) 0 8px}
+@media(min-width:900px){
+ /* PRACTICE: left window = Resistance + resistor, right window = color code */
+ #resistor .rg-stage .rc-outer{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:clamp(12px,1.6vw,24px);background:none!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible}
+ #resistor .rg-stage .rc-left,#resistor .rg-stage .rc-outer>.rcc{
+  background:var(--rg-card)!important;border:1px solid var(--rg-line)!important;border-radius:20px;box-shadow:var(--rg-sh)!important;
+  padding:clamp(12px,2vh,22px) clamp(12px,1.6vw,22px)!important;box-sizing:border-box;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden}
+ #resistor .rcc-view .rcc-pv{max-height:clamp(56px,13vh,110px)}
+ #resistor .rcc-view .rcc-big{font-size:clamp(26px,4.2vh,38px)}
+ /* GAME: left window = value, resistor, buttons; right window = color boxes */
+ #resistor .rg-stage .rg-card{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:clamp(12px,1.6vw,24px);background:none!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible}
+ #resistor .rg-stage .rg-card>.rg-stick,#resistor .rg-stage .rg-card>.rg-pick{
+  background:var(--rg-card)!important;border:1px solid var(--rg-line)!important;border-radius:20px!important;box-shadow:var(--rg-sh);
+  padding:clamp(12px,2vh,22px) clamp(12px,1.6vw,22px)!important;margin:0!important;box-sizing:border-box;min-height:0;overflow-y:auto;overflow-x:hidden}
+ #resistor .rg-stage .rg-card>.rg-stick{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center}
+ #resistor .rg-stage .rg-card>.rg-pick{grid-column:2;grid-row:1}
+ #resistor .rg-stage .rg-card>.rg-alt{grid-column:1;grid-row:2;margin:0!important}
+ #resistor .rg-stage .rg-card>.rg-altbox{grid-column:2;grid-row:2;margin:0!important}
+ #resistor .rg-stage .rg-pv{max-height:clamp(56px,13vh,110px)}
+ #resistor .rg-stage .rg-val{font-size:clamp(26px,4.2vh,38px)}
+}
+@media(max-width:899px){
+ /* MOBILE / TABLET: windows stacked up and down, scroll inside if needed */
+ #resistor .rg-stage .rc-outer{display:flex!important;flex-direction:column;gap:12px}
+ #resistor .rg-stage .rc-outer>.rcc{flex:none}
+ #resistor .rcc-view{flex:none}
+}
+
+/* ===== v4: professional resistor size + full color table visible (no scrolling) ===== */
+#resistor .rcc-view .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-pv{max-height:clamp(80px,21vh,190px)}
+#resistor .rcc-view .rcc-big,#resistor .rg-stage .rg-val{font-size:clamp(30px,5.2vh,50px)}
+#resistor .rcc-view .rcc-tol{font-size:clamp(16px,2.4vh,22px)}
+#resistor .rcc-extra{flex:none}
+#resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:clamp(22px,3.8vh,38px);font-size:clamp(11px,1.7vh,14px)}
+#resistor .rg-stage .rcc-t,#resistor .rg-stage .rg-t{border-spacing:3px clamp(2px,.45vh,4px)}
+#resistor .rg-stage .rcc-t th.rcc-n,#resistor .rg-stage .rg-t td.nm{font-size:clamp(10.5px,1.6vh,13.5px)}
+#resistor .rg-stage .rcc-h{margin-bottom:clamp(4px,.8vh,10px);font-size:clamp(12px,1.8vh,15px)}
+#resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click{padding:clamp(5px,.9vh,10px) 0;margin-bottom:clamp(4px,.8vh,10px);font-size:clamp(13px,1.9vh,16px)}
+#resistor .rg-stage .rcc-nb{margin:0 0 clamp(4px,.8vh,10px)}
+#resistor .rg-stage .rcc-nb select{padding:clamp(3px,.6vh,9px) 10px;font-size:clamp(14px,2vh,18px)}
+#resistor .rg-stage .rcc-alt{margin:clamp(6px,1vh,14px) 0 0;padding:clamp(6px,1vh,12px)}
+#resistor .rg-stage .rcc-rt{margin:clamp(6px,1vh,14px) 0 0}
+@media(min-width:900px){
+ #resistor .rg-stage .rc-left,#resistor .rg-stage .rc-outer>.rcc{overflow-y:auto}
+ #resistor .rg-stage .rc-outer>.rcc{display:flex;flex-direction:column}
+ /* Game: right window spans the full height; left stacks value / alternatives / score */
+ #resistor .rg-stage .rg-card{grid-template-rows:minmax(0,1fr) auto auto}
+ #resistor .rg-stage .rg-card>.rg-pick{grid-column:2;grid-row:1 / 4}
+ #resistor .rg-stage .rg-card>.rg-altbox{grid-column:1;grid-row:2}
+ #resistor .rg-stage .rg-card>.rg-alt:not(.rg-altbox){grid-column:1;grid-row:3}
+}
+@media(min-width:900px) and (max-height:820px){
+ #resistor .rg-stage .rg-card .hint,#resistor .rg-stage .rg-alth+.hint,#resistor .rg-stage .rg-card .rg-alth[style]{display:none}
+ #resistor .rc-left .rcc-extra .hint:not(.rcc-warn){display:none}
+}
+@media(max-width:899px){
+ /* mobile order: Resistance, resistor picture, color boxes, then alternatives/tolerance/hints */
+ #resistor .rg-stage .rc-left{display:contents}
+ #resistor .rc-left .rc-fl{order:1}
+ #resistor .rc-left #rcV{order:2}
+ #resistor .rc-left #rccL{order:3}
+ #resistor .rg-stage .rc-outer>.rcc{order:4}
+ #resistor .rc-left #rccX{order:5}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{height:clamp(30px,4.6vh,40px)}
+}
+
+/* ===== v5: compact color boxes (not stretched) ===== */
+@media(min-width:900px){
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{grid-template-columns:minmax(0,1fr) clamp(380px,32vw,470px)}
+}
+#resistor .rg-stage .rcc-t,#resistor .rg-stage .rg-t,
+#resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click,
+#resistor .rg-stage .rcc-nb,#resistor .rg-stage .rcc-h{max-width:400px;margin-left:auto;margin-right:auto;width:100%;box-sizing:border-box}
+#resistor .rg-stage .rcc-t,#resistor .rg-stage .rg-t{table-layout:fixed}
+#resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{max-width:72px;margin:0 auto;border-radius:6px}
+#resistor .rg-stage .rg-pick{text-align:center}
+@media(max-width:899px){
+ #resistor .rg-stage .rcc-t,#resistor .rg-stage .rg-t,#resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click,#resistor .rg-stage .rcc-nb,#resistor .rg-stage .rcc-h{max-width:380px}
+}
+
+/* ===== v6: two equal windows, centered as a pair; Game resistor = Practice resistor ===== */
+@media(min-width:900px){
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{
+  grid-template-columns:repeat(2,clamp(360px,34vw,480px));
+  justify-content:center;
+ }
+ #resistor .rg-stage .rc-outer>.rcc{justify-content:center}
+ #resistor .rg-stage .rg-card>.rg-pick{display:flex;flex-direction:column;justify-content:center}
+}
+/* identical resistor picture + value in Practice and Game */
+#resistor .rcc-pv,#resistor .rg-stage .rg-pv,#resistor .rcc-view .rcc-pv{
+ display:block;width:100%;height:clamp(70px,16vh,150px);max-height:none;margin:clamp(6px,1.6vh,16px) auto 8px}
+#resistor .rcc-view .rcc-big,#resistor .rg-stage .rg-val{font-size:clamp(28px,4.6vh,44px);font-weight:700;line-height:1.1;text-align:center}
+#resistor .rg-stage .rg-val small,#resistor .rcc-view .rcc-tol{font-size:clamp(15px,2.2vh,20px)}
+
+/* ===== v7: Game left window = same card as Practice (one window: bands + resistor + buttons + alternatives + score) ===== */
+@media(min-width:900px){
+ #resistor .rg-stage .rg-card{grid-template-rows:minmax(0,1fr)}
+ #resistor .rg-stage .rg-left{grid-column:1;grid-row:1;display:flex;flex-direction:column;min-height:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;
+  background:var(--rg-card);border:1px solid var(--rg-line);border-radius:20px;box-shadow:var(--rg-sh);padding:clamp(12px,2vh,22px) clamp(12px,1.6vw,22px)}
+ #resistor .rg-stage .rg-left>.rg-stick{flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-start;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0;overflow:visible}
+ #resistor .rg-stage .rg-left .rg-val{margin-top:auto}
+ #resistor .rg-stage .rg-left .rg-msg{margin-bottom:auto}
+ #resistor .rg-stage .rg-left>.rg-alt{grid-column:auto;grid-row:auto;flex:none;margin:clamp(6px,1vh,14px) 0 0!important}
+ #resistor .rg-stage .rg-card>.rg-pick{grid-column:2;grid-row:1}
+}
+@media(max-width:899px){
+ #resistor .rg-stage .rg-card{display:flex!important;flex-direction:column}
+ #resistor .rg-stage .rg-left{display:contents}
+ #resistor .rg-left>.rg-stick{order:1}
+ #resistor .rg-card>.rg-pick{order:2}
+ #resistor .rg-left>.rg-altbox{order:3}
+ #resistor .rg-left>.rg-alt:not(.rg-altbox){order:4}
+}
+
+/* v7b: resistor picture never shrinks, so Game and Practice are always identical */
+#resistor .rcc-pv,#resistor .rg-stage .rg-pv{flex:none!important}
+</style>
+
 <section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
  <div class="rg-head"><div class="eyebrow" id="rgEyebrow">Resistor Practice</div><h2 id="rgTitle">Resistor Color Code</h2>
  <p class="sub" id="rgSub">Practice first. This is the same color code panel as the resistor properties in the simulator. Type a resistance or click the color boxes: the bands and the value follow each other. When you are ready, switch to the game.</p></div>
@@ -409,8 +591,12 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
  <!-- PRACTICE: same as simulator > Resistor properties > Color code -->
  <div id="rcPractice" role="tabpanel" aria-labelledby="rgTabPractice">
   <div class="rc-outer">
-   <label class="rc-fl" for="rcV">Resistance</label>
-   <input id="rcV" type="text" value="1k" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 1k, 330, 4.7k, 1M" aria-label="Resistance in ohms">
+   <div class="rc-left">
+    <label class="rc-fl" for="rcV">Resistance</label>
+    <input id="rcV" type="text" value="1k" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 1k, 330, 4.7k, 1M" aria-label="Resistance in ohms">
+    <div class="rcc-view" id="rccL"></div>
+    <div class="rcc-extra" id="rccX"></div>
+   </div>
    <div class="rcc" id="rcc"></div>
   </div>
  </div>
@@ -418,6 +604,7 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
  <!-- GAME -->
  <div class="rg-grid" id="rgGamePane" role="tabpanel" aria-labelledby="rgTabGame" hidden>
   <div class="rg-card">
+   <div class="rg-left">
    <div class="rg-stick">
     <div class="rg-top">
      <label>Bands <select id="rgNb" aria-label="Number of bands"><option value="3">3 bands</option><option value="4" selected>4 bands</option><option value="5">5 bands</option><option value="6">6 bands</option></select></label>
@@ -432,15 +619,16 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
     </div>
     <div class="rg-msg" id="rgMsg" role="status" aria-live="polite">Pick a color for each band, then press Check.</div>
    </div>
-   <div class="rg-pick">
-    <div class="rg-click">Click Color Box</div>
-    <div id="rgPick"></div>
-   </div>
    <div class="rg-alt rg-altbox" id="rgAlt" hidden></div>
    <div class="rg-alt"><div class="rg-alth">Your score</div>
     <div class="rg-stats"><span>Wins <b id="rgWins">0</b></span><span>Streak <b id="rgStreak">0</b></span><span>Best <b id="rgBest">0</b></span><span>Tries <b id="rgTries">0</b></span></div>
     <div class="rg-alth" style="margin-top:16px">How to play</div>
     <p class="hint">Look at the value above, then click one color box in every column to build that resistor. Press Check to see if it matches. New gives another resistor, and Solution shows the answer (a round where you looked is not a win).</p></div>
+   </div>
+   <div class="rg-pick">
+    <div class="rg-click">Click Color Box</div>
+    <div id="rgPick"></div>
+   </div>
   </div>
  </div>
  </div>
@@ -832,17 +1020,20 @@ function render(){
  var tolPart=P.nb===3?'±20%':tolText(P.tol);
  var lo=ok?format(val*(1-tol/100)):'',hi=ok?format(val*(1+tol/100)):'';
  var dev=ok&&val>0?(actual()/eff()-1)*100:0;
- var h='<div class="rcc-h">Color code</div>'+preview();
- h+='<div class="rcc-res"><span class="rcc-big">'+(ok?esc(format(val)):'—')+'</span><span class="rcc-tol">'+(ok?tolPart:'')+'</span></div>';
- if(ok)h+='<div class="rcc-sub">'+esc(names)+(P.nb===6?' · '+P.tc+' ppm/K':'')+'<br>'+esc(lo)+' … '+esc(hi)+'</div>';
+ var L=preview();
+ L+='<div class="rcc-res"><span class="rcc-big">'+(ok?esc(format(val)):'—')+'</span><span class="rcc-tol">'+(ok?tolPart:'')+'</span></div>';
+ if(ok)L+='<div class="rcc-sub">'+esc(names)+(P.nb===6?' · '+P.tc+' ppm/K':'')+'<br>'+esc(lo)+' … '+esc(hi)+'</div>';
+ var h='<div class="rcc-h">Color code</div>';
  h+='<label class="rcc-nb">Number of bands<select id="rccNb" aria-label="Number of bands">'+[3,4,5,6].map(function(n){return '<option value="'+n+'"'+(n===P.nb?' selected':'')+'>'+n+' Bands</option>'}).join('')+'</select></label>';
- h+='<div class="rcc-click">Click Color Box</div>'+table()+altBlock();
- h+='<div class="rcc-rt"><label><input type="checkbox" id="rccRt"'+(P.rt?' checked':'')+'> Random tolerance</label><button type="button" id="rccRoll"'+(ok?'':' disabled')+' title="Pick a new random value inside the tolerance">🎲 Roll</button></div>';
- if(P.rt&&ok)h+='<div class="rcc-act">Actual resistance <b>'+esc(format(actual()))+'</b> <span class="'+(dev<0?'neg':'pos')+'">'+(dev>=0?'+':'')+(+dev.toFixed(2))+'%</span> <small>(nominal '+esc(format(val))+', allowed ±'+tol+'%)</small></div>';
- if(P.note){h+='<p class="hint rcc-warn">'+esc(P.note)+'</p>';P.note=''}
- else if(!ok)h+='<p class="hint rcc-warn">This value is outside the color code (0.01 Ω … 99 GΩ) or is not a plain number. Click a color to set a new value.</p>';
- else if(!P.exact)h+='<p class="hint rcc-warn">'+nd()+' digits: the bands show the nearest value, '+esc(format(val))+'. Click a color box to set your own bands.</p>';
- else h+='<p class="hint">Pick each band yourself: the bands stay exactly as clicked and the resistance above follows. '+(P.rt?'The Resistance box shows the actual (random tolerance) value.':'Turn on Random tolerance to simulate a real part inside its ±% tolerance.')+'</p>';
+ h+='<div class="rcc-click">Click Color Box</div>'+table();
+ var X=altBlock();
+ X+='<div class="rcc-rt"><label><input type="checkbox" id="rccRt"'+(P.rt?' checked':'')+'> Random tolerance</label><button type="button" id="rccRoll"'+(ok?'':' disabled')+' title="Pick a new random value inside the tolerance">🎲 Roll</button></div>';
+ if(P.rt&&ok)X+='<div class="rcc-act">Actual resistance <b>'+esc(format(actual()))+'</b> <span class="'+(dev<0?'neg':'pos')+'">'+(dev>=0?'+':'')+(+dev.toFixed(2))+'%</span> <small>(nominal '+esc(format(val))+', allowed ±'+tol+'%)</small></div>';
+ if(P.note){X+='<p class="hint rcc-warn">'+esc(P.note)+'</p>';P.note=''}
+ else if(!ok)X+='<p class="hint rcc-warn">This value is outside the color code (0.01 Ω … 99 GΩ) or is not a plain number. Click a color to set a new value.</p>';
+ else if(!P.exact)X+='<p class="hint rcc-warn">'+nd()+' digits: the bands show the nearest value, '+esc(format(val))+'. Click a color box to set your own bands.</p>';
+ else X+='<p class="hint">Pick each band yourself: the bands stay exactly as clicked and the resistance above follows. '+(P.rt?'The Resistance box shows the actual (random tolerance) value.':'Turn on Random tolerance to simulate a real part inside its ±% tolerance.')+'</p>';
+ $('rccL').innerHTML=L;$('rccX').innerHTML=X;
  $('rcc').innerHTML=h;
 }
 
@@ -867,7 +1058,7 @@ function setNb(n){
  if(d){P.dg=d.dg;P.me=d.me;P.ok=true;P.exact=true;writeV()}else P.ok=false;
  render();
 }
-var root=$('rcc');
+var root=$('rcPractice');
 root.addEventListener('click',function(e){
  var t=e.target;if(!t.closest)return;
  if(t.closest('#rccRoll')){if(P.ok){P.rt=true;P.rf=rnd();writeV();render()}return}
