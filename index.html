@@ -766,6 +766,17 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #resistor .rg-stage #rgGamePane .rg-alth+.hint{display:block!important;font-size:14px;line-height:1.5;margin:4px 0 0}
 </style>
 
+<style>
+/* ===== v15: DESKTOP: resistor window + color code window slightly wider ===== */
+@media(min-width:900px){
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{grid-template-columns:repeat(2,clamp(430px,40vw,580px))!important;justify-content:center}
+ #resistor .rg-stage .rcc-t,#resistor .rg-stage .rg-t,
+ #resistor .rg-stage .rcc-click,#resistor .rg-stage .rg-click,
+ #resistor .rg-stage .rcc-nb,#resistor .rg-stage .rcc-h{max-width:500px}
+ #resistor .rg-stage .rcc-b,#resistor .rg-stage .rg-s{max-width:92px}
+}
+</style>
+
 <section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
  <div class="rg-head"><div class="eyebrow" id="rgEyebrow">Resistor Practice</div><h2 id="rgTitle">Resistor Color Code</h2>
  <p class="sub" id="rgSub">Practice first. This is the same color code panel as the resistor properties in the simulator. Type a resistance or click the color boxes: the bands and the value follow each other. When you are ready, switch to the game.</p></div>
