@@ -577,6 +577,20 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 
 /* v7b: resistor picture never shrinks, so Game and Practice are always identical */
 #resistor .rcc-pv,#resistor .rg-stage .rg-pv{flex:none!important}
+
+/* ===== v8: neutral light windows (resistor + color code), Practice and Game ===== */
+#resistor{--rg-win:#f4f7fb;--rg-winb:#d3dce7}
+:root[data-theme="dark"] #resistor{--rg-win:#14283b;--rg-winb:#28445c}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #resistor{--rg-win:#14283b;--rg-winb:#28445c}}
+#resistor #rcPractice{--rc-code:#ffffff}
+#rgAlt{--rg-code:#ffffff}
+#resistor .rg-stage .rc-left,#resistor .rg-stage .rc-outer>.rcc,
+#resistor .rg-stage .rg-left,#resistor .rg-stage .rg-card>.rg-pick{
+ background:var(--rg-win)!important;border-color:var(--rg-winb)!important}
+@media(max-width:899px){
+ #resistor .rg-stage .rc-outer,#resistor .rg-stage .rg-card{background:var(--rg-win)!important;border-color:var(--rg-winb)!important}
+ #resistor .rg-stage .rc-outer>.rcc,#resistor .rg-stage .rg-card>.rg-pick{background:transparent!important;border-color:var(--rg-winb)!important}
+}
 </style>
 
 <section id="resistor" aria-labelledby="rgTitle"><div class="wrap">
