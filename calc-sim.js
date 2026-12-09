@@ -27,12 +27,6 @@
   }
   function cl(x, lo, hi) { x = Number(x); if (!isFinite(x)) return lo; return Math.min(hi, Math.max(lo, x)); }
   function pos(x, d) { x = Number(x); return (isFinite(x) && x > 0) ? x : d; }
-  /* "Add More" calculators: how many parts of one kind (R1, R2 ... / C1 ... / L1 ...) the calculator values hold (3 when nothing is given) */
-  function cnt(v, p) { var k = 0; while (v && v[p + (k + 1)] !== undefined && isFinite(Number(v[p + (k + 1)]))) k++; return k || 3; }
-  function seq(N) { var a = [], i; for (i = 1; i <= N; i++) a.push(i); return a; }
-  function pvals(v, p) { var N = cnt(v, p), a = [], i; for (i = 1; i <= N; i++) a.push(v[p + i]); return a; }
-  var NL = 'abcdefghijklmnopqrstuvwxyz'.split('');        /* node names a, b, c ... of a chain; the last one is 0 (ground) */
-  function nlist(p, N) { var a = [], i; for (i = 1; i <= N; i++) a.push(p + i); return a.join(', '); }
   function end(a) { return a.filter(function (x) { return x !== null && x !== undefined && x !== false; }).join('\n') + '\n.end'; }
   /* "value at time t" calculators (RC / RL charge and decay ...): the line  * @at <seconds>  tells the simulator's DMMs to show the
      transient at that moment (simulator/live-effects.js), so a DMM reads the same number as the calculator, like a meter read at time t.
@@ -93,16 +87,26 @@
 
   var B = {};
 
+  /* ---------- "Add more" calculators (series / parallel resistors, capacitors, inductors) ----------
+     The calculator can hold 2 … 10 parts: the values arrive as R1 … Rn (or C1 … Cn, L1 … Ln). */
+  var LET = 'abcdefghijklmnopqrstuvwxyz';
+  function comps(v, P) { var a = [], i = 1; v = v || {}; while (v[P + i] !== undefined && i <= 10) { a.push(v[P + i]); i++; } return a; }
+  function cnt(v, P) { v = v || {}; var i = 0; while (v[P + (i + 1)] !== undefined && i < 10) i++; return i >= 2 ? i : 3; }
+  /* chain of nodes: first, a, b, c ... ground (n parts need n + 1 nodes) */
+  function chain(n, first) { var a = first ? [first] : [], i; for (i = 0; a.length < n; i++) a.push(LET.charAt(i)); a.push('0'); return a; }
+  function seq(P, N) { var a = [], i; for (i = 1; i <= N; i++) a.push(P + i); return a; }
+  function minOf(a) { return Math.min.apply(null, a); }
+
   /* ======================================================= 1. DC circuits ======================================================= */
   B.ohm = function (v) { return end(['* Ohm\'s law: one resistor across a DC source', 'V1 in 0 DC ' + n(v.V), 'R1 in 0 ' + n(v.R), '.op', dc('V1', v.V)]); };
   B.series = function (v) {
-    var N = cnt(v, 'R'), a = ['* ' + N + ' resistors in series: one loop current', 'V1 in 0 DC ' + n(v.V)], i;
-    for (i = 1; i <= N; i++) a.push('R' + i + ' ' + (i === 1 ? 'in' : NL[i - 2]) + ' ' + (i === N ? '0' : NL[i - 1]) + ' ' + n(v['R' + i]));
-    a.push('* @out ' + (N > 1 ? NL[N - 2] : 'in'), '.op', dc('V1', v.V)); return end(a);
+    var R = comps(v, 'R'), N = R.length, nd = chain(N, 'in'), a = ['* ' + N + ' resistors in series: one loop current', 'V1 in 0 DC ' + n(v.V)], i;
+    for (i = 1; i <= N; i++) a.push('R' + i + ' ' + nd[i - 1] + ' ' + nd[i] + ' ' + n(R[i - 1]));
+    a.push('* @out ' + nd[N - 1], '.op', dc('V1', v.V)); return end(a);
   };
   B.parallel = function (v) {
-    var N = cnt(v, 'R'), a = ['* ' + N + ' resistors in parallel: same voltage, currents add', 'V1 in 0 DC ' + n(v.V)], i;
-    for (i = 1; i <= N; i++) a.push('R' + i + ' in 0 ' + n(v['R' + i]));
+    var R = comps(v, 'R'), N = R.length, a = ['* ' + N + ' resistors in parallel: same voltage, currents add', 'V1 in 0 DC ' + n(v.V)], i;
+    for (i = 1; i <= N; i++) a.push('R' + i + ' in 0 ' + n(R[i - 1]));
     a.push('* @out in', '* @load R1', '.op', dc('V1', v.V)); return end(a);
   };
   B.divider = function (v) { return end(['* Voltage divider', 'V1 in 0 DC ' + n(v.Vin), 'R1 in out ' + n(v.R1), 'R2 out 0 ' + n(v.R2), '* @out out', '.op', dc('V1', v.Vin)]); };
@@ -152,17 +156,18 @@
 
   /* ======================================================= 3. Capacitors & inductors ======================================================= */
   B.capser = function (v, r) {
-    var N = cnt(v, 'C'), Ct = pos(r.Ct, 6e-6), T = 10 * 100 * Ct, o = { ic: 0, vpk: v.V }, k = 1e6 * Math.min.apply(null, pvals(v, 'C')), a, i, c, d;
+    var C = comps(v, 'C'), N = C.length, nd = chain(N), Ct = pos(r.Ct, 6e-6), T = 10 * 100 * Ct, o = { ic: 0, vpk: v.V }, k = 1e6 * minOf(C), i;
     /* balancing resistors Rb = k / C (the same time constant on every capacitor): they keep every node defined and share the voltage exactly like
        the capacitors (Q / C), so the DMMs read the calculator split; they read at the end of the charge (t = 10 time constants) */
-    a = ['* ' + N + ' capacitors in series charged from a DC source (balancing resistors Rb = k / C share the voltage like the capacitors)', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100'];
-    for (i = 1; i <= N; i++) a.push(CAP('C' + i, NL[i - 1], i === N ? '0' : NL[i], v['C' + i], o));
-    for (i = 1; i <= N; i++) a.push('Rb' + i + ' ' + NL[i - 1] + ' ' + (i === N ? '0' : NL[i]) + ' ' + n(k / v['C' + i]));
-    a.push('* @out ' + NL[N - 1], '* @load Rs', at(T), tr(T) + ' uic'); return end(a);
+    var a = ['* ' + N + ' capacitors in series charged from a DC source (balancing resistors Rb = k / C share the voltage like the capacitors)', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100'];
+    for (i = 1; i <= N; i++) a.push(CAP('C' + i, nd[i - 1], nd[i], C[i - 1], o));
+    for (i = 1; i <= N; i++) a.push('Rb' + i + ' ' + nd[i - 1] + ' ' + nd[i] + ' ' + n(k / C[i - 1]));
+    a.push('* @out ' + nd[N - 1], '* @load Rs', at(T), tr(T) + ' uic'); return end(a);
   };
   B.cappar = function (v, r) {
-    var N = cnt(v, 'C'), Ct = pos(r.Ct, 8e-5), T = 5 * 100 * Ct, o = { ic: 0, vpk: v.V }, a = ['* ' + N + ' capacitors in parallel charged from a DC source', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100'], i;
-    for (i = 1; i <= N; i++) a.push(CAP('C' + i, 'a', '0', v['C' + i], o));
+    var C = comps(v, 'C'), N = C.length, Ct = pos(r.Ct, 8e-5), T = 5 * 100 * Ct, o = { ic: 0, vpk: v.V }, i;
+    var a = ['* ' + N + ' capacitors in parallel charged from a DC source', 'V1 in 0 DC ' + n(v.V), 'Rs in a 100'];
+    for (i = 1; i <= N; i++) a.push(CAP('C' + i, 'a', '0', C[i - 1], o));
     a.push('* @out a', '* @load Rs', tr(T) + ' uic'); return end(a);
   };
   B.capQ = function (v) { var T = 5 * 100 * v.C; return end(['* Capacitor charged to V through 100 ohm', 'V1 in 0 DC ' + n(v.V), 'R1 in a 100', CAP('C1', 'a', '0', v.C, { ic: 0, vpk: v.V }), '* @out a', '* @load R1', tr(T) + ' uic']); };
@@ -171,15 +176,15 @@
     return end(['* Parallel-plate capacitor (C from the plate geometry) charged by a pulse', 'V1 in 0 PULSE(0 5 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R), CAP('C1', 'a', '0', C, { vpk: 5, f: 1 / (2 * T) }), '* @out a', '* @load R1', tr(2 * T)]);
   };
   B.indser = function (v, r) {
-    var N = cnt(v, 'L'), Lt = pos(r.Lt, 0.079), R = 10, I = Math.min(pos(v.I, 0.5), 0.9), T = 5 * Lt / R, a, i;
-    a = ['* ' + N + ' inductors in series, current ' + n(I) + ' A (kept below 1 A so no inductor is overloaded)', 'V1 in 0 PULSE(0 ' + n(I * R) + ' 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R)];
-    for (i = 1; i <= N; i++) a.push(IND('L' + i, NL[i - 1], i === N ? '0' : NL[i], v['L' + i]));
+    var L = comps(v, 'L'), N = L.length, nd = chain(N), Lt = pos(r.Lt, 0.079), R = 10, I = Math.min(pos(v.I, 0.5), 0.9), T = 5 * Lt / R, i;
+    var a = ['* ' + N + ' inductors in series, current ' + n(I) + ' A (kept below 1 A so no inductor is overloaded)', 'V1 in 0 PULSE(0 ' + n(I * R) + ' 0 1n 1n ' + n(T) + ' ' + n(2 * T) + ')', 'R1 in a ' + n(R)];
+    for (i = 1; i <= N; i++) a.push(IND('L' + i, nd[i - 1], nd[i], L[i - 1]));
     a.push('* @out a', '* @load R1', tr(2 * T)); return end(a);
   };
   B.indpar = function (v, r) {
-    var N = cnt(v, 'L'), Leq = pos(r.Lt, 6e-3), dI = pos(v.dI, 1000), Ipk = 0.9, T = Ipk / dI, a, i;
-    a = ['* ' + N + ' inductors in parallel fed by a current ramp of ' + n(dI) + ' A/s: voltage = Leq x dI/dt (coil resistance 0.1 ohm each)', 'I1 0 a PWL(0 0 ' + n(T) + ' ' + n(Ipk) + ' ' + n(T * 1.5) + ' ' + n(Ipk) + ')'];
-    for (i = 1; i <= N; i++) a.push(IND('L' + i, 'a', 'l' + i, v['L' + i]), 'Rl' + i + ' l' + i + ' 0 0.1');
+    var L = comps(v, 'L'), N = L.length, Leq = pos(r.Lt, 6e-3), dI = pos(v.dI, 1000), Ipk = 0.9, T = Ipk / dI, i;
+    var a = ['* ' + N + ' inductors in parallel fed by a current ramp of ' + n(dI) + ' A/s: voltage = Leq x dI/dt (coil resistance 0.1 ohm each)', 'I1 0 a PWL(0 0 ' + n(T) + ' ' + n(Ipk) + ' ' + n(T * 1.5) + ' ' + n(Ipk) + ')'];
+    for (i = 1; i <= N; i++) a.push(IND('L' + i, 'a', 'l' + i, L[i - 1]), 'Rl' + i + ' l' + i + ' 0 0.1');
     a.push('* @out a', '* @load Rl1', '* the DMMs read while the current is still rising (t = ' + n(T / 10) + ' s): V = Leq x dI/dt', at(T / 10), tr(T * 1.5)); return end(a);
   };
   B.indE = function (v) {
@@ -435,7 +440,11 @@
   var PARTS = {};
   Object.keys(P).forEach(function (id) { PARTS[id] = P[id].split(' ').map(function (s) { var a = s.split(':'); return { t: a[0], n: a[1] ? Number(a[1]) : 1 }; }); });
   g.CALC_PART_LABEL = { V: 'Voltage source', I: 'Current source', R: 'Resistor', C: 'Capacitor', L: 'Inductor', D: 'Diode', LED: 'LED', ZEN: 'Zener diode', QN: 'NPN transistor', MN: 'NMOS transistor', OA: 'Op-amp', NE555: '555 timer', XFMR: 'Transformer', RLY: 'Relay', POT: 'Potentiometer', BULB: 'Lamp', SVC: 'Voltage-controlled switch', SW: 'Switch', VM: 'Voltmeter' };
-  g.CALC_PARTS = function (id) { return (PARTS[id] || []).map(function (p) { return { t: p.t, n: p.n }; }); };
+  g.CALC_PARTS = function (id, v) {
+    var list = (PARTS[id] || []).map(function (p) { return { t: p.t, n: p.n }; }), kind = ({ series: 'R', parallel: 'R', capser: 'C', cappar: 'C', indser: 'L', indpar: 'L' })[id];
+    if (kind && v) list.forEach(function (p) { if (p.t === kind) p.n = cnt(v, kind); });      /* "Add more": one part for every R / C / L */
+    return list;
+  };
 
   /* generic fallback: a simple divider so the simulator always shows something */
   function fallback() { return end(['* Sample circuit', 'V1 in 0 DC 10', 'R1 in out 1k', 'R2 out 0 1k', '.op', '.dc V1 0 10 1']); }
@@ -461,14 +470,12 @@
   var MS = {
     ohm: { V: 'in 0 | Source voltage', A: 'R1 | I' },
     series: {
-      V: function (v) { var N = cnt(v, 'R'), a = [], i; for (i = 1; i <= N; i++) a.push((i === 1 ? 'in' : NL[i - 2]) + ' ' + (i === N ? '0' : NL[i - 1]) + ' | V' + i); a.push('in 0 | Total voltage (source)'); return a; },
-      A: 'V1 | I', O: function (v) { return [T(S.apply(null, pvals(v, 'R')), 'Rt')]; }
-    },
+      V: function (v) { var N = cnt(v, 'R'), nd = chain(N, 'in'), a = [], i; for (i = 1; i <= N; i++) a.push(nd[i - 1] + ' ' + nd[i] + ' | V' + i); a.push('in 0 | Total voltage (source)'); return a; },
+      A: 'V1 | I', O: function (v) { return [T(S.apply(null, comps(v, 'R')), 'Rt')]; } },
     parallel: {
-      V: function (v) { return 'in 0 | Voltage across ' + nlist('R', cnt(v, 'R')) + ' (the same for all)'; },
+      V: function (v) { var N = cnt(v, 'R'); return 'in 0 | Voltage across ' + seq('R', N).join(', ') + ' (the same for all)'; },
       A: function (v) { var N = cnt(v, 'R'), a = [], i; for (i = 1; i <= N; i++) a.push('R' + i + ' | I' + i); a.push('V1 | It'); return a; },
-      O: function (v) { return [T(PA.apply(null, pvals(v, 'R')), 'Rp')]; }
-    },
+      O: function (v) { return [T(PA.apply(null, comps(v, 'R')), 'Rp')]; } },
     divider: { V: ['out 0 | Vout', 'in out | Voltage across R1', 'in 0 | Total voltage (source)'], A: 'R1 | I' },
     loadeddiv: {
       V: ['outu 0 | Vun', 'out 0 | Vout', 'in out | Voltage across R1'], A: 'RL | IL', O: function (v) { return [T(PA(v.R2, v.RL), 'Rb')]; },
@@ -503,8 +510,8 @@
       X: function (v, r) { return ['* Unloaded copy of the potentiometer (RL removed) so a DMM can read the unloaded output', 'RUP1 in outu ' + n(pos(r.Rup, 1)), 'RLOW1 outu 0 ' + n(pos(r.Rlow, 1))]; }
     },
     diodeP: { V: 'a 0 dc | Diode voltage Vf', A: 'D1 | Diode current If' },
-    capser: { V: function (v) { var N = cnt(v, 'C'), a = [], i; for (i = 1; i <= N; i++) a.push(NL[i - 1] + ' ' + (i === N ? '0' : NL[i]) + ' | V' + i); a.push('in 0 | Total voltage (source)', 'in a | Voltage across Rs'); return a; } },
-    cappar: { V: function (v) { return 'a 0 | Voltage across ' + nlist('C', cnt(v, 'C')); } }, capQ: { V: 'a 0 | Capacitor voltage' }, capdiel: { V: 'a 0 | Capacitor voltage' },
+    capser: { V: function (v) { var N = cnt(v, 'C'), nd = chain(N), a = [], i; for (i = 1; i <= N; i++) a.push(nd[i - 1] + ' ' + nd[i] + ' | V' + i); a.push('in 0 | Total voltage (source)', 'in a | Voltage across Rs'); return a; } },
+    cappar: { V: function (v) { return 'a 0 | Voltage across ' + seq('C', cnt(v, 'C')).join(', '); } }, capQ: { V: 'a 0 | Capacitor voltage' }, capdiel: { V: 'a 0 | Capacitor voltage' },
     indser: { A: 'R1 | Coil current' }, indpar: { V: 'a 0 | V' }, indE: { A: 'R1 | Coil current' }, indcoil: { A: 'R1 | Coil current' },
     rcchg: { V: ['out 0 | Vc', 'in out | Vr'], A: 'R1 | I' },
     rcdis: { V: 'out 0 | Vc', A: 'R1 | I' },
@@ -554,9 +561,10 @@
   };
   g.CALC_LAST_METERS = [];
   /* result key(s) of the calculator `id` -> readable text, e.g. 'I2' -> 'Current in R2 (A)' */
-  function tagInfo(id, tag) {
+  function tagInfo(id, tag, v) {
     var item = null, d = g.CALC_DATA || [], i, keys = [], labs = [], ok = true;
     for (i = 0; i < d.length; i++) if (d[i].id === id) { item = d[i]; break; }
+    if (g.CALC_DYN && g.CALC_DYN[id] && v) item = { outs: g.CALC_DYN[id].build(cnt(v, g.CALC_DYN[id].kind)).outs };   /* "Add more": the results of the current part count */
     tag = String(tag || '').trim(); if (!tag) return { keys: [], label: '' };
     tag.split(',').forEach(function (k) {
       k = k.trim(); var o = null;
@@ -580,7 +588,7 @@
     var KIND = { V: 'DMM volts', A: 'DMM amps', O: 'DMM ohms' };
     /* remember the meter + write a comment line above it, e.g. "* DMM amps 2: Current in R2 (A)" */
     var note = function (kind, name, tag, dflt) {
-      var inf = tagInfo(id, tag), no = ++kn[kind], label = inf.label || dflt;
+      var inf = tagInfo(id, tag, v), no = ++kn[kind], label = inf.label || dflt;
       meters.push({ kind: kind, no: no, name: name, keys: inf.keys, label: label });
       add.push('* ' + KIND[kind] + ' ' + no + ': ' + label);
     };
@@ -709,24 +717,6 @@
   function row(t, mode, u, parts, tot, extra) { var o = { t: t, mode: mode, u: u, parts: parts, tot: tot }; if (extra) for (var q in extra) o[q] = extra[q]; return o; }
   function ledParts(nMax, fn) { return function (v) { var N = cl(Math.round(v.N), 1, nMax), a = [], i; for (i = 1; i <= N; i++) a.push(fn(i)); return a; }; }
   var TOT = {
-    series: function (v) {
-      var N = cnt(v, 'R'), k = seq(N);
-      return [
-        row('Total resistance', 'sum', 'Ω', k.map(function (i) { return pt('R' + i, 'R' + i); }), pt('Rt', 'Rt', 'Rt')),
-        row('Total current', 'same', 'A', k.map(function (i) { return pt('I(R' + i + ')'); }), pt('I', 'I', 'I')),
-        row('Total voltage', 'sum', 'V', k.map(function (i) { return pt('V' + i, 'V' + i, 'V' + i); }), pt('V', 'V', '', 'Total voltage (source)'), { src: 'source voltage' }),
-        row('Total power', 'sum', 'W', k.map(function (i) { return pt('P(R' + i + ')', 'V' + i + '*I'); }), pt('P', 'P'))
-      ];
-    },
-    parallel: function (v) {
-      var N = cnt(v, 'R'), k = seq(N);
-      return [
-        row('Equivalent resistance', 'recip', 'Ω', k.map(function (i) { return pt('R' + i, 'R' + i); }), pt('Rp', 'Rp', 'Rp')),
-        row('Total current', 'sum', 'A', k.map(function (i) { return pt('I' + i, 'I' + i, 'I' + i); }), pt('It', 'It', 'It')),
-        row('Total voltage', 'same', 'V', k.map(function (i) { return pt('V(R' + i + ')'); }), pt('V', 'V', '', 'Voltage across ' + nlist('R', N) + ' (the same for all)'), { src: 'source voltage' }),
-        row('Total power', 'sum', 'W', k.map(function (i) { return pt('P(R' + i + ')', 'V*I' + i); }), pt('P', 'P'))
-      ];
-    },
     divider: [
       row('Total voltage', 'sum', 'V', [pt('V(R1)', 'Vin-Vout', '', 'Voltage across R1'), pt('V(R2)', 'Vout', 'Vout')], pt('Vin', 'Vin', '', 'Total voltage (source)'), { src: 'source voltage' }),
       row('Total current', 'same', 'A', [pt('I(R1)'), pt('I(R2)')], pt('I', 'I', 'I')),
@@ -747,33 +737,40 @@
       row('Total supply power', 'sum', 'W', ledParts(6, function (i) { return pt('P(branch ' + i + ')', 'Vs*If'); }), pt('Ptot', 'Ptot'))
     ],
     zener: [row('Current through Rs', 'sum', 'A', [pt('IL', 'IL', 'IL'), pt('Iz', 'Iz', 'Iz')], pt('Is', 'Is', 'Is'))],
-    capser: function (v) {
-      var N = cnt(v, 'C'), k = seq(N);
-      return [
-        row('Total capacitance', 'recip', 'F', k.map(function (i) { return pt('C' + i, 'C' + i); }), pt('Ct', 'Ct')),
-        row('Total voltage', 'sum', 'V', k.map(function (i) { return pt('V(C' + i + ')', 'V' + i, 'V' + i); }), pt('V', 'V', '', 'Total voltage (source)'), { src: 'source voltage' })
-      ];
-    },
-    cappar: function (v) {
-      var k = seq(cnt(v, 'C'));
-      return [
-        row('Total capacitance', 'sum', 'F', k.map(function (i) { return pt('C' + i, 'C' + i); }), pt('Ct', 'Ct')),
-        row('Total charge', 'sum', 'C', k.map(function (i) { return pt('Q' + i, 'C' + i + '*V'); }), pt('Q', 'Q')),
-        row('Total stored energy', 'sum', 'J', k.map(function (i) { return pt('E' + i, '0.5*C' + i + '*V^2'); }), pt('E', 'E'))
-      ];
-    },
     capdiv: [
       row('Total capacitance', 'recip', 'F', [pt('C1', 'C1'), pt('C2', 'C2')], pt('Ct', 'Ct')),
       row('Total voltage', 'sum', 'V', [pt('V(C1)', 'V1', 'V1'), pt('V(C2)', 'Vout', 'Vout')], pt('Vin', 'Vin', '', 'Total voltage (source)'), { src: 'source voltage' })
     ],
-    indser: function (v) { return [row('Total inductance', 'sum', 'H', seq(cnt(v, 'L')).map(function (i) { return pt('L' + i, 'L' + i); }), pt('Lt', 'Lt'))]; },
-    indpar: function (v) { return [row('Total inductance', 'recip', 'H', seq(cnt(v, 'L')).map(function (i) { return pt('L' + i, 'L' + i); }), pt('Lt', 'Lt'))]; },
     prlc: [row('Total current (the branch currents are 90° apart, so they add as vectors)', 'text', 'A', [pt('IR', 'IR', 'IR'), pt('IL', 'IL', 'IL'), pt('IC', 'IC', 'IC'), pt('Ix = IC − IL', 'Ix')], pt('It', 'It', 'It'), { f: 'It = √(IR² + (IC − IL)²)' })],
     sum: [row('Feedback current (KCL at the inverting input)', 'sum', 'A', [pt('I1', 'I1', 'I1'), pt('I2', 'I2', 'I2'), pt('I3', 'I3', 'I3')], pt('If', 'If', 'If'))],
     bjtvd: [row('Emitter current', 'sum', 'A', [pt('Ic', 'Ic', 'Ic'), pt('Ib', 'Ib', 'Ib')], pt('Ie', 'Ie', 'Ie'))],
     mossw: [row('Total loss', 'sum', 'W', [pt('Pc', 'Pc'), pt('Psw', 'Psw')], pt('Pt', 'Pt'))]
   };
-  g.CALC_TOTALS = function (id, v, r) { var t = TOT[id]; return typeof t === 'function' ? t(v || {}, r || {}) : (t || []); };
+/* the \"Add more\" calculators: one part for every R / C / L the person added */
+  function names(P, N, f) { var a = [], i; for (i = 1; i <= N; i++) a.push(f(i, P + i)); return a; }
+  var DYN_TOT = {
+    series: function (N) { return [
+      row('Total resistance', 'sum', 'Ω', names('R', N, function (i, k) { return pt(k, k); }), pt('Rt', 'Rt', 'Rt')),
+      row('Total current', 'same', 'A', names('R', N, function (i, k) { return pt('I(' + k + ')'); }), pt('I', 'I', 'I')),
+      row('Total voltage', 'sum', 'V', names('V', N, function (i, k) { return pt(k, k, k); }), pt('V', 'V', '', 'Total voltage (source)'), { src: 'source voltage' }),
+      row('Total power', 'sum', 'W', names('R', N, function (i, k) { return pt('P(' + k + ')', 'V' + i + '*I'); }), pt('P', 'P'))]; },
+    parallel: function (N) { return [
+      row('Equivalent resistance', 'recip', 'Ω', names('R', N, function (i, k) { return pt(k, k); }), pt('Rp', 'Rp', 'Rp')),
+      row('Total current', 'sum', 'A', names('I', N, function (i, k) { return pt(k, k, k); }), pt('It', 'It', 'It')),
+      row('Total voltage', 'same', 'V', names('R', N, function (i, k) { return pt('V(' + k + ')'); }), pt('V', 'V', '', 'Voltage across ' + names('R', N, function (i, k) { return k; }).join(', ') + ' (the same for all)'), { src: 'source voltage' }),
+      row('Total power', 'sum', 'W', names('R', N, function (i, k) { return pt('P(' + k + ')', 'V*I' + i); }), pt('P', 'P'))]; },
+    capser: function (N) { return [
+      row('Total capacitance', 'recip', 'F', names('C', N, function (i, k) { return pt(k, k); }), pt('Ct', 'Ct')),
+      row('Total voltage', 'sum', 'V', names('C', N, function (i, k) { return pt('V(' + k + ')', 'V' + i, 'V' + i); }), pt('V', 'V', '', 'Total voltage (source)'), { src: 'source voltage' })]; },
+    cappar: function (N) { return [
+      row('Total capacitance', 'sum', 'F', names('C', N, function (i, k) { return pt(k, k); }), pt('Ct', 'Ct')),
+      row('Total charge', 'sum', 'C', names('C', N, function (i, k) { return pt('Q' + i, k + '*V'); }), pt('Q', 'Q')),
+      row('Total stored energy', 'sum', 'J', names('C', N, function (i, k) { return pt('E' + i, '0.5*' + k + '*V^2'); }), pt('E', 'E'))]; },
+    indser: function (N) { return [row('Total inductance', 'sum', 'H', names('L', N, function (i, k) { return pt(k, k); }), pt('Lt', 'Lt'))]; },
+    indpar: function (N) { return [row('Total inductance', 'recip', 'H', names('L', N, function (i, k) { return pt(k, k); }), pt('Lt', 'Lt'))]; }
+  };
+  var DYN_KIND = { series: 'R', parallel: 'R', capser: 'C', cappar: 'C', indser: 'L', indpar: 'L' };
+  g.CALC_TOTALS = function (id, v) { return DYN_TOT[id] ? DYN_TOT[id](cnt(v || {}, DYN_KIND[id])) : (TOT[id] || []); };
 
   g.CALC_METERS = true;
   g.CALC_NET = function (id, v, r) {

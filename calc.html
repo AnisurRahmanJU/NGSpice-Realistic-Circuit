@@ -57,16 +57,7 @@
         </div>
         <!-- RIGHT: calculator -->
         <div class="calc-pane" aria-label="Calculator">
-          <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form>
-          <!-- "Add More": shown only for the resistor / capacitor / inductor series and parallel calculators -->
-          <div class="multi-bar" id="multiBar" hidden>
-            <div class="multi-info" id="multiInfo" role="status" aria-live="polite"></div>
-            <div class="multi-btns">
-              <button type="button" class="calc-btn add-more" id="addMoreBtn"><i class="fa-solid fa-plus"></i> Add More</button>
-              <button type="button" class="calc-btn secondary" id="removeLastBtn"><i class="fa-solid fa-minus"></i> Remove last</button>
-            </div>
-          </div>
-          <div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M. The simulator on the left is the full simulator: draw your own circuit, or keep Auto-update on and the sample circuit follows these values.</p></div>
+          <div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form id="inputForm" class="input-grid" autocomplete="off"></form><div class="dyn-bar" id="dynBar" hidden><div class="dyn-info"><i class="fa-solid fa-layer-group"></i> <span id="dynCount"></span></div><div class="dyn-actions"><button type="button" class="calc-btn add-more" id="addMoreBtn"><i class="fa-solid fa-plus"></i> <span id="addMoreLabel">Add more</span></button><button type="button" class="calc-btn secondary" id="removeLastBtn"><i class="fa-solid fa-minus"></i> Remove last</button></div></div><div class="form-actions"><button type="button" class="calc-btn primary" id="calculateBtn"><i class="fa-solid fa-calculator"></i> Calculate</button><button type="button" class="calc-btn secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button></div><p class="input-tip"><i class="fa-regular fa-lightbulb"></i> SI prefixes supported: k, M, m, u, n and p. Example: 4.7k, 100n, 2.2M. The simulator on the left is the full simulator: draw your own circuit, or keep Auto-update on and the sample circuit follows these values.</p></div>
           <div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="resultList" class="result-list" aria-live="polite"><div class="result-placeholder">Enter values and calculate to see results.</div></div></div>
           <details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div id="formulaList" class="formula-list"></div></details>
         </div>
