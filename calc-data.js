@@ -8,12 +8,82 @@
 (function (g) {
   var cats = [], L = [], cur = -1;
   function G(n, i) { cats.push({ n: n, i: i }); cur = cats.length - 1; }
+  function parseIns(ins) { return ins.split(';').map(function (s) { var a = s.split('~'); return { k: a[0], l: a[1], u: a[2], d: a[3] }; }); }
+  function parseOuts(outs) { return outs.map(function (s) { var a = s.split('~'); return { k: a[0], l: a[1], u: a[2], e: a[3], n: a[4] || '', s: a[5] || '' }; }); }
   function C(id, t, d, ins, outs) {
-    L.push({
-      id: id, t: t, d: d, cat: cur,
-      ins: ins.split(';').map(function (s) { var a = s.split('~'); return { k: a[0], l: a[1], u: a[2], d: a[3] }; }),
-      outs: outs.map(function (s) { var a = s.split('~'); return { k: a[0], l: a[1], u: a[2], e: a[3], n: a[4] || '', s: a[5] || '' }; })
-    });
+    var item = { id: id, t: t, d: d, cat: cur, ins: parseIns(ins), outs: parseOuts(outs) };
+    L.push(item);
+    if (MULTI[id]) multiInit(item, MULTI[id]);
+  }
+
+  /* ---------- "Add More" calculators ----------
+     Six calculators (resistor / capacitor / inductor, in series / in parallel) let the person add more parts of the same kind.
+       item.multi = { pre:'R', word:'resistor', mode:'series'|'parallel', unit, min, max, def, n }   n = parts shown now
+       item.setCount(N)   rebuilds item.ins (R1 … RN + the source input) and item.outs (formulas for N parts)
+     calc.js shows the "Add More" button; calc-sim.js draws N parts in the sample circuit (it counts R1, R2 … in the values). */
+  var ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+  function seq(N) { var a = [], i; for (i = 1; i <= N; i++) a.push(i); return a; }
+  function jn(N, f, sep) { return seq(N).map(f).join(sep); }
+  var MULTI = {
+    series: {
+      pre: 'R', word: 'resistor', mode: 'series', unit: 'Ω', tail: 'V~Source voltage~V~12', first: true,
+      defs: ['1k', '2.2k', '4.7k', '10k', '22k', '47k', '100k', '3.3k', '6.8k', '1.5k'],
+      lab: function (i) { return ORD[i - 1] + ' resistor'; },
+      outs: function (N) {
+        var o = ['Rt~Total resistance~Ω~' + jn(N, function (i) { return 'R' + i; }, '+'), 'I~Loop current~A~V/Rt'];
+        seq(N).forEach(function (i) { o.push('V' + i + '~Voltage across R' + i + '~V~I*R' + i + (i === N ? '~' + jn(N, function (j) { return 'V' + j; }, ' + ') + ' must equal the source voltage.' : '')); });
+        o.push('P~Total power~W~V*I'); return o;
+      }
+    },
+    parallel: {
+      pre: 'R', word: 'resistor', mode: 'parallel', unit: 'Ω', tail: 'V~Source voltage~V~12', first: true,
+      defs: ['1k', '2.2k', '4.7k', '10k', '22k', '47k', '100k', '3.3k', '6.8k', '1.5k'],
+      lab: function (i) { return ORD[i - 1] + ' resistor'; },
+      outs: function (N) {
+        var o = ['Rp~Equivalent resistance~Ω~1/(' + jn(N, function (i) { return '1/R' + i; }, '+') + ')'];
+        seq(N).forEach(function (i) { o.push('I' + i + '~Current in R' + i + '~A~V/R' + i); });
+        o.push('It~Total current~A~' + jn(N, function (i) { return 'I' + i; }, '+'), 'P~Total power~W~V*It'); return o;
+      }
+    },
+    capser: {
+      pre: 'C', word: 'capacitor', mode: 'series', unit: 'F', tail: 'V~Applied voltage~V~12',
+      defs: ['10u', '22u', '47u', '100u', '4.7u', '3.3u', '2.2u', '1u', '6.8u', '15u'],
+      lab: function (i) { return 'C' + i; },
+      outs: function (N) {
+        var o = ['Ct~Total capacitance~F~1/(' + jn(N, function (i) { return '1/C' + i; }, '+') + ')', 'Q~Charge on each capacitor~C~Ct*V'];
+        seq(N).forEach(function (i) { o.push('V' + i + '~Voltage across C' + i + '~V~Q/C' + i); }); return o;
+      }
+    },
+    cappar: {
+      pre: 'C', word: 'capacitor', mode: 'parallel', unit: 'F', tail: 'V~Applied voltage~V~12',
+      defs: ['10u', '22u', '47u', '100u', '4.7u', '3.3u', '2.2u', '1u', '6.8u', '15u'],
+      lab: function (i) { return 'C' + i; },
+      outs: function (N) { return ['Ct~Total capacitance~F~' + jn(N, function (i) { return 'C' + i; }, '+'), 'Q~Total charge~C~Ct*V', 'E~Stored energy~J~0.5*Ct*V^2']; }
+    },
+    indser: {
+      pre: 'L', word: 'inductor', mode: 'series', unit: 'H', tail: 'I~Current~A~2',
+      defs: ['10m', '22m', '47m', '100m', '4.7m', '33m', '15m', '68m', '5m', '3.3m'],
+      lab: function (i) { return 'L' + i; },
+      outs: function (N) { return ['Lt~Total inductance~H~' + jn(N, function (i) { return 'L' + i; }, '+'), 'E~Stored energy~J~0.5*Lt*I^2']; }
+    },
+    indpar: {
+      pre: 'L', word: 'inductor', mode: 'parallel', unit: 'H', tail: 'dI~Current change rate~A/s~1000',
+      defs: ['10m', '22m', '47m', '100m', '4.7m', '33m', '15m', '68m', '5m', '3.3m'],
+      lab: function (i) { return 'L' + i; },
+      outs: function (N) { return ['Lt~Total inductance~H~1/(' + jn(N, function (i) { return '1/L' + i; }, '+') + ')', 'V~Voltage across the group~V~Lt*dI~V = L × di/dt']; }
+    }
+  };
+  function multiInit(item, cfg) {
+    item.multi = { pre: cfg.pre, word: cfg.word, mode: cfg.mode, unit: cfg.unit, min: 2, max: 10, def: 3, n: 3 };
+    item.setCount = function (N) {
+      var m = item.multi; N = Math.round(Number(N)); if (!isFinite(N)) N = m.def;
+      N = Math.max(m.min, Math.min(m.max, N)); m.n = N;
+      var parts = seq(N).map(function (i) { return cfg.pre + i + '~' + cfg.lab(i) + '~' + cfg.unit + '~' + cfg.defs[i - 1]; });
+      item.ins = parseIns((cfg.first ? [cfg.tail].concat(parts) : parts.concat(cfg.tail)).join(';'));   /* source input first (resistors) or last (C, L) - as before */
+      item.outs = parseOuts(cfg.outs(N));
+      return N;
+    };
+    item.setCount(3);
   }
 
   /* ============================ 1. DC CIRCUITS (15) ============================ */

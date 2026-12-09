@@ -196,7 +196,7 @@
   function evalPart(p, env) { if (!p.e) return NaN; try { return evaluate(p.e, env); } catch (e) { return NaN; } }
   function totalsHtml(meters, vals, results) {
     if (typeof window.CALC_TOTALS !== 'function' || !state.active) return '';
-    var rows = window.CALC_TOTALS(state.active.id) || [], env = Object.assign({}, vals, results), out = [];
+    var rows = window.CALC_TOTALS(state.active.id, vals, results) || [], env = Object.assign({}, vals, results), out = [];
     rows.forEach(function (r) {
       var parts = typeof r.parts === 'function' ? r.parts(vals, results) : r.parts, u = r.u || '', tv = evalPart(r.tot, env), names, line1, line2, vs;
       if (!parts || !parts.length) return;
@@ -239,12 +239,46 @@
     if (e.key !== 'Enter' && e.key !== ' ') return;
     var c = e.target.closest && e.target.closest('.dmm-chip[data-dmm]'); if (c) { e.preventDefault(); focusDmm(c.getAttribute('data-dmm')); }
   });
+  /* ---------- input form + "Add More" ----------
+     Calculators with item.multi (resistor / capacitor / inductor, series or parallel) can hold 2 - 10 parts. item.setCount(N) (calc-data.js)
+     rebuilds item.ins / item.outs, and calc-sim.js draws N parts in the sample circuit. */
+  function renderInputs(item, keep, newKey) {
+    $('inputForm').innerHTML = item.ins.map(function (x) {
+      var val = (keep && keep[x.k] !== undefined) ? keep[x.k] : x.d;
+      return '<div class="field' + (x.k === newKey ? ' is-new' : '') + '"><label for="v_' + esc(x.k) + '">' + esc(x.l) + '</label><div class="field-control"><input id="v_' + esc(x.k) + '" name="' + esc(x.k) + '" type="text" inputmode="decimal" value="' + esc(val) + '" spellcheck="false" required><span>' + esc(x.u || '—') + '</span></div></div>';
+    }).join('');
+  }
+  function capWord(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+  function multiUi() {
+    var bar = $('multiBar'), it = state.active; if (!bar) return;
+    if (!it || !it.multi) { bar.hidden = true; return; }
+    var m = it.multi;
+    bar.hidden = false;
+    $('multiInfo').innerHTML = '<b>' + m.n + '</b> ' + esc(m.word) + 's in ' + esc(m.mode) + '<small>You can use ' + m.min + ' to ' + m.max + ' ' + esc(m.word) + 's. Each one is added to the circuit.</small>';
+    $('addMoreBtn').innerHTML = '<i class="fa-solid fa-plus"></i> Add More ' + esc(capWord(m.word));
+    $('addMoreBtn').disabled = m.n >= m.max;
+    $('addMoreBtn').title = m.n >= m.max ? 'Maximum of ' + m.max + ' ' + m.word + 's reached' : 'Add another ' + m.word + ' (' + m.mode + ') to the circuit';
+    $('removeLastBtn').disabled = m.n <= m.min;
+    $('removeLastBtn').title = m.n <= m.min ? 'At least ' + m.min + ' ' + m.word + 's are needed' : 'Remove ' + m.pre + m.n + ' from the circuit';
+  }
+  function changeCount(delta) {
+    var it = state.active; if (!it || !it.multi || !it.setCount) return;
+    var keep = {}, before = it.multi.n;
+    it.ins.forEach(function (x) { var el = $('v_' + x.k); if (el) keep[x.k] = el.value; });   /* what the person typed stays */
+    it.setCount(before + delta);
+    if (it.multi.n === before) { multiUi(); return; }
+    renderInputs(it, keep, delta > 0 ? it.multi.pre + it.multi.n : '');
+    multiUi();
+    calculate();                                       /* new results + the circuit in the simulator gets the extra part */
+    if (delta > 0) { var el = $('v_' + it.multi.pre + it.multi.n); if (el) { try { el.focus({ preventScroll: true }); el.select(); } catch (e) {} } }
+  }
   function openCalculator(id){
     var item=data.find(function(x){return x.id===id;});if(!item)return;
     state.active=item;
     $('activeCategory').textContent=(cats[item.cat]||{}).n||'Calculator';
     $('activeTitle').textContent=item.t;$('activeDesc').textContent=item.d;
-    $('inputForm').innerHTML=item.ins.map(function(x){return '<div class="field"><label for="v_'+esc(x.k)+'">'+esc(x.l)+'</label><div class="field-control"><input id="v_'+esc(x.k)+'" name="'+esc(x.k)+'" type="text" inputmode="decimal" value="'+esc(x.d)+'" spellcheck="false" required><span>'+esc(x.u||'—')+'</span></div></div>';}).join('');
+    if(item.setCount)item.setCount(item.multi?item.multi.def:3);   /* every time a calculator opens it starts with its normal 3 parts */
+    renderInputs(item,null);multiUi();
     $('resultList').innerHTML='<div class="result-placeholder">Change the input values and press Calculate.</div>';
     $('formulaList').innerHTML='';
     $('calculatorWorkspace').hidden=false;
@@ -279,8 +313,10 @@
   $('simOpen').addEventListener('click',openFull);
   $('simSync').addEventListener('change',function(){sim.sync=this.checked;if(sim.sync){sim.last='';if(sim.ready)sendCircuit();}else simStatus('Auto-update off — your circuit is kept','');});
   $('simReload').addEventListener('click',function(){sim.last='';if(sim.ready)sendCircuit();});
-  $('resetBtn').addEventListener('click',function(){if(!state.active)return;state.active.ins.forEach(function(x){$('v_'+x.k).value=x.d;});calculate();});
-  $('closeWorkspace').addEventListener('click',function(){$('calculatorWorkspace').hidden=true;state.active=null;});
+  $('resetBtn').addEventListener('click',function(){if(!state.active)return;if(state.active.multi){state.active.setCount(state.active.multi.def);renderInputs(state.active,null);multiUi();}else state.active.ins.forEach(function(x){$('v_'+x.k).value=x.d;});calculate();});
+  $('addMoreBtn').addEventListener('click',function(){changeCount(1);});
+  $('removeLastBtn').addEventListener('click',function(){changeCount(-1);});
+  $('closeWorkspace').addEventListener('click',function(){$('calculatorWorkspace').hidden=true;state.active=null;multiUi();});
   $('inputForm').addEventListener('submit',function(e){e.preventDefault();calculate();});
   var liveTimer;
   $('inputForm').addEventListener('input',function(e){if(e.target.matches('input')){e.target.removeAttribute('aria-invalid');clearTimeout(liveTimer);liveTimer=setTimeout(function(){calculate(true);},450);}});

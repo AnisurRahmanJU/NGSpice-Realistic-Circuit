@@ -217,3 +217,18 @@
 .sim-frame iframe{overflow:auto}
 @media(max-width:1000px){.sim-pane{height:max(640px,80vh);max-height:none}}
 @media(max-width:600px){.sim-pane{height:max(600px,85vh);max-height:none}}
+
+/* "Add More" bar: add / remove resistors, capacitors or inductors in the series and parallel calculators */
+.multi-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:11px 12px;border:1px dashed var(--accent);border-radius:9px;background:var(--accent-t)}
+.multi-bar[hidden]{display:none}
+.multi-info{font-size:12.5px;color:var(--ink);line-height:1.45}
+.multi-info b{color:var(--accent);font-size:15px}
+.multi-info small{display:block;color:var(--mut);font-size:11px}
+.multi-btns{display:flex;gap:8px;flex-wrap:wrap}
+.calc-btn.add-more{background:var(--accent);border-color:var(--accent);color:#fff}
+.calc-btn.add-more:hover:not(:disabled){filter:brightness(1.08)}
+.multi-btns .calc-btn{padding:8px 12px;font-size:12.5px}
+.multi-btns .calc-btn:disabled{opacity:.45;cursor:not-allowed}
+.field.is-new{animation:fieldIn .9s ease-out}
+@keyframes fieldIn{from{background:var(--accent-t);box-shadow:0 0 0 3px var(--accent-t)}to{background:transparent;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.field.is-new{animation:none}}
