@@ -32,7 +32,7 @@
 @media(max-width:700px),(pointer:coarse){
 .status{gap:8px;padding:3px 8px;flex-wrap:nowrap;white-space:nowrap}
 .status #sCoord,.status .sp{display:none}
-.status #sHint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.status #sView{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .status #sCount{flex:none}
 .status #bCalc{height:30px}
 }
@@ -133,7 +133,7 @@
         <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gp)"/><rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gp2)"/>
         <g id="scene"></g><g id="over"></g>
       </svg>
-      <div class="status"><span id="sCoord">x 0 · y 0</span><span id="sHint">Select tool</span><span class="sp"></span><span id="sCount"></span><button id="bCalc" type="button" title="Calculate this circuit" style="font:700 12px system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 10px;cursor:pointer;pointer-events:auto;white-space:nowrap;flex:none"><i class="fa-solid fa-calculator" aria-hidden="true"></i> Calculate</button></div>
+      <div class="status"><span id="sCoord">x 0 · y 0</span><span id="sView">Schematic View</span><span id="sHint" hidden></span><span class="sp"></span><span id="sCount"></span><button id="bCalc" type="button" title="Calculate this circuit" style="font:700 12px system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 10px;cursor:pointer;pointer-events:auto;white-space:nowrap;flex:none"><i class="fa-solid fa-calculator" aria-hidden="true"></i> Calculate</button></div>
     </div>
     <div class="vsplit" id="split" title="Drag to resize · double-click to minimize"></div>
     <div class="dock">
@@ -221,7 +221,7 @@
 </footer>
 
 <script src="seg7.js?v=cs3"></script>
-<script src="realistic-com.js?v=bulb5"></script>
+<script src="realistic-com.js?v=view1"></script>
 <script src="relay-examples.js?v=cs6"></script>
 <script src="wire.js?v=wirefix4"></script>
 <script src="ngspice.js?v=wirefix4"></script>

@@ -504,8 +504,8 @@
     try { if (typeof buildPalette === 'function') buildPalette(document.getElementById('psearch').value); } catch (e) {}
     try { if (typeof draw === 'function') draw(); } catch (e) {}
     try { if (typeof inspect === 'function') inspect(); } catch (e) {}
-    const h = document.getElementById('sHint');
-    if (h) h.textContent = RC.on ? 'Realistic view — real component bodies (same pins & wiring)' : 'Schematic view';
+    const h = document.getElementById('sView');
+    if (h) h.textContent = RC.on ? 'Realistic View' : 'Schematic View';
   }
   RC.set = function (on) {
     RC.on = !!on;
