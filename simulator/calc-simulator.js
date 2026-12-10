@@ -118,7 +118,7 @@ function show(i) {
 function open() {
   if (!win) {
     document.head.insertAdjacentHTML('beforeend', '<style>' + CSS + '</style>');
-    document.body.insertAdjacentHTML('beforeend', '<div id="cw" role="dialog" aria-label="Circuit calculator"><header><span>Circuit calculator</span><button data-a="re">Recalculate</button><button data-a="x" aria-label="Close">✕</button></header><div class="m"><nav></nav><main></main></div></div>');
+    document.body.insertAdjacentHTML('beforeend', '<div id="cw" role="dialog" aria-label="Circuit calculator"><header><span>Circuit calculator</span><button data-a="re">Reset</button><button data-a="x" aria-label="Close">✕</button></header><div class="m"><nav></nav><main></main></div></div>');
     win = $('#cw');
     win.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') win.hidden = true; else if (b.dataset.a === 're') open(); else if (b.dataset.i) show(+b.dataset.i); };
     const h = $('header', win);
