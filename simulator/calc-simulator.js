@@ -110,7 +110,7 @@ function match(net) {
     return Math.sqrt(sum / time);
   };
   rows.forEach((r) => { const i = irms(E.find((e) => e.n === r[0])); r.splice(3, 0, isFinite(i) ? si(i) + 'A' : '—'); });
-  out.filter((o) => o.id === 'rms').forEach((o) => { const v = Vs.find((s) => s.n === o.names), r = v && R.find((r) => [r.a, r.b].sort().join() === [v.a, v.b].sort().join()); if (r) o.load = r.v; });
+  out.filter((o) => o.id === 'rms').forEach((o) => { const v = Vs.find((s) => s.n === o.names), r = v && R.find((r) => [r.a, r.b].sort().join() === [v.a, v.b].sort().join()); if (r) o.load = r.v; else if (v) { const i = irms(v); if (isFinite(i) && i > 1e-15) o.zeq = Math.abs(v.v) / Math.SQRT2 / i; } });
   return { out, rows, sine, ok: !!(S && S.op) };
 }
 
@@ -147,7 +147,12 @@ function addRms(o, it, sine) {
   if (id === 'hwr' || id === 'fwr') it.outs = [...it.outs, row('Irms', 'RMS load current', 'Vor/RL')];
   else if (id === 'fwrc') it.outs = [...it.outs, row('Irms', 'RMS load current (approx.)', 'Vdc/RL')];
   else if (sine && /^r[cl](lp|hp)$/.test(id)) it.outs = [...it.outs, row('Irms', 'RMS current', 'Vin/sqrt(2)/sqrt(R^2+(' + (id[1] === 'c' ? '1/(2*PI*f*C)' : '2*PI*f*L') + ')^2)')];
-  else if (id === 'rms' && o.load) it.outs = [...it.outs, row('Irms', 'RMS current in the load', 'Vrms/' + o.load), row('Ipk', 'Peak current in the load', 'Vp/' + o.load)];
+  else if (id === 'rms' && (o.load || o.zeq)) {
+    /* RMS current right after RMS voltage; Z is the load resistor, or the impedance the source sees in the simulation */
+    const z = o.load || +o.zeq.toPrecision(6), at = it.outs.findIndex((q) => q.k === 'Vrms') + 1;
+    const irow = { ...row('Irms', 'RMS current', 'Vrms/' + z), s: 'Vrms/Z, Z = ' + si(z) + 'Ω', n: o.load ? 'through the load resistor' : 'from the source, time-domain run' };
+    it.outs = [...it.outs.slice(0, at), irow, ...it.outs.slice(at), { ...row('Ipk', 'Peak current', 'Irms*sqrt(2)'), s: 'Irms*sqrt(2)' }];
+  }
   else {
     const rmsIn = /^(zrl|zrc|zrlc|prlc|xc|xfmr)$/.test(id), low = (t) => t[0].toLowerCase() + t.slice(1);
     const peak = sine && !rmsIn;
