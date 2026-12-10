@@ -942,7 +942,8 @@ TOPICS.push({topic:'Waveform Sources (Triangle, Sawtooth, Noise)',items:[
  net:exNet(['* Noisy sine + RC filter','VS a 0 SIN(0 1 1k)','VN in a NOISE(0 0.3 200k 3)','R1 in out 470','C1 out 0 100n','.tran 5u 4m'])}]});
 /* ---- topic 1: Simple Circuit Examples (LED / Bulb / Fan on DC and AC sources, each with an Ammeter and a Voltmeter) ----
    LED model: red, Vf ≈ 1.8 V at 10 mA (same table as live-effects.js).  Bulb = RBULBn, Fan = RFANn (resistive loads, shown live).
-   Ammeter = VAMn (0 V series source, reads current pin 1 -> 2), Voltmeter = RVMn (10 MΩ across the part, reads v(pin1) - v(pin2)).
+   DC examples: Ammeter = VAMn (0 V series source, reads current pin 1 -> 2), Voltmeter = RVMn (10 MΩ across the part, reads v(pin1) - v(pin2)).
+   AC examples: Digital Multimeter (dmm.js) instead: VDMMAAn = DMM on A~ (AC amps, in series, true-RMS), RDMMAVn = DMM on V~ (AC volts, across the part, true-RMS).
    AC examples carry a .tran so the lamp / LED / fan visibly blink or pulse while Run is on. The LED lights only while it is
    forward-biased (positive half-cycle) and is dark while reverse-biased (negative half-cycle) - no Flip button needed. */
 {const LEDM='.model RED_LED D(Is=7.58e-18 N=2)';
@@ -950,20 +951,20 @@ const AC45='SIN(0 4.5 50)',TR='.tran 0.2m 80m';
 TOPICS.unshift({topic:'Simple Circuit Examples',items:[
 {n:0,title:'LED in DC source',desc:'4.5 V battery -> ammeter -> 330 Ω resistor -> red LED. Forward-biased, so the LED stays ON. The ammeter reads about 8.2 mA and the voltmeter across the LED reads about 1.8 V. Flip the LED (or the battery) and it goes OFF.',
  net:exNet(['* LED in DC source','V1 1 0 DC 4.5','VAM1 1 2 DC 0','R1 2 a 330','D1 a 0 RED_LED','RVM1 a 0 10meg',LEDM,'.op','.dc V1 0 4.5 0.1'])},
-{n:0,title:'LED in AC source',desc:'4.5 V peak, 50 Hz AC source with an ammeter and a voltmeter across the LED. The LED is forward-biased on the positive half-cycle (ON, about 1.8 V) and reverse-biased on the negative half-cycle (OFF), so it blinks. No Flip is needed.',
- net:exNet(['* LED in AC source','V1 in 0 '+AC45,'VAM1 in 2 DC 0','R1 2 a 330','D1 a 0 RED_LED','RVM1 a 0 10meg',LEDM,TR])},
+{n:0,title:'LED in AC source',desc:'4.5 V peak (3.18 V RMS), 50 Hz AC source. DMM1 on A~ (AC amps) is in series and DMM2 on V~ (AC volts) is across the LED; both show the true-RMS value in the top row of the LCD. The LED is forward-biased on the positive half-cycle (ON, about 1.8 V) and reverse-biased on the negative half-cycle (OFF), so it blinks. The current flows only in half-cycles, so DMM1 reads about 3 mA RMS and DMM2 about 2.4 V RMS (the AC part of the wave). No Flip is needed.',
+ net:exNet(['* LED in AC source','V1 in 0 '+AC45,'VDMMAA1 in 2 DC 0','R1 2 a 330','D1 a 0 RED_LED','RDMMAV1 a 0 10meg',LEDM,TR])},
 {n:0,title:'Bulb in DC source',desc:'4.5 V battery -> ammeter -> 30 Ω bulb (4.5 V, 0.15 A, about 0.68 W). Steady DC voltage, so the bulb glows at constant full brightness; the ammeter reads 0.15 A and the voltmeter 4.5 V.',
  net:exNet(['* Bulb in DC source','V1 1 0 DC 4.5','VAM1 1 2 DC 0','RBULB1 2 0 30','RVM1 2 0 10meg','.op','.dc V1 0 4.5 0.5'])},
-{n:0,title:'Bulb in AC source',desc:'4.5 V peak, 50 Hz AC -> ammeter -> 30 Ω bulb, voltmeter across the bulb. Brightness follows v², so the bulb pulses on both half-cycles (twice per cycle) while the meters swing positive and negative.',
- net:exNet(['* Bulb in AC source','V1 in 0 '+AC45,'VAM1 in 2 DC 0','RBULB1 2 0 30','RVM1 2 0 10meg',TR])},
+{n:0,title:'Bulb in AC source',desc:'4.5 V peak, 50 Hz AC -> DMM1 on A~ (AC amps, in series) -> 30 Ω bulb, DMM2 on V~ (AC volts) across the bulb. Brightness follows v², so the bulb pulses on both half-cycles (twice per cycle) while the digits swing positive and negative. The RMS row reads Vrms = 4.5 / √2 = 3.18 V and Irms = 3.18 V / 30 Ω = 106 mA.',
+ net:exNet(['* Bulb in AC source','V1 in 0 '+AC45,'VDMMAA1 in 2 DC 0','RBULB1 2 0 30','RDMMAV1 2 0 10meg',TR])},
 {n:0,title:'Fan in DC source',desc:'4.5 V battery -> ammeter -> 120 Ω fan winding. Constant DC voltage, so the fan spins at a constant speed, clockwise; the ammeter reads about 37.5 mA and the voltmeter 4.5 V. Flip the battery (or the fan): the polarity reverses and the fan spins anticlockwise.',
  net:exNet(['* Fan in DC source','V1 1 0 DC 4.5','VAM1 1 2 DC 0','RFAN1 2 0 120','RVM1 2 0 10meg','.op','.dc V1 0 4.5 0.5'])},
-{n:0,title:'Fan in AC source',desc:'4.5 V peak, 50 Hz AC -> ammeter -> 120 Ω fan winding, voltmeter across the fan. This is a DC fan, so it follows the changing polarity: clockwise on the positive half-cycle, anticlockwise on the negative half-cycle, speed rising and falling with the voltage. Flipped or not, it moves in both directions.',
- net:exNet(['* Fan in AC source','V1 in 0 '+AC45,'VAM1 in 2 DC 0','RFAN1 2 0 120','RVM1 2 0 10meg',TR])},
+{n:0,title:'Fan in AC source',desc:'4.5 V peak, 50 Hz AC -> DMM1 on A~ (AC amps, in series) -> 120 Ω fan winding, DMM2 on V~ (AC volts) across the fan. The RMS row reads Vrms = 3.18 V and Irms = 3.18 V / 120 Ω = 26.5 mA. This is a DC fan, so it follows the changing polarity: clockwise on the positive half-cycle, anticlockwise on the negative half-cycle, speed rising and falling with the voltage. Flipped or not, it moves in both directions.',
+ net:exNet(['* Fan in AC source','V1 in 0 '+AC45,'VDMMAA1 in 2 DC 0','RFAN1 2 0 120','RDMMAV1 2 0 10meg',TR])},
 {n:0,title:'Fan, LED, Bulb in DC source',desc:'4.5 V DC battery feeds a 30 Ω Bulb, a 120 Ω Fan and an LED (with a 330 Ω resistor) in parallel. The fan spins clockwise (flip the battery and it spins anticlockwise). The voltmeter reads the 4.5 V supply and the ammeter the total current (about 0.2 A: bulb 0.15 A, fan 0.04 A, LED 8 mA). All three stay on steadily.',
  net:exNet(['* Fan, LED, Bulb in DC source','V1 1 0 DC 4.5','RVM1 1 0 10meg','VAM1 1 2 DC 0','RBULB1 2 0 30','RFAN1 2 0 120','R1 2 a 330','D1 a 0 RED_LED',LEDM,'.op','.dc V1 0 4.5 0.5'])},
-{n:0,title:'Fan, LED, Bulb in AC source',desc:'4.5 V peak, 50 Hz AC feeds a 30 Ω Bulb, a 120 Ω Fan and an LED (with a 330 Ω resistor) in parallel. The voltmeter reads the supply and the ammeter the total current. The Bulb pulses with |v|; the Fan runs both ways (clockwise / anticlockwise, it is a DC fan); the LED blinks, ON only on the positive half-cycle.',
- net:exNet(['* Fan, LED, Bulb in AC source','V1 in 0 '+AC45,'RVM1 in 0 10meg','VAM1 in 2 DC 0','RBULB1 2 0 30','RFAN1 2 0 120','R1 2 a 330','D1 a 0 RED_LED',LEDM,TR])}
+{n:0,title:'Fan, LED, Bulb in AC source',desc:'4.5 V peak, 50 Hz AC feeds a 30 Ω Bulb, a 120 Ω Fan and an LED (with a 330 Ω resistor) in parallel. DMM2 on V~ (AC volts) reads the supply, 3.18 V RMS, and DMM1 on A~ (AC amps) the total current, about 135 mA RMS (bulb 106 mA + fan 26.5 mA + LED). The Bulb pulses with |v|; the Fan runs both ways (clockwise / anticlockwise, it is a DC fan); the LED blinks, ON only on the positive half-cycle.',
+ net:exNet(['* Fan, LED, Bulb in AC source','V1 in 0 '+AC45,'RDMMAV1 in 0 10meg','VDMMAA1 in 2 DC 0','RBULB1 2 0 30','RFAN1 2 0 120','R1 2 a 330','D1 a 0 RED_LED',LEDM,TR])}
 ]})}
 
 const S={M:newModel(),P:null,sel:new Set(),selW:null,selNet:null,tool:'select',armed:null,armV:null,gr:0,gm:0,hist:[],fut:[],vb:{x:-100,y:-60,w:1000,h:600},mouse:{x:0,y:0,gx:0,gy:0,in:false},wire:null,drag:null,pan:null,sig:'',touched:false,pickTab:false,desc:'',lastKey:'',lastT:0};
