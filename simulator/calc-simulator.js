@@ -1,140 +1,136 @@
-/* calc-simulator.js: "Calculate" button + floating results window. Load after ngspice.js (uses parse, runSim, srcv, wave). */
-(function () {
-  'use strict';
-  const $ = (s) => document.querySelector(s);
-  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  function si(v, u) {
-    if (v == null || !isFinite(v)) return '—';
-    if (Math.abs(v) < 1e-15) return '0 ' + u;
-    const P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
-    const p = P.find((q) => Math.abs(v) >= q[0] * 0.9999) || P[P.length - 1];
-    return +(v / p[0]).toPrecision(4) + ' ' + p[1] + u;
-  }
-  const V = (x, i) => (i == null || i < 0 ? 0 : x[i]);
-  const table = (title, head, rows) => rows.length ? '<h4>' + title + '</h4><div class="tw"><table><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr>' +
-    rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table></div>' : '';
+/* calc-simulator.js : Calculate button. Reads the circuit, picks the matching calculators from ../calc-data.js
+   (chosen by the components and how they are connected) and shows them like calc.html in a floating window. */
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const PX = { G: 1e9, M: 1e6, k: 1e3, K: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12 };
+const val = (s) => { const m = /^\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*(meg|[GMkKmuµnp])?/.exec(s); return m ? +m[1] * (m[2] === 'meg' ? 1e6 : PX[m[2]] || 1) : NaN; };
+const si = (v) => { if (typeof v === 'string') return v; if (!isFinite(v)) return '—'; if (Math.abs(v) < 1e-13) return '0';
+  for (const [f, p] of [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']]) if (Math.abs(v) >= f * .9999) return +(v / f).toPrecision(5) + (p && ' ' + p);
+  return v.toExponential(3); };
+const E12 = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2, 10];
+const e12 = (x, up) => { const p = 10 ** Math.floor(Math.log10(x)), l = up ? E12 : [...E12].reverse(); return +(l.find((a) => up ? a * p >= x * .999 : a * p <= x * 1.001) * p).toPrecision(3); };
+const LIB = { sqrt: Math.sqrt, exp: Math.exp, ln: Math.log, log10: Math.log10, sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2, abs: Math.abs, min: Math.min, max: Math.max, deg: (x) => x * 180 / Math.PI, e12: (x) => e12(x, 1), e12dn: (x) => e12(x, 0), PI: Math.PI, eps0: 8.854e-12, mu0: 4e-7 * Math.PI, Vt: .02585 };
+const run = (expr, v) => { const a = { ...LIB, ...v }; try { return Function(...Object.keys(a), 'return (' + expr.replace(/\^/g, '**') + ')')(...Object.values(a)); } catch (e) { return NaN; } };
 
-  /* voltage, current and power of one device for one solution x (same equations as the solver) */
-  function eval1(d, x, on, t) {
-    let v = V(x, d.a) - V(x, d.b), i = 0, p = null, note = '';
-    if (d.t === 'R') { i = v * d.g; note = 'R = ' + si(1 / d.g, 'Ω'); }
-    else if (d.t === 'S') { i = v / (on ? d.ron : d.roff); note = on ? 'closed' : 'open'; }
-    else if (d.t === 'L' || d.t === 'V' || d.t === 'E') i = x[d.k];
-    else if (d.t === 'G') i = d.g * (V(x, d.c) - V(x, d.cb));
-    else if (d.t === 'I') i = t != null && d.s.w ? wave(d.s.w, t, {}) : srcv(d, 'dc', { sc: 1 });
-    else if (d.t === 'D') {
-      const vt = 0.02585 * d.nf; i = d.is * (Math.exp(Math.min(v / vt, 80)) - 1);
-      if (d.bv) i -= d.ibv * Math.exp(Math.min(-(v + d.bv) / vt, 80));
-      note = i > 1e-5 ? 'conducting' : i < -1e-5 ? 'breakdown' : 'off';
-    } else if (d.t === 'Q') {
-      const s = d.sg, be = s * (V(x, d.bb) - V(x, d.e)), bc = s * (V(x, d.bb) - V(x, d.c));
-      const f = d.is * (Math.exp(Math.min(be / 0.02585, 80)) - 1), r = d.is * (Math.exp(Math.min(bc / 0.02585, 80)) - 1);
-      const ib = s * (f / d.bf + r / d.br); i = s * (f - r * (1 + 1 / d.br)); v = V(x, d.c) - V(x, d.e);
-      p = v * i + (V(x, d.bb) - V(x, d.e)) * ib;
-      note = (be < 0.4 ? 'cut-off' : bc > 0.4 ? 'saturation' : 'active') + ', Ib = ' + si(ib, 'A') + ', Vbe = ' + si(s * be, 'V');
-    } else if (d.t === 'M') {
-      const s = d.sg; let nd = V(x, d.d), ns = V(x, d.s), k = 1;
-      if (s * (nd - ns) < 0) { [nd, ns] = [ns, nd]; k = -1; }
-      const ov = s * (V(x, d.g) - ns) - d.vto, ds = s * (nd - ns);
-      const id = ov <= 0 ? 0 : d.beta * (ds < ov ? ov * ds - ds * ds / 2 : ov * ov / 2) * (1 + d.lam * ds);
-      v = V(x, d.d) - V(x, d.s); i = k * s * id; note = ov <= 0 ? 'cut-off' : ds < ov ? 'triode' : 'saturation';
-    }
-    return { v: v, i: i, p: p == null ? v * i : p, note: note };
-  }
+/* circuit -> list of {id, vals, names, n} */
+function match(net) {
+  /* switches are calculated as ON */
+  net = net.replace(/^(\s*R(?:SW|PB)\S*\s+\S+\s+\S+\s+)\S+/gim, '$11m');
+  const P = parse(net); let S = null; try { S = runSim(P); } catch (e) {}
+  const V = (n) => { const i = S && S.op && S.C.idx[n]; return i == null || i === false ? 0 : S.op.x[i] || 0; };
+  const par = {}, f = (a) => par[a] && par[a] !== a ? f(par[a]) : a;
+  P.els.forEach((e) => { if (/^(RSW|RPB|RWIRE|RFUSE|VAM)/i.test(e.n)) { const a = f(e.pins[0]), b = f(e.pins[1]); if (a !== b) a === '0' ? par[b] = a : par[a] = b; } });
+  const E = P.els.filter((e) => !/^(RSW|RPB|RWIRE|RFUSE|VAM|RVM|VDMM)/i.test(e.n)).map((e) => {
+    const p = e.pins.map(f), o = { n: e.n, k: e.k, p, a: p[0], b: p[1], s: String(e.val), v: num(e.val) };
+    if (e.k === 'V') { const m = /(sin|pulse)\s*\(([^)]*)\)/i.exec(o.s), q = m ? m[2].trim().split(/[\s,]+/).map(num) : [];
+      if (m && /sin/i.test(m[1])) { o.amp = q[1]; o.f = q[2]; o.v = q[1]; } else if (m) { o.v = q[1]; o.f = q[6] ? 1 / q[6] : 0; } else o.v = num(o.s.replace(/^\s*dc\s*/i, '')); }
+    return o; });
+  const of = (k) => E.filter((e) => e.k === k), R = of('R'), C = of('C'), L = of('L'), D = of('D'), Q = of('Q'), Vs = of('V');
+  const out = [], add = (id, vals, els, n) => { const key = id + els.map((e) => e.n); if (out.length < 60 && !out.some((o) => o.key === key)) out.push({ key, id, vals, n, names: els.map((e) => e.n).join(', ') }); };
+  const on = (n) => E.filter((e) => e.p.includes(n)), oth = (e, n) => e.a === n ? e.b : e.a;
+  const across = (a, b) => { const s = Vs.find((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)); return Math.abs(s ? s.v : V(a) - V(b)) || NaN; };
+  /* series and parallel groups */
+  [[R, 'series', 'parallel', 'R'], [C, 'capser', 'cappar', 'C'], [L, 'indser', 'indpar', 'L']].forEach(([list, sid, pid, X]) => {
+    const used = new Set(), keys = (els) => Object.fromEntries(els.map((e, i) => [X + (i + 1), e.v]));
+    list.forEach((e) => { if (used.has(e)) return; const ch = [e]; used.add(e); const ends = [e.a, e.b];
+      [0, 1].forEach((i) => { for (;;) { const l = on(ends[i]), nx = l.length === 2 && ends[i] !== '0' && l.find((q) => !ch.includes(q)); if (!nx || nx.k !== X) break; used.add(nx); i ? ch.push(nx) : ch.unshift(nx); ends[i] = oth(nx, ends[i]); } });
+      if (ch.length < 2 || ch.length > 10) return;
+      const vt = across(...ends); add(sid, { V: vt, ...keys(ch) }, ch, ch.length);
+      if (ch.length === 2) { const c = ch[1].a === '0' || ch[1].b === '0' ? ch : [ch[1], ch[0]]; if (X === 'R') add('divider', { Vin: vt, R1: c[0].v, R2: c[1].v }, c); if (X === 'C') add('capdiv', { Vin: vt, C1: c[0].v, C2: c[1].v }, c); } });
+    const g = {}; list.forEach((e) => (g[[e.a, e.b].sort()] ||= []).push(e));
+    Object.values(g).forEach((l) => { if (l.length > 1 && l.length <= 10) add(pid, { V: across(l[0].a, l[0].b), ...keys(l) }, l, l.length); });
+  });
+  R.forEach((r) => { const v = across(r.a, r.b); if (v) add('ohm', { V: v, R: r.v }, [r]); });
+  /* sources */
+  Vs.forEach((s) => {
+    const amp = Math.abs(s.v), rms = s.amp ? amp / Math.SQRT2 : amp;
+    if (s.f) { add('rms', { Vp: amp }, [s]); add('freqper', { f: s.f }, [s]); C.forEach((c) => add('xc', { f: s.f, C: c.v, V: rms }, [s, c])); }
+  });
+  /* R with C or L: filters, charging, impedance */
+  R.forEach((r) => [...C, ...L].forEach((x) => {
+    const m = [r.a, r.b].find((n) => n !== '0' && (x.a === n || x.b === n)); if (!m) return;
+    const s = Vs.find((s) => s.a === oth(r, m) || s.a === oth(x, m)); if (!s) return;
+    const low = s.a === oth(r, m), K = x.k, base = { R: r.v, [K]: x.v }, f0 = s.f || undefined, amp = Math.abs(s.v);
+    add((K === 'C' ? 'rc' : 'rl') + ((K === 'C') === low ? 'lp' : 'hp'), { ...base, f: f0, Vin: amp }, [r, x]);
+    if (K === 'C' && low && !s.amp) { add('rcchg', { ...base, Vs: amp }, [r, x]); add('rcdelay', { ...base, Vs: amp }, [r, x]); }
+    if (s.f) add(K === 'C' ? 'zrc' : 'zrl', { ...base, f: s.f, V: s.amp ? amp / Math.SQRT2 : amp }, [r, x]);
+  }));
+  L.forEach((l) => C.forEach((c) => { add('lclp', { L: l.v, C: c.v, RL: R[0] && R[0].v }, [l, c]); R.forEach((r) => { const s = Vs.find((s) => s.f), q = { R: r.v, L: l.v, C: c.v }; if (s) add('zrlc', { ...q, f: s.f, V: s.amp ? s.amp / Math.SQRT2 : s.v }, [r, l, c]); add('rlcbp', q, [r, l, c]); }); }));
+  /* diodes */
+  const dc = Vs[0], load = R[0];
+  D.forEach((d) => {
+    const zen = new RegExp('\\.model\\s+' + d.s.trim().split(/\s+/)[0] + '\\b.*\\bbv\\s*=\\s*([\\d.]+)', 'i').exec(net);
+    const r = R.find((r) => [r.a, r.b].some((n) => n !== '0' && d.p.includes(n)));
+    if (zen && dc) add('zener', { Vin: Math.abs(dc.v), Vz: +zen[1], Rs: r && r.v }, [d]);
+    else if (/led|red|green|blue|white|yellow/i.test(d.s) && dc) add('led', { Vs: Math.abs(dc.v), Vf: Math.abs(V(d.a) - V(d.b)) || undefined }, [d]);
+  });
+  const ac = Vs.find((s) => s.amp);
+  if (ac && D.length && load) { const full = D.length >= 4; add(full ? 'fwr' : 'hwr', { Vrms: ac.amp / Math.SQRT2, RL: load.v, f: ac.f }, D); C.forEach((c) => add('fwrc', { Vp: ac.amp - (full ? 1.4 : .7), RL: load.v, C: c.v, f: ac.f }, [c, load])); }
+  /* transistors */
+  const rAt = (n, m) => R.find((r) => r.p.includes(n) && (m === undefined || r.p.includes(m)));
+  const vcc = Vs.find((s) => !s.f && s.b === '0'), Vc = vcc && vcc.v, top = vcc && vcc.a;
+  Q.forEach((q) => { const [c, b, e] = q.p, rc = rAt(c, top), re = rAt(e, '0'), r1 = rAt(b, top), r2 = rAt(b, '0');
+    if (r1 && r2 && rc && re) add('bjtvd', { Vcc: Vc, R1: r1.v, R2: r2.v, Rc: rc.v, Re: re.v }, [q, r1, r2, rc, re]);
+    else if (r1 && rc) add('bjtfix', { Vcc: Vc, Rb: r1.v, Rc: rc.v }, [q, r1, rc]);
+    if (re && c === top) add('ef', { Vb: V(b), Re: re.v }, [q, re]);
+    const ic = rc && Math.abs(Vc - V(c)) / rc.v; if (ic) { add('ce', { Ic: ic, Rc: rc.v }, [q, rc]); add('bjtsw', { Ic: ic }, [q]); } });
+  of('M').forEach((m) => { const rd = rAt(m.p[0], top); if (rd) add('nmos', { Vdd: Vc, Rd: rd.v, Vgs: V(m.p[1]) - V(m.p[2]) }, [m, rd]); });
+  /* op-amp, 555, transformer */
+  of('E').filter((e) => Math.abs(e.v) >= 1e3).forEach((o) => { const [y, , ip, im] = o.p, rf = rAt(im, y), ri = R.find((r) => r !== rf && r.p.includes(im)); if (!rf || !ri) return;
+    const x = oth(ri, im); if (x === '0') add('noninv', { Vin: V(ip), R1: ri.v, Rf: rf.v }, [ri, rf]); else add('inv', { Vin: across(x, '0'), Rin: ri.v, Rf: rf.v }, [ri, rf]); });
+  of('X').forEach((x) => {
+    if (/555/.test(x.s) && x.p.length === 8) { const [, , , , , th, dis, v] = x.p, r1 = rAt(dis, v), r2 = rAt(dis, th), c = C.find((c) => c.p.includes(th));
+      if (r1 && r2 && c) add('t555a', { R1: r1.v, R2: r2.v, C: c.v }, [r1, r2, c]); else { const r = rAt(th, v), c2 = c; if (r && c2) add('t555m', { R: r.v, C: c2.v, Vcc: across(v, '0') }, [r, c2]); } }
+    const t = /XFMR_(?:CT_)?(\d+)TO(\d+)/i.exec(x.s); if (t) add('xfmr', { Vp: ac && ac.amp / Math.SQRT2, Np: +t[1], Ns: +t[2] }, [x]); });
+  const rows = E.filter((e) => 'RCLDVI'.includes(e.k)).map((e) => { const v = V(e.a) - V(e.b), i = e.k === 'R' ? v / e.v : null; return [e.n, si(v) + 'V', i == null ? '—' : si(i) + 'A', i == null ? '—' : si(v * i) + 'W']; });
+  return { out, rows, ok: !!(S && S.op) };
+}
 
-  function report() {
-    const text = $('#src').value, M = parse(text);
-    if (M.errs.length) return '<p>Netlist error, line ' + (M.errs[0].n + 1) + ': ' + esc(M.errs[0].m) + '</p>';
-    if (!M.els.length) return '<p>The circuit is empty. Build or load a circuit first.</p>';
-    /* a time-varying source without .tran: simulate 10 cycles automatically */
-    const per = M.els.map((e) => {
-      const m = /\b(sin|tri|saw|pulse)\s*\(([^)]*)\)/i.exec(e.val || ''); if (!m) return 0;
-      const a = m[2].trim().split(/[\s,]+/).map(num); return m[1].toLowerCase() === 'pulse' ? a[6] || 0 : a[2] > 0 ? 1 / a[2] : 0;
-    }).filter((p) => p > 0);
-    if (per.length && !M.dirs.some((d) => /^\.tran/i.test(d))) M.dirs.push('.tran ' + Math.max(...per) / 500 + ' ' + Math.max(...per) * 10 + ' uic');
-    if (!per.length && !M.dirs.some((d) => /^\.tran/i.test(d))) {
-      const val = (re) => M.els.filter((e) => re.test(e.k)).map((e) => num(String(e.val).split(/\s+/)[0])).filter((v) => v > 0);
-      const r = Math.max(1000, ...val(/^R$/).filter((v) => v < 1e8)), c = val(/^C$/), l = val(/^L$/);
-      const tau = c.length ? r * Math.max(...c) : l.length ? Math.max(...l) / 100 : 0;
-      if (tau) M.dirs.push('.tran ' + tau / 200 + ' ' + tau * 10 + ' uic');
-    }
-    const R = runSim(M);
-    if (!R || !R.op || (R.errs && R.errs.length)) return '<p>Cannot calculate: ' + esc((R && R.errs && R.errs[0]) || 'no solution') + '</p>';
-    const C = R.C, x = R.op.x, sws = C.sws || [];
-    const devs = C.devs.filter((d) => d.t !== 'K' && d.t !== 'T' && !/^vdmm/i.test(d.nm));
-    const op = devs.map((d) => Object.assign({ d: d }, eval1(d, x, R.op.SW && R.op.SW[sws.indexOf(d)])));
-    const sup = op.reduce((a, q) => a + (q.p < 0 ? -q.p : 0), 0), used = op.reduce((a, q) => a + (q.p > 0 ? q.p : 0), 0);
-    let h = table('Summary (DC operating point)', ['Quantity', 'Value'], [['Power supplied', si(sup, 'W')], ['Power consumed', si(used, 'W')], ['Difference', si(sup - used, 'W')], ['Energy per 24 h', si(sup * 24, 'Wh')]]);
-    h += table('Node voltages', ['Node', 'Voltage'], Object.keys(C.idx).filter((n) => !n.endsWith('.third')).map((n) => [n, si(x[C.idx[n]], 'V')]));
-    h += table('Components (DC)', ['Name', 'V', 'I', 'P', 'Details'], op.map((q) => {
-      const d = q.d, note = d.t === 'C' ? 'E = ' + si(0.5 * d.c * q.v * q.v, 'J') + ', Q = ' + si(d.c * q.v, 'C') : d.t === 'L' ? 'E = ' + si(0.5 * d.l * q.i * q.i, 'J') : q.note;
-      return [d.nm, si(q.v, 'V'), si(q.i, 'A'), si(q.p, 'W'), note];
-    }));
-    h += table('Equivalent resistance seen by each source', ['Source', 'V ÷ I'], op.filter((q) => q.d.t === 'V' && Math.abs(q.i) > 1e-12 && Math.abs(q.v) > 1e-12 && !/^vam/i.test(q.d.nm)).map((q) => [q.d.nm, si(Math.abs(q.v / q.i), 'Ω')]));
-    const T = R.tran && R.tran.t, X = R.tran && R.tran.X;
-    if (T && T.length > 2) {
-      const from = per.length ? Math.max(T[0], T[T.length - 1] - 3 * Math.max(...per)) : T[0], k0 = Math.max(1, T.findIndex((t) => t >= from));
-      const dur = T[T.length - 1] - T[k0 - 1];
-      const mean = (f) => { let s = 0; for (let k = k0; k < T.length; k++) s += f(k) * (T[k] - T[k - 1]); return s / dur; };
-      h += table('Node waveforms (over ' + si(dur, 's') + ')', ['Node', 'Average', 'RMS', 'Min', 'Max', 'Peak-to-peak', 'Frequency', 'Duty'], Object.keys(C.idx).filter((n) => !n.endsWith('.third')).map((n) => {
-        const i = C.idx[n]; let lo = Infinity, hi = -Infinity; for (let k = k0; k < T.length; k++) { lo = Math.min(lo, X[k][i]); hi = Math.max(hi, X[k][i]); }
-        const mid = (lo + hi) / 2, up = [];
-        if (hi - lo > 0.05) for (let k = k0; k < T.length; k++) if (X[k - 1][i] < mid && X[k][i] >= mid) up.push(T[k]);
-        const fq = up.length > 1 ? (up.length - 1) / (up[up.length - 1] - up[0]) : 0;
-        let high = 0; if (fq) for (let k = k0; k < T.length; k++) if (T[k] > up[0] && T[k] <= up[up.length - 1] && X[k][i] >= mid) high += T[k] - T[k - 1];
-        return [n, si(mean((k) => X[k][i]), 'V'), si(Math.sqrt(mean((k) => X[k][i] ** 2)), 'V'), si(lo, 'V'), si(hi, 'V'), si(hi - lo, 'V'), fq ? si(fq, 'Hz') : '—', fq ? (100 * high / (up[up.length - 1] - up[0])).toFixed(1) + ' %' : '—'];
-      }));
-      h += table('Components over time', ['Name', 'V rms', 'I rms', 'P average', 'Power factor'], devs.map((d) => {
-        const s = T.map((t, k) => {
-          if (k < k0) return null;
-          const q = eval1(d, X[k], R.tran.SW && R.tran.SW[k] && R.tran.SW[k][sws.indexOf(d)], t);
-          if (d.t === 'C') { q.i = d.c * (q.v - (V(X[k - 1], d.a) - V(X[k - 1], d.b))) / (T[k] - T[k - 1]); q.p = q.v * q.i; }
-          return q;
-        });
-        const vr = Math.sqrt(mean((k) => s[k].v ** 2)), ir = Math.sqrt(mean((k) => s[k].i ** 2)), p = mean((k) => s[k].p);
-        return [d.nm, si(vr, 'V'), si(ir, 'A'), si(p, 'W'), vr * ir > 1e-12 ? (Math.abs(p) / (vr * ir)).toFixed(3) : '—'];
-      }));
-    }
-    const f = per.length ? 1 / per[0] : 0, Ls = devs.filter((d) => d.t === 'L'), Cs = devs.filter((d) => d.t === 'C');
-    if (f) h += table('Reactance at ' + si(f, 'Hz'), ['Part', 'X'], Cs.map((d) => [d.nm, si(1 / (2 * Math.PI * f * d.c), 'Ω')]).concat(Ls.map((d) => [d.nm, si(2 * Math.PI * f * d.l, 'Ω')])));
-    if (Ls.length === 1 && Cs.length === 1) h += table('Resonance', ['Quantity', 'Value'], [['f0 = 1 ÷ (2π√LC)', si(1 / (2 * Math.PI * Math.sqrt(Ls[0].l * Cs[0].c)), 'Hz')]]);
-    M.els.filter((e) => e.k === 'X' && /555/.test(e.val + ' ' + e.tail) && e.pins.length === 8).forEach((u) => {
-      const [gnd, trig, , , , th, dis, vcc] = u.pins.map((p) => p.toLowerCase());
-      const between = (t, a, b) => { const e = M.els.find((q) => q.k === t && q.pins.map((p) => p.toLowerCase()).sort().join() === [a, b].sort().join()); const o = e && op.find((q) => q.d.nm === e.n); return o ? (t === 'R' ? 1 / o.d.g : o.d.c) : 0; };
-      const c = between('C', th, gnd);
-      if (th === trig) {
-        const a = between('R', vcc, dis), b = between('R', dis, th);
-        if (a && b && c) { const hi = 0.693 * (a + b) * c, lo = 0.693 * b * c; h += table(u.n + ': 555 astable', ['Formula', 'Result'], [['R1 = ' + si(a, 'Ω') + ', R2 = ' + si(b, 'Ω') + ', C = ' + si(c, 'F'), 'from circuit'], ['t high = 0.693 (R1 + R2) C', si(hi, 's')], ['t low = 0.693 R2 C', si(lo, 's')], ['f = 1 ÷ (t high + t low)', si(1 / (hi + lo), 'Hz')], ['Duty = t high ÷ T', (100 * hi / (hi + lo)).toFixed(1) + ' %']]); }
-      } else if (th === dis) {
-        const a = between('R', vcc, dis);
-        if (a && c) h += table(u.n + ': 555 monostable', ['Formula', 'Result'], [['Pulse width = 1.1 R C = 1.1 × ' + si(a, 'Ω') + ' × ' + si(c, 'F'), si(1.1 * a * c, 's')]]);
-      }
-    });
-    try { h += CALC_FORMULAS(C, op); } catch (e) { h += '<p>Formulas unavailable: ' + esc(e.message) + '</p>'; }
-    window.CALC_LAST = { els: M.els, op: op };
-    return h + '<p>P &gt; 0: the part consumes power. P &lt; 0: it supplies power.</p>';
+const DARK = '--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2';
+const CSS = `#cw{--bg:#f5f7fa;--panel:#fff;--ink:#16202c;--mut:#566475;--line:#dde3ea;--accent:#1565c0;position:fixed;z-index:9999;top:70px;right:16px;width:min(780px,calc(100vw - 24px));height:min(600px,calc(100vh - 90px));display:flex;flex-direction:column;resize:both;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 44px rgba(0,0,0,.35);font-size:13px}
+#cw[hidden]{display:none}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #cw{${DARK}}}:root[data-theme=dark] #cw{${DARK}}
+#cw header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);cursor:move;touch-action:none;font-weight:800}#cw header span{flex:1}
+#cw button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
+#cw .m{flex:1;display:flex;min-height:0}#cw nav{width:220px;overflow:auto;padding:10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;flex:none}
+#cw nav button{text-align:left}#cw nav button.on{border-color:var(--accent);color:var(--accent)}#cw small{display:block;color:var(--mut)}
+#cw main{flex:1;overflow:auto;padding:14px;min-width:0}#cw h3{margin:0 0 4px;font-size:19px}
+#cw section{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+#cw .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}#cw label{color:var(--mut);font-weight:700;font-size:12px}
+#cw input{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:600 14px inherit}
+#cw .r{display:flex;justify-content:space-between;gap:12px;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:7px}#cw .r b{font-size:17px}
+#cw code{color:var(--accent);overflow-wrap:anywhere}#cw table{width:100%;border-collapse:collapse}#cw td,#cw th{padding:5px;border-bottom:1px solid var(--line);text-align:left}
+@media(max-width:600px){#cw{left:8px;right:8px;width:auto}#cw .m{flex-direction:column}#cw nav{width:auto;flex-direction:row;border:0}#cw nav button{flex:none;width:160px}}`;
+let win, M, cur = -1;
+function spec(o) { const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
+function show(i) {
+  cur = i; const main = $('main', win);
+  win.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', +b.dataset.i === i));
+  if (i < 0) { main.innerHTML = `<h3>Circuit values</h3><small>DC operating point, switches ON</small><section><table><tr><th>Part<th>Voltage<th>Current<th>Power</tr>${M.rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c)).join('')).join('')}</table></section>`; return; }
+  const o = M.out[i], it = o.sp;
+  main.innerHTML = `<h3>${esc(it.t)}</h3><small>${esc(it.d)}</small><section><b>Inputs (${esc(o.names)})</b><div class="g">` +
+    it.ins.map((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); return `<label>${esc(q.l)} ${esc(q.u)}<input data-k="${q.k}" value="${esc(has ? si(v).replace(' ', '').replace('µ', 'u') : q.d)}"><small>${has ? 'from circuit' : 'assumed, edit if needed'}</small></label>`; }).join('') +
+    `</div></section><section><b>Results</b><div id="cwr"></div></section><section><b>Formulas</b>${it.outs.map((q) => `<div><code>${esc(q.k)} = ${esc(q.s || q.e)}</code></div>`).join('')}</section>`;
+  const calc = () => { const v = {}; main.querySelectorAll('input').forEach((n) => v[n.dataset.k] = val(n.value));
+    $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="r"><span>${esc(q.l)}<small>${esc(q.n)}</small></span><b>${esc(si(r))}${/ [GMkmµnp]$/.test(si(r)) ? '' : ' '}${q.u === 'text' ? '' : esc(q.u)}</b></div>`; }).join(''); };
+  main.oninput = calc; calc();
+}
+function open() {
+  if (!win) {
+    document.head.insertAdjacentHTML('beforeend', '<style>' + CSS + '</style>');
+    document.body.insertAdjacentHTML('beforeend', '<div id="cw" role="dialog" aria-label="Circuit calculator"><header><span>Circuit calculator</span><button data-a="re">Recalculate</button><button data-a="x" aria-label="Close">✕</button></header><div class="m"><nav></nav><main></main></div></div>');
+    win = $('#cw');
+    win.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') win.hidden = true; else if (b.dataset.a === 're') open(); else if (b.dataset.i) show(+b.dataset.i); };
+    const h = $('header', win);
+    h.onpointerdown = (e) => { if (e.target.closest('button')) return; const r = win.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; h.setPointerCapture(e.pointerId);
+      h.onpointermove = (m) => Object.assign(win.style, { left: Math.max(0, m.clientX - dx) + 'px', top: Math.max(0, m.clientY - dy) + 'px', right: 'auto' }); h.onpointerup = h.onpointercancel = () => h.onpointermove = null; };
   }
-
-  let win, last = null;
-  function run() {
-    last = $('#src').value;
-    try { window.CALC_LAST = null; const html = report(); CALC_VIEW(win.lastChild, window.CALC_LAST || { els: [], op: [] }, html); } catch (e) { win.lastChild.textContent = 'Calculation failed: ' + e.message; }
-  }
-  function make() {
-    const st = document.createElement('style');
-    st.textContent = '#calcWin{position:fixed;top:64px;right:16px;width:min(680px,94vw);height:70vh;z-index:10000;display:flex;flex-direction:column;resize:both;overflow:hidden;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);border-radius:10px;box-shadow:0 10px 36px #0006;font:12.5px system-ui,sans-serif}#calcWin[hidden]{display:none}' +
-      '#calcWin header{display:flex;gap:8px;padding:8px 10px;cursor:move;touch-action:none;border-bottom:1px solid var(--line,#999)}#calcWin header b{flex:1}#calcBody{flex:1;overflow:auto;padding:0 12px 12px}#calcWin .tw{overflow-x:auto}#calcWin table{border-collapse:collapse;width:100%}#calcWin td,#calcWin th{border:1px solid var(--line,#999);padding:3px 8px;text-align:left;white-space:nowrap}';
-    document.head.appendChild(st);
-    win = document.createElement('div'); win.id = 'calcWin'; win.hidden = true;
-    win.innerHTML = '<header><b>Circuit Calculations</b><button type="button">Recalculate</button><button type="button" aria-label="Close">✕</button></header><div id="calcBody"></div>';
-    document.body.appendChild(win);
-    const head = win.firstChild, [re, close] = head.querySelectorAll('button'); let drag = null;
-    re.onclick = run; close.onclick = () => { win.hidden = true; };
-    head.onpointerdown = (e) => { if (e.target.closest('button')) return; drag = [e.clientX - win.offsetLeft, e.clientY - win.offsetTop]; head.setPointerCapture(e.pointerId); };
-    head.onpointermove = (e) => { if (!drag) return; win.style.right = 'auto'; win.style.left = Math.max(0, Math.min(innerWidth - 80, e.clientX - drag[0])) + 'px'; win.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - drag[1])) + 'px'; };
-    head.onpointerup = () => { drag = null; };
-    setInterval(() => { if (!win.hidden && $('#src').value !== last) run(); }, 800);
-  }
-  const btn = $('#bCalc');
-  if (btn) btn.onclick = () => { if (!win) make(); win.hidden = false; run(); };
+  win.hidden = false;
+  try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return; }
+  M.out = M.out.filter((o) => (o.sp = spec(o)));
+  $('nav', win).innerHTML = `<button data-i="-1">Circuit values</button>` + M.out.map((o, i) => `<button data-i="${i}">${esc(o.sp.t)}<small>${esc(o.names)}</small></button>`).join('');
+  show(M.out.length ? 0 : -1);
+}
+window.CALC_SIM = { open, match };
+const b = $('#bCalc'); if (b) b.onclick = open;
 })();
