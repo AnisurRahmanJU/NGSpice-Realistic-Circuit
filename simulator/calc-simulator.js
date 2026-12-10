@@ -93,7 +93,25 @@ function match(net) {
       if (r1 && r2 && c) add('t555a', { R1: r1.v, R2: r2.v, C: c.v }, [r1, r2, c]); else { const r = rAt(th, v), c2 = c; if (r && c2) add('t555m', { R: r.v, C: c2.v, Vcc: across(v, '0') }, [r, c2]); } }
     const t = /XFMR_(?:CT_)?(\d+)TO(\d+)/i.exec(x.s); if (t) add('xfmr', { Vp: ac && ac.amp / Math.SQRT2, Np: +t[1], Ns: +t[2] }, [x]); });
   const rows = E.filter((e) => 'RCLDVI'.includes(e.k)).map((e) => { const v = V(e.a) - V(e.b), i = e.k === 'R' ? v / e.v : null; return [e.n, si(v) + 'V', i == null ? '—' : si(i) + 'A', i == null ? '—' : si(v * i) + 'W']; });
-  return { out, rows, ok: !!(S && S.op) };
+  /* RMS current of every part: time-domain run for AC, the steady value for DC */
+  const src = Vs.find((s) => s.f), sine = !!src; let T = null;
+  if (sine) try { const P3 = parse(net); P3.dirs = P3.dirs.filter((d) => !/^\.(op|dc|ac|tran)\b/i.test(d)); P3.dirs.push('.tran ' + 1 / src.f / 200 + ' ' + 12 / src.f + ' uic'); T = runSim(P3); } catch (e) {}
+  const irms = (e) => {
+    if (e.k === 'D') { const n = [e.a, e.b].find((n) => on(n).length === 2), q = n && on(n).find((q) => q !== e); return q && 'RLV'.includes(q.k) ? irms(q) : NaN; }
+    const run1 = sine ? T : S, d = run1 && run1.C && run1.C.devs.find((d) => d.nm === e.n);
+    const col = (x, n) => { const i = run1.C.idx[n]; return i == null || i === false || i < 0 ? 0 : x[i] || 0; };
+    const cur = (x) => e.k === 'R' ? (col(x, e.a) - col(x, e.b)) / e.v : d && d.k != null ? x[d.k] : NaN;
+    if (!sine) return !(S && S.op) ? NaN : e.k === 'C' ? 0 : Math.abs(cur(S.op.x));
+    if (!T || !T.tran) return NaN;
+    const { t, X } = T.tran, from = t[t.length - 1] - 4 / src.f; let sum = 0, time = 0;
+    for (let j = 1; j < t.length; j++) { if (t[j] <= from) continue; const dt = t[j] - t[j - 1];
+      const i = e.k === 'C' ? e.v * ((col(X[j], e.a) - col(X[j], e.b)) - (col(X[j - 1], e.a) - col(X[j - 1], e.b))) / dt : cur(X[j]);
+      sum += i * i * dt; time += dt; }
+    return Math.sqrt(sum / time);
+  };
+  rows.forEach((r) => { const i = irms(E.find((e) => e.n === r[0])); r.splice(3, 0, isFinite(i) ? si(i) + 'A' : '—'); });
+  out.filter((o) => o.id === 'rms').forEach((o) => { const v = Vs.find((s) => s.n === o.names), r = v && R.find((r) => [r.a, r.b].sort().join() === [v.a, v.b].sort().join()); if (r) o.load = r.v; });
+  return { out, rows, sine, ok: !!(S && S.op) };
 }
 
 const DARK = '--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2';
@@ -123,10 +141,25 @@ function adapt(o, it) {
   it.outs = [first, ...it.outs.map((q) => ({ ...q, e: q.e.replace(rx, 'Vx'), s: q.s.replace(rx, 'Vx'), n: q.n.replace('source voltage', 'voltage across these parts') }))];
   return it;
 }
+/* every calculator that deals with current also reports the RMS current */
+function addRms(o, it, sine) {
+  const row = (k, l, e) => ({ k, l, e, s: '', n: '', u: 'A' }), id = o.id;
+  if (id === 'hwr' || id === 'fwr') it.outs = [...it.outs, row('Irms', 'RMS load current', 'Vor/RL')];
+  else if (id === 'fwrc') it.outs = [...it.outs, row('Irms', 'RMS load current (approx.)', 'Vdc/RL')];
+  else if (sine && /^r[cl](lp|hp)$/.test(id)) it.outs = [...it.outs, row('Irms', 'RMS current', 'Vin/sqrt(2)/sqrt(R^2+(' + (id[1] === 'c' ? '1/(2*PI*f*C)' : '2*PI*f*L') + ')^2)')];
+  else if (id === 'rms' && o.load) it.outs = [...it.outs, row('Irms', 'RMS current in the load', 'Vrms/' + o.load), row('Ipk', 'Peak current in the load', 'Vp/' + o.load)];
+  else {
+    const rmsIn = /^(zrl|zrc|zrlc|prlc|xc|xfmr)$/.test(id), low = (t) => t[0].toLowerCase() + t.slice(1);
+    const peak = sine && !rmsIn;
+    if (peak) it.ins = it.ins.map((q) => q.u === 'V' && /voltage/i.test(q.l) ? { ...q, l: q.l + ' (peak)' } : q);
+    it.outs = it.outs.flatMap((q) => q.u !== 'A' ? [q] : !peak ? [{ ...q, l: 'RMS ' + low(q.l) }] : [{ ...q, l: 'Peak ' + low(q.l) }, row(q.k + 'rms', 'RMS ' + low(q.l), q.k + '/sqrt(2)')]);
+  }
+  return it;
+}
 function show(i) {
   cur = i; const main = $('main', win);
   win.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', +b.dataset.i === i));
-  if (i < 0) { main.innerHTML = `<h3>Circuit values</h3><small>DC operating point, switches ON</small><section><table><tr><th>Part<th>Voltage<th>Current<th>Power</tr>${M.rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c)).join('')).join('')}</table></section>`; return; }
+  if (i < 0) { main.innerHTML = `<h3>Circuit values</h3><small>Switches ON. Voltage, current and power are DC values; RMS current ${M.sine ? 'is from a time-domain run' : 'equals the DC current'}</small><section style="overflow-x:auto"><table><tr><th>Part<th>Voltage<th>Current<th>RMS current<th>Power</tr>${M.rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c)).join('')).join('')}</table></section>`; return; }
   const o = M.out[i], it = o.sp;
   main.innerHTML = `<h3>${esc(it.t)}</h3><small>${esc(it.d)}</small><section><b>Inputs (${esc(o.names)})</b><div class="g">` +
     it.ins.map((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); return `<label>${esc(q.l)} ${esc(q.u)}<input data-k="${q.k}" value="${esc(has ? si(v).replace(' ', '').replace('µ', 'u') : q.d)}"><small>${has ? 'from circuit' : 'assumed, edit if needed'}</small></label>`; }).join('') +
@@ -148,7 +181,7 @@ function open() {
   win.hidden = false;
   try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return; }
   M.out = M.out.filter((o) => (o.sp = spec(o)));
-  M.out.forEach((o) => { o.sp = adapt(o, o.sp); });
+  M.out.forEach((o) => { o.sp = addRms(o, adapt(o, o.sp), M.sine); });
   $('nav', win).innerHTML = `<button data-i="-1">Circuit values</button>` + M.out.map((o, i) => `<button data-i="${i}">${esc(o.sp.t)}<small>${esc(o.names)}</small></button>`).join('');
   show(M.out.length ? 0 : -1);
 }
