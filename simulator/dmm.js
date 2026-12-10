@@ -471,9 +471,14 @@
     const [lx, ly] = toLocal(p, wx, wy), m = 2.5;                           /* a little margin: easier to hit */
     const hit = (B) => lx >= B.x - m && lx <= B.x + B.w + m && ly >= B.y - m && ly <= B.y + B.h + m;
     const which = hit(BTN.light) ? 'light' : hit(BTN.hold) ? 'hold' : '';
-    if (which) btnDown = { id: p.id, which, x: e.clientX, y: e.clientY };
+    if (which) {
+      btnDown = { id: p.id, which, x: e.clientX, y: e.clientY };
+      /* touch: the pressed element keeps the pointer captured, and inside an iframe (calc.html) the pointerup then never reaches
+         this window, so the button did nothing. Releasing the capture lets pointerup arrive normally. */
+      try { if (e.target && e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
   }, true);
-  addEventListener('pointerup', (e) => {
+  function pressBtn(e) {
     const d = btnDown; btnDown = null;
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;      /* a drag moves the part, it does not press the button */
     const p = S.M.parts.find((q) => q.id === d.id); if (!p || p.bn) return;
@@ -483,7 +488,11 @@
       else { const f = (window.FX && FX.get) ? FX.get(p) : { t: '', u: '' }; p.hd = true; p.hv = f.t || ''; p.hu = f.u || ''; p.hr = RMSTXT.get(p.id) || ''; }   /* freeze what is on the LCD now */
     }
     try { draw(); } catch (err) { /* ignore */ }
-  });
+  }
+  addEventListener('pointerup', pressBtn);
+  /* backup: when no pointerup arrived (embedded simulator), the click that follows presses the button. pressBtn clears btnDown,
+     so a normal press is never counted twice. */
+  addEventListener('click', (e) => { if (btnDown) pressBtn(e); }, true);
 
   /* ---------- turn the knob by dragging ----------
      Press on the knob and move the mouse round it: the dial follows the pointer and clicks into the nearest position (OFF ... A~).
