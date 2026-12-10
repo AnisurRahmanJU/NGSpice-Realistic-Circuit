@@ -27,7 +27,16 @@ function match(net) {
       if (m && /sin/i.test(m[1])) { o.amp = q[1]; o.f = q[2]; o.v = q[1]; } else if (m) { o.v = q[1]; o.f = q[6] ? 1 / q[6] : 0; } else o.v = num(o.s.replace(/^\s*dc\s*/i, '')); }
     return o; });
   const of = (k) => E.filter((e) => e.k === k), R = of('R'), C = of('C'), L = of('L'), D = of('D'), Q = of('Q'), Vs = of('V');
-  const out = [], add = (id, vals, els, n) => { const key = id + els.map((e) => e.n); if (out.length < 60 && !out.some((o) => o.key === key)) out.push({ key, id, vals, n, names: els.map((e) => e.n).join(', ') }); };
+  const out = [], add = (id, vals, els, n) => { const key = id + els.map((e) => e.n); if (out.length < 60 && !out.some((o) => o.key === key)) {
+    /* "Source voltage" always means the real source; a part that gets less shows its own voltage in the results */
+    let drop, part; const k = { ohm: 'V', series: 'V', parallel: 'V', capser: 'V', cappar: 'V', divider: 'Vin', capdiv: 'Vin' }[id];
+    const src = Vs.filter((s) => s.v);
+    if (k && vals[k] > 0) {
+      const g = vals[k], S = src.length === 1 ? Math.abs(src[0].v) : 0;
+      if (S && Math.abs(g - S) > S * 1e-3) { drop = { k, g, S, lin: !E.some((e) => 'DQM'.includes(e.k)) }; vals[k] = S; }
+      else if (!S && !src.some((s) => Math.abs(Math.abs(s.v) - g) <= g * 1e-3)) part = k;
+    }
+    out.push({ key, id, vals, n, drop, part, names: els.map((e) => e.n).join(', ') }); } };
   const on = (n) => E.filter((e) => e.p.includes(n)), oth = (e, n) => e.a === n ? e.b : e.a;
   const across = (a, b) => { const s = Vs.find((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)); return Math.abs(s ? s.v : V(a) - V(b)) || NaN; };
   /* series and parallel groups */
@@ -45,7 +54,7 @@ function match(net) {
   /* sources */
   Vs.forEach((s) => {
     const amp = Math.abs(s.v), rms = s.amp ? amp / Math.SQRT2 : amp;
-    if (s.f) { add('rms', { Vp: amp }, [s]); add('freqper', { f: s.f }, [s]); C.forEach((c) => add('xc', { f: s.f, C: c.v, V: rms }, [s, c])); }
+    if (s.f) { add('rms', { Vp: amp }, [s]); add('freqper', { f: s.f }, [s]); C.filter((c) => [c.a, c.b].sort().join() === [s.a, s.b].sort().join()).forEach((c) => add('xc', { f: s.f, C: c.v, V: rms }, [s, c])); }
   });
   /* R with C or L: filters, charging, impedance */
   R.forEach((r) => [...C, ...L].forEach((x) => {
@@ -103,6 +112,17 @@ const CSS = `#cw{--bg:#f5f7fa;--panel:#fff;--ink:#16202c;--mut:#566475;--line:#d
 @media(max-width:600px){#cw{left:8px;right:8px;width:auto}#cw .m{flex-direction:column}#cw nav{width:auto;flex-direction:row;border:0}#cw nav button{flex:none;width:160px}}`;
 let win, M, cur = -1;
 function spec(o) { const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
+/* adds "Voltage across ..." as the first result and makes the other formulas use it */
+function adapt(o, it) {
+  if (o.part) it.ins = it.ins.map((q) => q.k === o.part ? { ...q, l: 'Voltage across ' + o.names } : q);
+  if (!o.drop) return it;
+  const { k, g, S, lin } = o.drop, rx = new RegExp('\\b' + k + '\\b', 'g');
+  const first = { k: 'Vx', l: 'Voltage across ' + o.names, u: 'V', n: '',
+    e: lin ? k + '*' + g / S : 'max(0,' + k + '-(' + (S - g) + '))',
+    s: lin ? k + ' × ' + +(g / S).toPrecision(5) : k + ' − ' + si(S - g) + 'V (drop in the other parts)' };
+  it.outs = [first, ...it.outs.map((q) => ({ ...q, e: q.e.replace(rx, 'Vx'), s: q.s.replace(rx, 'Vx'), n: q.n.replace('source voltage', 'voltage across these parts') }))];
+  return it;
+}
 function show(i) {
   cur = i; const main = $('main', win);
   win.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', +b.dataset.i === i));
@@ -128,6 +148,7 @@ function open() {
   win.hidden = false;
   try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return; }
   M.out = M.out.filter((o) => (o.sp = spec(o)));
+  M.out.forEach((o) => { o.sp = adapt(o, o.sp); });
   $('nav', win).innerHTML = `<button data-i="-1">Circuit values</button>` + M.out.map((o, i) => `<button data-i="${i}">${esc(o.sp.t)}<small>${esc(o.names)}</small></button>`).join('');
   show(M.out.length ? 0 : -1);
 }
