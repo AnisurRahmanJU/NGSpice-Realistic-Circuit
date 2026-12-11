@@ -244,7 +244,7 @@
     var C = pos(r.C, 8e-5), P = pos(v.P, 1), Z = v.V * v.V * cl(v.pf1, 0.05, 1) / P, pf1 = cl(v.pf1, 0.05, 1), phi = Math.acos(pf1), R = Z * Math.cos(phi), X = Z * Math.sin(phi), w = 2 * Math.PI * v.f, Vp = v.V * SQ2, Lx = Math.max(X, 1e-3) / w;
     return end(['* Inductive load (' + n(P) + ' W, pf ' + n(pf1) + ') + non-polarised correction capacitor CNPcorr, switched by RSW1 (a real 10 A DMM shows OL above 10 A: use the extended range)', 'V1 in 0 ' + sin(Vp, v.f) + ' AC ' + n(v.V), 'R1 in a ' + n(R), IND('L1', 'a', '0', Lx), 'RSW1 in cc 1m', CAP('CNPcorr', 'cc', '0', C, { vpk: Vp, f: v.f }), '* @out in', '* @load R1'].concat(steady(v.f, Lx / R, 4)));
   };
-  B.rms = function (v) { return end(['* Sine wave, peak ' + n(v.Vp), 'V1 in 0 ' + sin(v.Vp, 50) + ' AC ' + n(v.Vp / SQ2), 'R1 in 0 1k', '* @out in', '* @load R1', '.tran 0.1m 60m']); };
+  B.rms = function (v) { return end(['* Sine wave, peak ' + n(v.Vp), 'V1 in 0 ' + sin(v.Vp, 50) + ' AC ' + n(v.Vp / SQ2), 'R1 in 0 ' + n(v.R), '* @out in', '* @load R1', '.tran 0.1m 60m']); };
   B.xfmr = function (v) {
     var q = xratio(v.Np / pos(v.Ns, 1)), Vsec = v.Vp * q[1] / q[0], RL = pos(0.991 * Vsec / pos(v.Is, 1), 10), Lp = q[0] / q[1] >= 5 ? 20 : 2, Cm = 1 / (Math.pow(2 * Math.PI * 50, 2) * Lp);
     return end(['* Transformer ' + q[0] + ':' + q[1] + ' (the nearest ratio the simulator has to ' + n(v.Np) + ':' + n(v.Ns) + ' turns) with a load drawing ' + n(v.Is) + ' A (RL allows for the 0.9 % the real windings lose)', 'V1 in 0 ' + sin(v.Vp * SQ2, 50) + ' AC ' + n(v.Vp), 'XT1 in 0 out 0 XFMR_' + q[0] + 'TO' + q[1],
@@ -526,7 +526,7 @@
     prlc: { V: 'in 0 | Voltage across R, L, C (the same for all)', A: ['R1 | IR', 'L1 | IL', 'C1 | IC', 'V1 | It'] },
     acpower: { V: 'in 0 | Source voltage', A: 'R1 | Load current' },
     pfc: { V: 'in 0 | Mains voltage', A: ['R1 | I1', 'V1 | I2'] },
-    rms: { V: 'in 0 | Vrms' },
+    rms: { V: 'in 0 | Vrms', A: 'R1 | Irms' },
     xfmr: { V: 'out 0 | Vs', A: 'V1 | Ip' },
     capdiv: { V: ['out 0 | Vout', 'in out | V1', 'in 0 | Total voltage (source)'] }, freqper: { V: 'in 0 | Source voltage' }, threeph: { V: 'a nn | Vph', A: 'Ra | Line current' },
     rclp: { V: 'out 0 | Vo' }, rchp: { V: 'out 0 | Vo' }, rllp: { V: 'out 0 | Vo' }, rlhp: { V: 'out 0 | Vo' },
