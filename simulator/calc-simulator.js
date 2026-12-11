@@ -20,9 +20,9 @@ function match(net) {
   const P = parse(net); let S = null; try { S = runSim(P); } catch (e) {}
   const V = (n) => { const i = S && S.op && S.C.idx[n]; return i == null || i === false ? 0 : S.op.x[i] || 0; };
   const par = {}, f = (a) => par[a] && par[a] !== a ? f(par[a]) : a;
-  P.els.forEach((e) => { if (/^(RSW|RPB|RWIRE|RFUSE|VAM)/i.test(e.n)) { const a = f(e.pins[0]), b = f(e.pins[1]); if (a !== b) a === '0' ? par[b] = a : par[a] = b; } });
-  const E = P.els.filter((e) => !/^(RSW|RPB|RWIRE|RFUSE|VAM|RVM|VDMM)/i.test(e.n)).map((e) => {
-    const p = e.pins.map(f), o = { n: e.n, k: e.k, p, a: p[0], b: p[1], s: String(e.val), v: num(e.val) };
+  P.els.forEach((e) => { if (/^(RSW|RPB|RWIRE|RFUSE|VAM|VDMMDA|VDMMAA)/i.test(e.n)) { const a = f(e.pins[0]), b = f(e.pins[1]); if (a !== b) a === '0' ? par[b] = a : par[a] = b; } });
+  const E = P.els.filter((e) => !/^(RSW|RPB|RWIRE|RFUSE|VAM|RVM|VDMM|RDMM)/i.test(e.n)).map((e) => {
+    const p = e.pins.map(f), o = { n: e.n, k: e.k, p, a: p[0], b: p[1], s: String(e.val), v: num(String(e.val).replace(/\s*\b[a-z]+\s*=\s*\S+/gi, '')) };
     if (e.k === 'V') { const m = /(sin|pulse)\s*\(([^)]*)\)/i.exec(o.s), q = m ? m[2].trim().split(/[\s,]+/).map(num) : [];
       if (m && /sin/i.test(m[1])) { o.amp = q[1]; o.f = q[2]; o.v = q[1]; } else if (m) { o.v = q[1]; o.f = q[6] ? 1 / q[6] : 0; } else o.v = num(o.s.replace(/^\s*dc\s*/i, '')); }
     return o; });
