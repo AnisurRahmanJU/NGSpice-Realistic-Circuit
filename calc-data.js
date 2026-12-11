@@ -218,7 +218,7 @@
     ['f0~Frequency~Hz~1/(2*PI*R*C)', 'B~Network gain at f0~~1/3', 'Avmin~Amplifier gain needed~~1/B', 'Rf~Feedback resistor for that gain~Ω~2*Rg~Gain = 1 + Rf / Rg = 3.']);
   C('twint', 'Twin-T Notch Filter', 'The frequency a twin-T network removes.',
     'R~Resistance~Ω~10k;C~Capacitance~F~10n',
-    ['f0~Notch frequency~Hz~1/(4*PI*R*C)', 'Rm~Centre resistor (R / 2)~Ω~R/2', 'Cm~Centre capacitor (2 C)~F~2*C']);
+    ['f0~Notch frequency~Hz~1/(2*PI*R*C)', 'Rm~Centre resistor (R / 2)~Ω~R/2', 'Cm~Centre capacitor (2 C)~F~2*C']);
   C('sallen', 'Sallen-Key Low-Pass (unity gain)', 'Cut-off frequency and damping of a 2nd-order active filter.',
     'R1~R1~Ω~10k;R2~R2~Ω~10k;C1~C1 (feedback)~F~22n;C2~C2 (to ground)~F~10n',
     ['f0~Cut-off frequency~Hz~1/(2*PI*sqrt(R1*R2*C1*C2))', 'Q~Quality factor~~sqrt(R1*R2*C1*C2)/(C2*(R1+R2))', 'shape~Response~text~Q>0.75?"Peaking":(Q<0.65?"Rounded (over-damped)":"Close to Butterworth (flat)")~Butterworth has Q = 0.707.']);
