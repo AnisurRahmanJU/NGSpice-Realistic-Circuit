@@ -79,8 +79,8 @@
     E('Volume control (audio taper)',
       'A 1 kHz, 1 V sine wave goes to a 10 k AUDIO (logarithmic, "A") taper potentiometer: ground on terminal A, signal on terminal B, output on the wiper W, loaded by 100 k. ' +
       'An audio taper follows the hearing of the ear: at 50 % of the rotation the track gives only 20 % of the signal (about 0.2 V peak, -14 dB), and the last half of the turn does most of the work. ' +
-      'A linear (B) taper would give 0.5 V. Turn the power switch ON and turn the wheel: the output grows slowly at first, then fast. Change Taper to "B - linear" in the Properties panel to compare. Plot v(in), v(out).',
-      ['* Volume control with an audio-taper potentiometer', 'V1 vsw 0 SIN(0 1 1k)', 'RSWM1 vsw in 1m',
+      'A linear (B) taper would give 0.5 V. Turn the power switch ON and turn the wheel: the output grows slowly at first, then fast. Change Taper to "B - linear" in the Properties panel to compare. Plot v(in), v(out). DMM1 on A~ (in series with the AC source) shows the RMS current and DMM2 on V~ (across `out`) shows the RMS voltage.',
+      ['* Volume control with an audio-taper potentiometer', 'V1 vsw 0 SIN(0 1 1k)', 'RSWM1 vsw dmm_i 1m', 'VDMMAA1 dmm_i in DC 0', 'RDMMAV1 out 0 10meg',
        'XRV1 0 out in POTA_10K_500', 'R1 out 0 100k',
        '.tran 20u 4m'],
       'v(in) v(out)'),
@@ -88,10 +88,10 @@
     E('Adjustable low-pass filter',
       'R1 = 100 ohm, a 10 k potentiometer used as a rheostat (resistance W-B = 10 k x (1 - knob), it falls when the knob is turned clockwise) and C1 = 100 nF make a low-pass filter. ' +
       'The cut-off frequency is fc = 1 / (2 pi R C): at 50 % the pot is 5 k, R = 5.1 k and fc = 312 Hz; at 100 % only R1 is left and fc = 15.9 kHz; at 0 % the pot is 10 k and fc = 156 Hz. ' +
-      'Run the AC Sweep Analysis, turn the wheel over the potentiometer and run it again: the corner of the curve moves. Turn the power switch ON. Plot vdb(out).',
-      ['* Adjustable low-pass filter with a potentiometer', 'V1 vsw 0 SIN(0 1 1k) AC 1', 'RSWM1 vsw in 1m',
+      'Run the AC Sweep Analysis, turn the wheel over the potentiometer and run it again: the corner of the curve moves. Turn the power switch ON. Plot vdb(out). DMM1 on A~ (in series with the AC source) shows the RMS current and DMM2 on V~ (across `out`) shows the RMS voltage.',
+      ['* Adjustable low-pass filter with a potentiometer', 'V1 vsw 0 SIN(0 1 1k) AC 1', 'RSWM1 vsw dmm_i 1m', 'VDMMAA1 dmm_i in DC 0', 'RDMMAV1 out 0 10meg',
        'R1 in a 100', 'XRV1 a a out POT_10K_500', 'C1 out 0 100n',
-       '.ac dec 20 10 100k'],
+       '.ac dec 20 10 100k', '.tran 10u 20m'],
       'vdb(out)'),
 
     E('Bridge balanced with a potentiometer',
