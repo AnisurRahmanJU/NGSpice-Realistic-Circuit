@@ -164,7 +164,9 @@ function addRms(o, it, sine) {
     if (o.load || o.zeq) {
       const z = o.load || +o.zeq.toPrecision(6), at = it.outs.findIndex((q) => q.k === 'Vrms') + 1;
       const irow = { ...row('Irms', 'RMS current', 'Vrms/' + z), s: 'Vrms/Z, Z = ' + si(z) + 'Ω', n: o.load ? 'through the load resistor' : 'from the source, time-domain run' };
-      it.outs = [...it.outs.slice(0, at), irow, ...it.outs.slice(at), { ...row('Ipk', 'Peak current', 'Irms*sqrt(2)'), s: 'Irms*sqrt(2)' }];
+      /* calc-data.js already has its own Irms / Ipk rows (with the long explanation) for the stand-alone calculator; here the simulator adds its own, so drop those to avoid showing each twice */
+      const base = it.outs.filter((q) => q.k !== 'Irms' && q.k !== 'Ipk'), at2 = base.findIndex((q) => q.k === 'Vrms') + 1;
+      it.outs = [...base.slice(0, at2), irow, ...base.slice(at2), { ...row('Ipk', 'Peak current', 'Irms*sqrt(2)'), s: 'Irms*sqrt(2)' }];
     }
   } else if (!sine) it.outs = it.outs.map((q) => q.u === 'A' ? tag(q) : q);
   else {
