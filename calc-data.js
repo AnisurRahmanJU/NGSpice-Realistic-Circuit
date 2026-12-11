@@ -172,8 +172,8 @@
     'P~Real power~W~2000;V~Voltage (rms)~V~230;f~Frequency~Hz~50;pf1~Present power factor~~0.7;pf2~Target power factor~~0.95',
     ['ph1~Present angle~°~deg(acos(pf1))', 'ph2~Target angle~°~deg(acos(pf2))', 'Qc~Reactive power to cancel~var~P*(tan(acos(pf1))-tan(acos(pf2)))', 'C~Capacitor needed~F~Qc/(2*PI*f*V^2)', 'I1~Line current before~A~P/(V*pf1)', 'I2~Line current after~A~P/(V*pf2)']);
   C('rms', 'Sine Wave: Peak, RMS & Average', 'Convert between the common values of a sine wave.',
-    'Vp~Peak voltage~V~170',
-    ['Vrms~RMS voltage~V~Vp/sqrt(2)', 'Vpp~Peak-to-peak voltage~V~2*Vp', 'Vavg~Average of half cycle~V~2*Vp/PI', 'ff~Form factor~~Vrms/Vavg']);
+    'Vp~Peak voltage~V~170;R~Load resistance~Ω~1k',
+    ['Vrms~RMS voltage~V~Vp/sqrt(2)', 'Vpp~Peak-to-peak voltage~V~2*Vp', 'Vavg~Average of half cycle~V~2*Vp/PI', 'ff~Form factor~~Vrms/Vavg', 'Irms~RMS current~A~Vrms/R~Irms = Vrms / R. The source drives a load resistor, never a short circuit, so R must be above 0 Ω.', 'Ipk~Peak current~A~Vp/R~Ipk = Vp / R = Irms x sqrt(2). On the DMM amps (A~) the live reading swings up to this value.']);
   C('xfmr', 'Transformer Turns Ratio', 'Secondary voltage and current of an ideal transformer.',
     'Vp~Primary voltage~V~230;Np~Primary turns~~1000;Ns~Secondary turns~~100;Is~Secondary current~A~2',
     ['n~Turns ratio Np / Ns~~Np/Ns', 'Vs~Secondary voltage~V~Vp/n', 'Ip~Primary current~A~Is/n', 'Ps~Power delivered~W~Vs*Is', 'Zr~Impedance seen by the primary~~n^2~Multiply the load resistance by this number.']);
