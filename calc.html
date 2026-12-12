@@ -139,9 +139,8 @@
   if (!title || !icon) return;
   const sync = () => {
     const src = document.querySelector('#categoryList [data-cat].active i');
-    const box = icon.parentElement;
-    if (src) { icon.className = src.className; box.hidden = false; }
-    else box.hidden = true;  /* search across all categories: "All calculators" has no icon (the calculator icon is on the page title) */
+    icon.className = src ? src.className : 'fa-solid fa-calculator';
+    if (!src && title.textContent !== 'From All Calculators') title.textContent = 'From All Calculators'; /* search across all categories */
   };
   new MutationObserver(sync).observe(title, { childList: true, characterData: true, subtree: true });
   sync();
