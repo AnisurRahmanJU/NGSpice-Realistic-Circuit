@@ -44,7 +44,7 @@
     <section class="calc-content" aria-label="Circuit calculators">
       <div class="cl-headrow">
     <h1 class="cl-title">Calculator to Circuit</h1>
-        <a class="cl-switch" href="/simulator" target="_blank"><i class="fa-solid fa-microchip"></i><span>Circuit to Calculator</span><i class="fa-solid fa-arrow-right"></i></a>
+        <a class="cl-switch" href="/simulator"><i class="fa-solid fa-microchip"></i><span>Circuit to Calculator</span><i class="fa-solid fa-arrow-right"></i></a>
       </div>
             <div class="calc-toolbar"><div><h2 id="sectionTitle">DC circuits</h2><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
       <div id="calculatorGrid" class="calculator-grid"></div>
@@ -88,13 +88,29 @@
 <script src="calc-sim.js"></script>
 <script src="calc.js"></script>
 <script>
-/* Default to the DC category and never allow the "all calculators" view */
+/* Default to the DC category, never allow the "all calculators" toggle, and make search look through ALL categories */
 (() => {
   const list = document.getElementById('categoryList');
+  const input = document.getElementById('calcSearch');
   if (!list) return;
+  let bypass = false, saved = null;
   list.addEventListener('click', e => {
     const b = e.target.closest('[data-cat]');
-    if (b && b.classList.contains('active')) e.stopPropagation(); /* clicking the active category must not toggle to "all" */
+    if (!b || bypass) return;
+    if (b.classList.contains('active')) e.stopPropagation(); /* clicking the active category must not toggle to "all" */
+    else saved = b.dataset.cat;                              /* remember the category the person picked */
+  }, true);
+  /* Runs before the built-in search handler: typing leaves the category filter, clearing the box returns to it */
+  const wrap = input && input.parentElement;
+  if (wrap) wrap.addEventListener('input', () => {
+    const active = list.querySelector('[data-cat].active');
+    if (input.value && active) {
+      saved = active.dataset.cat;
+      bypass = true; active.click(); bypass = false;          /* category -> all, so every calculator is searched */
+    } else if (!input.value && !active) {
+      const back = list.querySelector('[data-cat="' + (saved == null ? 0 : saved) + '"]');
+      if (back) back.click();                                 /* search cleared -> back to the previous category */
+    }
   }, true);
   const btns = Array.from(list.querySelectorAll('[data-cat]'));
   const dc = btns.find(b => /^\s*DC\b/i.test(b.textContent)) || btns[0];
