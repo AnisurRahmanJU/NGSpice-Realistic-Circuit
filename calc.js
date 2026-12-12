@@ -333,5 +333,8 @@
       try{history.replaceState(null,'','#'+encodeURIComponent(wanted));}catch(e){}
     }
     if(data.some(function(x){return x.id===wanted;}))openCalculator(wanted);
+    /* hide #id / #random from the address bar once the calculator is open (after load, so calc.html's own hash check has already run) */
+    var hideHash=function(){try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}};
+    if(document.readyState==='complete')setTimeout(hideHash,0);else window.addEventListener('load',function(){setTimeout(hideHash,0);});
   }
 })();
