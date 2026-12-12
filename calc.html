@@ -12,6 +12,9 @@
 <style>
 /* Calculator to Circuit header row + Circuit to Calculator button */
 .calc-layout > .calc-content{padding-top:0;padding-bottom:0}
+.cl-sechead{display:flex;align-items:center;gap:10px}
+.cl-sechead h2{margin:4px 0}
+.cl-secicon{flex:none;width:1.15em;display:inline-grid;place-items:center;color:var(--accent);font-size:clamp(22px,2.4vw,27px);line-height:1}
 .cl-headrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 22px;padding:0}
 .cl-headrow .cl-title{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:clamp(26px,3.2vw,36px);line-height:1.2;font-weight:700;letter-spacing:normal;color:var(--ink)}
 .cl-switch{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;position:relative;display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;font-weight:700;font-size:.95rem;text-decoration:none;color:#fff;background:linear-gradient(135deg,#2563eb 0%,#7c3aed 100%);box-shadow:0 8px 20px -6px rgba(37,99,235,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;white-space:nowrap}
@@ -46,7 +49,7 @@
     <h1 class="cl-title">Calculator to Circuit</h1>
         <a class="cl-switch" href="/simulator"><i class="fa-solid fa-microchip"></i><span>Circuit to Calculator</span><i class="fa-solid fa-arrow-right"></i></a>
       </div>
-            <div class="calc-toolbar"><div><h2 id="sectionTitle">DC circuits</h2><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
+            <div class="calc-toolbar"><div><div class="cl-sechead"><span class="cl-secicon" aria-hidden="true"><i class="fa-solid fa-bolt" id="sectionIcon"></i></span><h2 id="sectionTitle">DC circuits</h2></div><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
       <div id="calculatorGrid" class="calculator-grid"></div>
       <div id="emptyState" class="empty-state" hidden><i class="fa-solid fa-magnifying-glass"></i><h3>No calculators found</h3><p>Try another search term or clear the category filter.</p></div>
     </section>
@@ -125,6 +128,18 @@
   const btns = Array.from(list.querySelectorAll('[data-cat]'));
   const dc = btns.find(b => /^\s*DC\b/i.test(b.textContent)) || btns[0];
   if (dc && !location.hash) dc.click();   /* a calculator asked for in the URL (#id or #random) keeps its own category */
+})();
+/* Show the selected category's icon beside the section heading (follows every category click / search) */
+(() => {
+  const title = document.getElementById('sectionTitle');
+  const icon = document.getElementById('sectionIcon');
+  if (!title || !icon) return;
+  const sync = () => {
+    const src = document.querySelector('#categoryList [data-cat].active i');
+    icon.className = src ? src.className : 'fa-solid fa-layer-group'; /* search across all categories */
+  };
+  new MutationObserver(sync).observe(title, { childList: true, characterData: true, subtree: true });
+  sync();
 })();
 </script>
 <script>
