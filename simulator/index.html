@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<base href="/simulator/">
+<script>/* on the site (/simulator) load files from /simulator/ ; opened as a local file or from inside this folder, keep normal relative paths */
+if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
 <title>Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -29,6 +30,7 @@
   display: none !important;
 }
 .status{align-items:center}
+.stabs button{padding:10px 3px;font-size:12px}
 .status #bCalc{height:24px;min-height:0;line-height:1;display:inline-flex;align-items:center;gap:5px}
 @media(max-width:700px),(pointer:coarse){
 .status{gap:8px;padding:3px 8px;flex-wrap:nowrap;white-space:nowrap}
@@ -155,7 +157,7 @@
   </section>
   <div class="hsplit" id="rzSide" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize Properties / NGSpice · double-click to reset"></div>
   <aside class="side">
-    <div class="stabs"><button data-p="prop" class="on">Properties</button><button data-p="net">Editable NGSpice</button></div>
+    <div class="stabs"><button data-p="prop" class="on">Properties</button><button data-p="net">Editable NGSpice</button><button data-p="calc" id="tabCalc" title="Circuit Calculator">Circuit Calculator</button></div>
     <div id="pProp" class="spanel">
       <div class="nbar" id="pbar"><span class="hint">Component Properties</span></div>
       <div class="editor prop-editor"><div id="pbox" class="pbox-body"></div></div>
@@ -165,6 +167,7 @@
       <div class="editor"><pre id="gut" aria-hidden="true"></pre><div class="cwrap"><pre id="hl" aria-hidden="true"></pre><textarea id="src" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="NGspice netlist"></textarea></div></div>
       <div id="nerr"></div>
     </div>
+    <div id="pCalc" class="spanel" hidden></div>
   </aside>
 </div>
 
@@ -239,7 +242,18 @@
 <script src="seg7-example.js?v=3"></script>
 <script src="link.js"></script>
 <script src="../calc-data.js"></script>
-<script src="calc-simulator.js?v=5"></script>
+<script>
+/* Circuit Calculator tab (right panel, next to Editable NGSpice): show / hide its panel with the tabs */
+(function () {
+  var tabs = document.querySelector(".stabs"), pCalc = document.getElementById("pCalc");
+  if (!tabs || !pCalc) return;
+  tabs.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b) pCalc.hidden = b.dataset.p !== "calc";
+  });
+})();
+</script>
+<script src="calc-simulator.js?v=6"></script>
 <script>
 /* Component list: add the Fuse (Passive group, after the Buzzer) and show the burn limits in its tooltip */
 (function () {

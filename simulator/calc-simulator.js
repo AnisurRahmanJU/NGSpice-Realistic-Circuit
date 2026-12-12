@@ -1,5 +1,5 @@
 /* calc-simulator.js : Calculate button. Reads the circuit, picks the matching calculators from ../calc-data.js
-   (chosen by the components and how they are connected) and shows them like calc.html in a floating window. */
+   (chosen by the components and how they are connected) and shows them like calc.html in the Circuit Calculator tab of the right panel (next to Editable NGSpice). */
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -126,19 +126,44 @@ function match(net) {
 }
 
 const DARK = '--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2';
-const CSS = `#cw{--bg:#f5f7fa;--panel:#fff;--ink:#16202c;--mut:#566475;--line:#dde3ea;--accent:#1565c0;position:fixed;z-index:9999;top:70px;right:16px;width:min(780px,calc(100vw - 24px));height:min(600px,calc(100vh - 90px));display:flex;flex-direction:column;resize:both;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 44px rgba(0,0,0,.35);font-size:13px}
-#cw[hidden]{display:none}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #cw{${DARK}}}:root[data-theme=dark] #cw{${DARK}}
-#cw header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);cursor:move;touch-action:none;font-weight:800}#cw header span{flex:1}
-#cw button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
-#cw .m{flex:1;display:flex;min-height:0}#cw nav{width:220px;overflow:auto;padding:10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;flex:none}
-#cw nav button{text-align:left}#cw nav button.on{border-color:var(--accent);color:var(--accent)}#cw small{display:block;color:var(--mut)}
-#cw main{flex:1;overflow:auto;padding:14px;min-width:0}#cw h3{margin:0 0 4px;font-size:19px}
-#cw section{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
-#cw .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}#cw label{color:var(--mut);font-weight:700;font-size:12px}
-#cw input{box-sizing:border-box;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:600 14px inherit}
-#cw .r{display:flex;justify-content:space-between;gap:12px;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:7px}#cw .r b{font-size:17px}
-#cw code{color:var(--accent);overflow-wrap:anywhere}#cw table{width:100%;border-collapse:collapse}#cw td,#cw th{padding:5px;border-bottom:1px solid var(--line);text-align:left}
-@media(max-width:600px){#cw{left:8px;right:8px;width:auto}#cw .m{flex-direction:column}#cw nav{width:auto;flex-direction:row;border:0}#cw nav button{flex:none;width:160px}}`;
+/* same HTML classes and the same rules as calc.css (calculator workspace), scoped to the side-panel tab */
+const CSS = `#cw{--accent-t:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-size:13px}
+#cw .cw-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+#cw .cw-lab{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}#cw .cw-lab i{color:var(--accent)}
+#cw .cw-lab em{font-style:normal;font-weight:700;font-size:11px;color:var(--accent);background:var(--accent-t);border-radius:99px;padding:2px 8px}
+#cw nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:200px;overflow:auto;padding:3px;margin:0 -3px 14px;scrollbar-width:thin}
+#cw .cw-opt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;text-align:left;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s,transform .15s,box-shadow .15s}
+#cw .cw-opt b{font-size:12.5px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+#cw .cw-opt small{display:block;font-size:11px;line-height:1.3;color:var(--mut);overflow-wrap:anywhere}
+#cw .cw-opt:hover{border-color:var(--accent);transform:translateY(-1px)}
+#cw .cw-opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#cw .cw-opt.on{background:var(--accent-t);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-t)}#cw .cw-opt.on b{color:var(--accent)}
+@media(max-width:420px){#cw nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#cw .eyebrow{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+#cw .workspace-head{margin-bottom:14px}#cw .workspace-head h2{margin:3px 0 4px;font-size:20px;overflow-wrap:anywhere}#cw .workspace-head p{margin:0;color:var(--mut);font-size:13px}
+#cw .calc-pane{min-width:0;display:grid;gap:14px}
+#cw .input-panel,#cw .result-panel{min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px}
+#cw .panel-title{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;margin-bottom:14px}#cw .panel-title i{color:var(--accent)}
+#cw .input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#cw .field{min-width:0}#cw .field label{display:block;font-size:12px;color:var(--mut);font-weight:700;margin-bottom:5px}
+#cw .field-control{display:flex;align-items:center;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--panel);overflow:hidden}
+#cw .field-control input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);padding:10px;font-family:inherit;font-weight:600;font-size:14px}
+#cw .field-control span{padding:0 10px;color:var(--mut);font-size:12px;white-space:nowrap;border-left:1px solid var(--line)}
+#cw .field-control:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-t)}
+#cw .input-tip{font-size:11.5px;line-height:1.5;color:var(--mut);margin:14px 0 0}#cw .input-tip i{color:var(--accent)}
+#cw .calc-btn{border:1px solid var(--line);border-radius:7px;padding:9px 13px;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;background:var(--panel);color:var(--ink)}
+#cw .result-list{display:grid;gap:9px}
+#cw .result-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#cw .result-label{font-size:12px;color:var(--mut);font-weight:700}
+#cw .result-value{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+#cw .result-unit{font-size:11px;color:var(--mut);font-weight:500;margin-left:5px}
+#cw .result-note{grid-column:1/-1;color:var(--mut);font-size:11px;line-height:1.45}
+#cw .result-placeholder{padding:24px 12px;text-align:center;color:var(--mut);font-size:13px}
+#cw .formula-details{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:14px 16px}#cw .formula-details summary{cursor:pointer;font-weight:800;font-size:14px}
+#cw .formula-list{display:grid;gap:10px;margin-top:14px}
+#cw .formula-row{display:flex;justify-content:space-between;gap:16px;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:12px}#cw .formula-row:last-child{border:0;padding-bottom:0}
+#cw .formula-row code{color:var(--accent);font:600 12px ui-monospace,monospace;overflow-wrap:anywhere}#cw .formula-row span{color:var(--mut);text-align:right}
+#cw table{width:100%;border-collapse:collapse;font-size:12px}#cw td,#cw th{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left}#cw th{color:var(--mut)}`;
 let win, M, cur = -1;
 function spec(o) { const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
 /* adds "Voltage across ..." as the first result and makes the other formulas use it */
@@ -184,33 +209,43 @@ function addRms(o, it, sine) {
 }
 function show(i) {
   cur = i; const main = $('main', win);
-  win.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', +b.dataset.i === i));
-  if (i < 0) { main.innerHTML = `<h3>Circuit values</h3><small>Switches ON. ${M.sine ? 'AC sine source: RMS voltage, RMS current and average power from a time-domain run (last 4 cycles)' : 'Voltage, current and power are DC values; RMS current equals the DC current'}</small><section style="overflow-x:auto"><table><tr>${M.sine ? '<th>Part<th>RMS voltage<th>RMS current<th>Average power' : '<th>Part<th>Voltage<th>Current<th>RMS current<th>Power'}</tr>${M.rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c)).join('')).join('')}</table></section>`; return; }
-  const o = M.out[i], it = o.sp;
-  main.innerHTML = `<h3>${esc(it.t)}</h3><small>${esc(it.d)}</small><section><b>Inputs (${esc(o.names)})</b><div class="g">` +
-    it.ins.map((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); return `<label>${esc(q.l)} ${esc(q.u)}<input data-k="${q.k}" value="${esc(has ? si(v).replace(' ', '').replace('µ', 'u') : q.d)}"><small>${has ? 'from circuit' : 'assumed, edit if needed'}</small></label>`; }).join('') +
-    `</div></section><section><b>Results</b><div id="cwr"></div></section><section><b>Formulas</b>${it.outs.map((q) => `<div><code>${esc(q.k)} = ${esc(q.s || q.e)}</code></div>`).join('')}</section>`;
-  const calc = () => { const v = {}; main.querySelectorAll('input').forEach((n) => v[n.dataset.k] = val(n.value));
-    $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="r"><span>${esc(q.l)}<small>${esc(q.n)}</small></span><b>${esc(si(r))}${/ [GMkmµnp]$/.test(si(r)) ? '' : ' '}${q.u === 'text' ? '' : esc(q.u)}</b></div>`; }).join(''); };
+  win.querySelectorAll('.cw-opt').forEach((b) => { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} });
+  const head = (t, d) => `<div class="workspace-head"><div><div class="eyebrow">Circuit Calculator</div><h2>${esc(t)}</h2><p>${esc(d)}</p></div></div>`;
+  if (i < 0) {
+    const th = M.sine ? '<th>Part<th>RMS voltage<th>RMS current<th>Average power' : '<th>Part<th>Voltage<th>Current<th>RMS current<th>Power';
+    main.innerHTML = head('Circuit values', 'Switches ON. ' + (M.sine ? 'AC sine source: RMS voltage, RMS current and average power from a time-domain run (last 4 cycles)' : 'Voltage, current and power are DC values; RMS current equals the DC current')) +
+      `<div class="calc-pane"><div class="result-panel" style="overflow-x:auto"><table><tr>${th}</tr>${M.rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c)).join('')).join('')}</table></div></div>`;
+    main.oninput = null; return;
+  }
+  const o = M.out[i], it = o.sp; let assumed = false;
+  const fields = it.ins.map((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); if (!has) assumed = true;
+    return `<div class="field"><label for="cw_${esc(q.k)}">${esc(q.l)}</label><div class="field-control"><input id="cw_${esc(q.k)}" data-k="${esc(q.k)}" type="text" inputmode="decimal" spellcheck="false" title="${has ? 'from circuit' : 'assumed, edit if needed'}" value="${esc(has ? si(v).replace(' ', '').replace('µ', 'u') : q.d)}"><span>${esc(q.u || '—')}</span></div></div>`; }).join('');
+  main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
+    `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>${assumed ? '<p class="input-tip"><i class="fa-solid fa-circle-info"></i> Values not found in the circuit are assumed — edit them if needed.</p>' : ''}</div>` +
+    `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
+    `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div class="formula-list">${it.outs.map((q) => `<div class="formula-row"><code>${esc(q.k)} = ${esc(q.s || q.e)}</code><span>${esc(q.l + (q.u && q.u !== 'text' ? ' · ' + q.u : ''))}</span></div>`).join('')}</div></details></div>`;
+  const calc = () => { const v = {}; main.querySelectorAll('input[data-k]').forEach((n) => v[n.dataset.k] = val(n.value));
+    $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="result-item"><div class="result-label">${esc(q.l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${q.u === 'text' ? '' : esc(q.u)}</span></div>${q.n ? `<div class="result-note">${esc(q.n)}</div>` : ''}</div>`; }).join(''); };
   main.oninput = calc; calc();
 }
 function open() {
+  const host = $('#pCalc');
+  if (!host) return;
   if (!win) {
     document.head.insertAdjacentHTML('beforeend', '<style>' + CSS + '</style>');
-    document.body.insertAdjacentHTML('beforeend', '<div id="cw" role="dialog" aria-label="Circuit calculator"><header><span>Circuit calculator</span><button data-a="re">Reset</button><button data-a="x" aria-label="Close">✕</button></header><div class="m"><nav></nav><main></main></div></div>');
+    host.innerHTML = '<div id="cw" aria-label="Circuit calculator"><div class="cw-bar"><span class="cw-lab"><i class="fa-solid fa-calculator"></i> Calculators <em id="cwCount"></em></span><button type="button" class="calc-btn" data-a="re" title="Read the circuit again">Reset</button></div><nav aria-label="Choose calculator"></nav><main></main></div>';
     win = $('#cw');
-    win.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') win.hidden = true; else if (b.dataset.a === 're') open(); else if (b.dataset.i) show(+b.dataset.i); };
-    const h = $('header', win);
-    h.onpointerdown = (e) => { if (e.target.closest('button')) return; const r = win.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; h.setPointerCapture(e.pointerId);
-      h.onpointermove = (m) => Object.assign(win.style, { left: Math.max(0, m.clientX - dx) + 'px', top: Math.max(0, m.clientY - dy) + 'px', right: 'auto' }); h.onpointerup = h.onpointercancel = () => h.onpointermove = null; };
+    win.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 're') open(); else if (b.classList.contains('cw-opt')) show(+b.dataset.i); };
   }
-  win.hidden = false;
+  { const tb = $('#tabCalc'); if (tb && host.hidden) tb.click(); }
   try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return; }
   M.out = M.out.filter((o) => (o.sp = spec(o)));
   M.out.forEach((o) => { if (M.sine && o.drop) o.drop = { ...o.drop, g: o.drop.g / Math.SQRT2, S: o.drop.S / Math.SQRT2 }; o.sp = addRms(o, adapt(o, o.sp), M.sine); });
-  $('nav', win).innerHTML = `<button data-i="-1">Circuit values</button>` + M.out.map((o, i) => `<button data-i="${i}">${esc(o.sp.t)}<small>${esc(o.names)}</small></button>`).join('');
+  $('nav', win).innerHTML = `<button type="button" class="cw-opt" data-i="-1"><b>Circuit values</b><small>All parts</small></button>` + M.out.map((o, i) => `<button type="button" class="cw-opt" data-i="${i}" title="${esc(o.sp.t)}"><b>${esc(o.sp.t)}</b><small>${esc(o.names)}</small></button>`).join('');
+  { const c = $('#cwCount', win); if (c) c.textContent = M.out.length; }
   show(M.out.length ? 0 : -1);
 }
 window.CALC_SIM = { open, match };
 const b = $('#bCalc'); if (b) b.onclick = open;
+const tb = $('#tabCalc'); if (tb) tb.addEventListener('click', () => { if (!win) open(); });
 })();
