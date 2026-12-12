@@ -64,9 +64,9 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
   <span class="badge">20 Topics &middot; 200 Circuits &middot; 100 Calculators &middot; Free to Use</span>
   <h1>Realistic circuit simulation with NGSpice</h1>
   <p style="text-align:justify;" class="lead">Design a circuit to get its NGSpice netlist, or write the netlist and see the realistic components based on circuit. You can calculate a result from a circuit, or can use a calculator to create a circuit for measuring a result using Digital Multimeter (DMM). Parts glow, spin, measure and burn out just like a real lab inspired by our <a style="color: orange;" href="https://dcaclab.com" target="_blank" rel="noopener"><b> DCAClab Circuit Simulator.</b></a></p>
-  <div class="btns"><a class="btn p" href="simulator/index.html" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Launch Simulator</a><a class="btn g" href="docs.html"><i class="fa-solid fa-file-lines"></i> Read the Docs</a><a class="btn g" href="manual.html"><i class="fa-solid fa-book-open"></i> User Manual</a></div>
+  <div class="btns"><a class="btn p" href="/simulator" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Launch Simulator</a><a class="btn g" href="docs.html"><i class="fa-solid fa-file-lines"></i> Read the Docs</a><a class="btn g" href="manual.html"><i class="fa-solid fa-book-open"></i> User Manual</a></div>
  </div>
- <div class="screen"><div class="bar"><i></i><i></i><i></i><b>Live simulator &middot; Amplitude Modulation</b><a id="openSimEx116" style ="color: orange;" href="simulator/index.html?topic=10&amp;ex=116" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" style="width:auto;height:auto;background:none;border-radius:0"></i> Open the Circuit</a></div>
+ <div class="screen"><div class="bar"><i></i><i></i><i></i><b>Live simulator &middot; Amplitude Modulation</b><a id="openSimEx116" style ="color: orange;" href="/simulator?topic=10&amp;ex=116" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" style="width:auto;height:auto;background:none;border-radius:0"></i> Open the Circuit</a></div>
   <iframe id="heroSim" title="Live NGSpice simulator: amplitude modulation" loading="eager"></iframe></div>
 </div></div>
 
@@ -2011,7 +2011,7 @@ dmmSvg.addEventListener('click',function(e){
 
 /* ---------- list ---------- */
 var listEl=document.getElementById('xsList'),cur=[],pool=[],selI=0,hover=false,resumeAt=0;
-function href(e){return 'simulator/?topic='+e[0]+'&ex='+e[1]}
+function href(e){return '/simulator?topic='+e[0]+'&ex='+e[1]}
 function chooseList(){ /* 15 random examples, from as many different topics as possible */
  var byT={};EX.forEach(function(e){(byT[e[0]]=byT[e[0]]||[]).push(e)});
  var tp=shuffle(Object.keys(byT)),res=[],i=0;
@@ -2207,7 +2207,7 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
  <div class="links2"><a style="color: orange;" href="https://github.com/AnisurRahmanJU/NGSpice-Circuit" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a><a style="color: orange;" href="https://programming24.school.blog/about-us/2/" target="_blank" rel="noopener"><i class="fa-solid fa-user"></i> Head of IT Profile</a><a style="color: orange;" href="https://anispice.vercel.app" target="_blank" rel="noopener"><i class="fa-solid fa-microchip"></i> AniSpice</a></div></div>
 </div></section>
 
-<div class="cta"><div class="wrap"><h2>Ready to simulate your first circuit?</h2><p>Open the simulator and load any of the 200 examples.</p><div class="btns"><a class="btn p" href="simulator/index.html" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Launch Simulator</a><a class="btn g" href="manual.html">Read the Manual</a></div></div></div>
+<div class="cta"><div class="wrap"><h2>Ready to simulate your first circuit?</h2><p>Open the simulator and load any of the 200 examples.</p><div class="btns"><a class="btn p" href="/simulator" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Launch Simulator</a><a class="btn g" href="manual.html">Read the Manual</a></div></div></div>
 </main>
 <div id="site-footer"></div><script src="site.js"></script>
  <script src="link.js"></script>
@@ -2215,7 +2215,7 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
  /* Open every simulator link (including header nav, desktop and mobile) in a new tab */
  (function(){
   function fix(){
-   document.querySelectorAll('a[href*="simulator/"], a[href$="simulator"]').forEach(function(a){
+   document.querySelectorAll('a[href^="/simulator"]').forEach(function(a){
     if(a.target!=='_blank'){a.target='_blank';a.rel='noopener';}
    });
   }
@@ -2314,7 +2314,7 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
  f.addEventListener('load',function(){
   try{var d=f.contentDocument;if(!d.getElementById('embedFix')){var st=d.createElement('style');st.id='embedFix';st.textContent=CSS;d.head.appendChild(st)}drive()}catch(e){}
  });
- f.src='simulator/?embed=1&theme=dark&topic='+TOPIC+'&ex='+EX;
+ f.src='/simulator?embed=1&theme=dark&topic='+TOPIC+'&ex='+EX;
 })();
 </script>
 <script>
