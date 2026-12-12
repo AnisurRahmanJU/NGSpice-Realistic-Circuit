@@ -136,7 +136,7 @@
   if (!title || !icon) return;
   const sync = () => {
     const src = document.querySelector('#categoryList [data-cat].active i');
-    icon.className = src ? src.className : 'fa-solid fa-layer-group'; /* search across all categories */
+    icon.className = src ? src.className : 'fa-solid fa-calculator'; /* search across all categories */
   };
   new MutationObserver(sync).observe(title, { childList: true, characterData: true, subtree: true });
   sync();
