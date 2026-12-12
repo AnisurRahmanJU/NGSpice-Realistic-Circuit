@@ -93,3 +93,6 @@ updateAuthUI();initGoogle(40);
 
 /* footer: centered on mobile, default (left / right) on desktop */
 (function(){var st=document.createElement("style");st.textContent="@media(max-width:700px){footer.site .wrap{justify-content:center;text-align:center}footer.site .wrap>div{width:100%}footer.site a{margin:0 8px}}";document.head.appendChild(st)})();
+
+/* header: keep the theme / login / menu icons visible now that the nav has an extra link */
+(function(){var st=document.createElement("style");st.textContent="header.site .nav{flex-wrap:nowrap;gap:10px}header.site .brand{flex:0 0 auto}header.site .links{min-width:0}header.site .links a{white-space:nowrap}header.site #auth-area,header.site .ib{flex:0 0 auto}@media(min-width:901px) and (max-width:1320px){header.site .links{gap:2px}header.site .links a{padding-left:9px;padding-right:9px;font-size:13.5px}}@media(min-width:901px) and (max-width:1100px){header.site .brand span{display:none}header.site #login-btn span,header.site #user-name{display:none}}";document.head.appendChild(st)})();
