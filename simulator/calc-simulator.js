@@ -163,6 +163,10 @@ const CSS = `#cw{--accent-t:color-mix(in srgb,var(--accent) 14%,transparent);col
 #cw .formula-list{display:grid;gap:10px;margin-top:14px}
 #cw .formula-row{display:flex;justify-content:space-between;gap:16px;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:12px}#cw .formula-row:last-child{border:0;padding-bottom:0}
 #cw .formula-row code{color:var(--accent);font:600 12px ui-monospace,monospace;overflow-wrap:anywhere}#cw .formula-row span{color:var(--mut);text-align:right}
+#cw .cw-link{display:flex;align-items:center;justify-content:center;gap:10px;padding:13px 18px;border-radius:12px;text-decoration:none;font-weight:800;font-size:14px;letter-spacing:.01em;color:#fff;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#7c4dff));box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent);transition:transform .15s,box-shadow .15s,filter .15s}
+#cw .cw-link:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 10px 22px color-mix(in srgb,var(--accent) 45%,transparent)}
+#cw .cw-link:active{transform:translateY(0)}#cw .cw-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#cw .cw-link .cw-ext{font-size:12px;opacity:.85}
 #cw table{width:100%;border-collapse:collapse;font-size:12px}#cw td,#cw th{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left}#cw th{color:var(--mut)}`;
 let win, M, cur = -1;
 function spec(o) { const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
@@ -223,7 +227,7 @@ function show(i) {
   main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
     `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values</div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>${assumed ? '<p class="input-tip"><i class="fa-solid fa-circle-info"></i> Values not found in the circuit are assumed — edit them if needed.</p>' : ''}</div>` +
     `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
-    `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div class="formula-list">${it.outs.map((q) => `<div class="formula-row"><code>${esc(q.k)} = ${esc(q.s || q.e)}</code><span>${esc(q.l + (q.u && q.u !== 'text' ? ' · ' + q.u : ''))}</span></div>`).join('')}</div></details></div>`;
+    `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div class="formula-list">${it.outs.map((q) => `<div class="formula-row"><code>${esc(q.k)} = ${esc(q.s || q.e)}</code><span>${esc(q.l + (q.u && q.u !== 'text' ? ' · ' + q.u : ''))}</span></div>`).join('')}</div></details><a class="cw-link" href="../calc" target="_blank" rel="noopener"><i class="fa-solid fa-calculator"></i><span>Calculator to Circuit</span><i class="fa-solid fa-arrow-up-right-from-square cw-ext"></i></a></div>`;
   const calc = () => { const v = {}; main.querySelectorAll('input[data-k]').forEach((n) => v[n.dataset.k] = val(n.value));
     $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="result-item"><div class="result-label">${esc(q.l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${q.u === 'text' ? '' : esc(q.u)}</span></div>${q.n ? `<div class="result-note">${esc(q.n)}</div>` : ''}</div>`; }).join(''); };
   main.oninput = calc; calc();
