@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Community – NGSpice Realistic Circuit Simulator</title>
+<meta name="description" content="Join the NGSpice Realistic Circuit Simulator community on Google Groups: ask questions, share circuits and read announcements.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>
+/* ===== site styles (inlined from site.css) ===== */
+:root{--bg:#f5f7fa;--panel:#fff;--ink:#16202c;--mut:#566475;--line:#dde3ea;--accent:#1565c0;--accent-t:rgba(21,101,192,.1);--top:#0f2236;--hero:#0f2236;--shadow:0 1px 3px rgba(16,32,48,.06),0 8px 24px rgba(16,32,48,.06);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2;--accent-t:rgba(90,170,242,.14);--top:#09111a;--hero:#0d1a28;--shadow:0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2;--accent-t:rgba(90,170,242,.14);--top:#09111a;--hero:#0d1a28;--shadow:0 8px 24px rgba(0,0,0,.35);color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent);text-decoration:none}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:20;background:var(--top);border-bottom:1px solid rgba(255,255,255,.08)}
+header.site::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--top);z-index:30}
+.nav{display:flex;align-items:center;gap:16px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:#eaf1f8;font-weight:700}
+.brand span{font-weight:400;opacity:.7;white-space:pre}
+.brand b{font-weight:700}
+nav.links{margin-left:auto;display:flex;align-items:center;gap:2px}
+nav.links a{color:#c8d6e4;padding:8px 13px;border-radius:6px;font-size:14.5px;font-weight:600}
+nav.links a:hover,nav.links a.on{background:rgba(255,255,255,.1);color:#fff}
+nav.links a.cta{background:#2f7fd1;color:#fff;margin-left:8px}
+nav.links a.cta:hover{background:#3a8ce0}
+.ib{background:none;border:1px solid rgba(255,255,255,.2);color:#eaf1f8;width:38px;height:38px;border-radius:6px;cursor:pointer;font-size:15px}
+.ib:hover{background:rgba(255,255,255,.1)}
+#burger{display:none;margin-left:auto}
+.th-sun{display:none}
+:root[data-theme="dark"] .th-sun{display:inline}:root[data-theme="dark"] .th-moon{display:none}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .th-sun{display:inline}:root:not([data-theme="light"]) .th-moon{display:none}}
+.eyebrow{color:var(--accent);font-weight:700;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase}
+h1,h2{letter-spacing:-.01em;line-height:1.2}
+h2{font-size:clamp(26px,3.2vw,36px);margin:8px 0 12px}
+.sub{color:var(--mut);max-width:660px;margin:0 0 38px}
+section{padding:80px 0}.alt{background:var(--panel);border-block:1px solid var(--line)}
+.grid{display:grid;gap:20px}.g3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px;box-shadow:var(--shadow)}
+.ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:var(--accent-t);color:var(--accent);font-size:18px;margin-bottom:16px;flex:none}
+.card h3{margin:0 0 6px;font-size:17.5px}.card p{margin:0;color:var(--mut);font-size:15px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:8px;font-weight:700;font-size:15px;border:1px solid transparent;cursor:pointer}
+.btn.p{background:#2f7fd1;color:#fff}.btn.p:hover{background:#3a8ce0}
+.btn.g{background:transparent;color:#eaf1f8;border-color:rgba(255,255,255,.3)}.btn.g:hover{background:rgba(255,255,255,.1)}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+code{background:var(--accent-t);color:var(--accent);padding:2px 7px;border-radius:5px;font:13px ui-monospace,Menlo,Consolas,monospace}
+pre{background:#0c1824;color:#cfe3f7;padding:16px;border-radius:8px;overflow-x:auto;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:12px 0 0}
+.page-head{background:var(--hero);color:#eaf1f8;padding:56px 0 48px}
+.page-head h1{font-size:clamp(30px,4vw,44px);margin:6px 0 10px}.page-head p{margin:0;color:#b3c5d6;max-width:640px}
+.page-head .eyebrow{color:#7ab8f0}
+footer.site{background:var(--top);color:#93a6b8;padding:30px 0;font-size:14px}
+footer.site .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer.site a{color:#c8d6e4;margin-left:16px}
+@media(max-width:900px){.g3{grid-template-columns:1fr 1fr}#burger{display:block}
+ nav.links{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1)}
+ nav.links.open{display:flex}nav.links a.cta{margin:6px 0 0;text-align:center}}
+@media(max-width:600px){.g3{grid-template-columns:1fr}section{padding:56px 0}}
+
+/* ===== Login (same look as simulator) ===== */
+#auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0}
+header.site #login-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:7px;border:1px solid #2d6ca2;background:linear-gradient(180deg,#2589d8,#186cb0);color:#fff;font:600 13.5px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(24,108,176,.3)}
+header.site #login-btn:hover{background:linear-gradient(180deg,#3097e8,#1e7bc4);border-color:#4cb4ff}
+#user-chip{display:none;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;background:#17324d;border:1px solid #2d527a;color:#eaf1f8}
+#user-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #4cc3ff;background:#0f2740;flex-shrink:0}
+#user-name{font-size:13px;font-weight:600;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.site #logout-btn{padding:4px 8px;border-radius:999px;border:1px solid #2d527a;background:#1f4166;color:#ffd6d6;font-size:12px;cursor:pointer}
+header.site #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff}
+#login-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,18,28,.62);align-items:center;justify-content:center;padding:14px}
+#login-modal{position:relative;width:350px;max-width:92vw;padding:28px 24px 24px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 48px rgba(0,0,0,.45);text-align:center}
+#login-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer}
+#login-modal-close:hover{color:var(--ink)}
+.login-modal-icon{font-size:32px;color:var(--accent);margin-bottom:8px}
+#login-modal h3{margin:4px 0 8px;font-size:17px;font-weight:700}
+#login-modal p{margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--mut)}
+#g_id_signin_container{display:flex;justify-content:center;min-height:44px}
+@media(max-width:900px){#auth-area{margin-left:auto}#burger{margin-left:0}}
+@media(max-width:520px){#user-name{display:none}.brand span{display:none}}
+
+/* ===== Professional header: single-line, no wrapping ===== */
+header.site .wrap{max-width:1320px}
+.nav{gap:14px;height:68px}
+.brand{white-space:nowrap;flex-shrink:0;gap:11px;font-size:16.5px;line-height:1.2;letter-spacing:.1px}
+.brand div{white-space:nowrap}
+.brand b{color:#fff;font-weight:700}
+.brand span{font-weight:400;opacity:.72}
+nav.links{gap:2px;white-space:nowrap;flex-wrap:nowrap}
+nav.links a{white-space:nowrap;padding:8px 11px;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.1px}
+nav.links a.cta{padding:9px 16px;margin-left:10px;border-radius:7px;box-shadow:0 2px 8px rgba(47,127,209,.35)}
+#auth-area{margin-left:6px}
+header.site #login-btn{padding:9px 15px;font-size:14px;line-height:1.2;border-radius:7px}
+#user-name{max-width:110px}
+.ib{flex-shrink:0}
+header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
+
+/* collapse to the menu button before anything can wrap */
+@media(max-width:1240px){
+ #burger{display:block;margin-left:0}
+ #auth-area{margin-left:auto}
+ nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+ nav.links.open{display:flex}
+ nav.links a{padding:11px 12px;font-size:15px}
+ nav.links a.cta{margin:8px 0 0;text-align:center}
+}
+@media(max-width:560px){.brand span{display:none}#user-name{display:none}}
+@media(max-width:380px){.brand{font-size:15px}header.site #login-btn span{display:none}}
+</style>
+<style>
+/* ===== community page styles ===== */
+.cm-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:56px 0 8px}
+.cm-card{display:flex;flex-direction:column;gap:4px;transition:transform .15s,border-color .15s}
+.cm-card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.cm-card .addr{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--accent);overflow-wrap:anywhere;margin:6px 0 14px}
+.cm-card .btns{margin-top:auto}
+.cm-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:9px;font-family:inherit;font-weight:700;font-size:14px;line-height:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none;transition:transform .15s,box-shadow .15s,filter .15s}
+.cm-btn:hover{transform:translateY(-2px);border-color:var(--accent);color:var(--accent)}
+.cm-btn.p{color:#fff;border-color:transparent;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#7c4dff));box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 30%,transparent)}
+.cm-btn.p:hover{color:#fff;filter:brightness(1.07);box-shadow:0 10px 22px color-mix(in srgb,var(--accent) 40%,transparent)}
+.cm-btn:focus-visible,.cm-form input:focus-visible,.cm-form textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cm-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px;align-items:start;padding:28px 0 72px}
+.cm-form{display:flex;flex-direction:column;gap:14px}
+.cm-form label{font-size:13px;font-weight:700;color:var(--mut);display:block;margin-bottom:5px}
+.cm-form input,.cm-form textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:15px;line-height:1.5;resize:vertical}
+.cm-form input:focus,.cm-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-t)}
+.cm-actions{display:flex;flex-wrap:wrap;gap:10px}.cm-actions .cm-btn{flex:1 1 150px;padding:13px 16px}
+.cm-note{font-size:12.5px;color:var(--mut);margin:0;line-height:1.55}.cm-note i{color:var(--accent)}
+.cm-status{min-height:20px;font-size:13px;font-weight:700;color:#1f9d63;margin:0}
+.cm-side h3{margin:0 0 10px;font-size:17px}
+.cm-steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
+.cm-steps li{display:flex;gap:12px;color:var(--mut);font-size:14.5px}
+.cm-steps li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent-t);color:var(--accent);font-weight:800;font-size:13px}
+.cm-steps b{color:var(--ink)}
+.cm-rules{margin:0;padding-left:18px;color:var(--mut);font-size:14px;display:grid;gap:6px}
+.cm-side .card+.card{margin-top:18px}
+@media(max-width:900px){.cm-groups{grid-template-columns:1fr 1fr}.cm-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.cm-groups{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-page="community">
+<div id="site-header"></div>
+
+<div class="page-head"><div class="wrap">
+  <div class="eyebrow">Community</div>
+  <h1>Join the Community</h1>
+  <p>Ask questions, share your circuits and read announcements. Our community runs on Google Groups, so you can follow it by email or on the web.</p>
+</div></div>
+
+<div class="wrap">
+  <!-- Group cards are generated from GROUPS in the script below -->
+  <div class="cm-groups" id="groupCards"></div>
+
+  <div class="cm-layout">
+    <div class="card">
+      <h2 style="margin-top:0;font-size:24px"><i class="fa-regular fa-paper-plane" style="color:var(--accent)"></i> Send a message</h2>
+      <p class="cm-note" style="margin-bottom:18px">Fill in the three fields and press Submit. Your email app opens with everything filled in, just press Send there.</p>
+      <form class="cm-form" id="groupForm" autocomplete="off">
+        <div><label for="gAddress">Google Group address</label><input type="email" id="gAddress" list="gList" placeholder="group-name@googlegroups.com" required><datalist id="gList"></datalist></div>
+        <div><label for="gSubject">Title (email subject)</label><input type="text" id="gSubject" placeholder="Short title for your post" required maxlength="150"></div>
+        <div><label for="gMessage">Your message</label><textarea id="gMessage" rows="6" placeholder="Write your message here…" required></textarea></div>
+        <div class="cm-actions">
+          <button type="submit" class="cm-btn p"><i class="fa-solid fa-paper-plane"></i> Submit</button>
+          <button type="button" class="cm-btn" id="gmailBtn" title="Open Gmail in a new tab with the message filled in"><i class="fa-brands fa-google"></i> Open in Gmail</button>
+          <button type="button" class="cm-btn" id="copyBtn" title="Copy the message text"><i class="fa-regular fa-copy"></i> Copy</button>
+        </div>
+        <p class="cm-status" id="gStatus" role="status" aria-live="polite"></p>
+        <p class="cm-note"><i class="fa-solid fa-circle-info"></i> Messages are reviewed by a moderator before they appear. Once approved, your name and email address are shown in the public group archive.</p>
+      </form>
+    </div>
+
+    <aside class="cm-side">
+      <div class="card">
+        <h3><i class="fa-solid fa-route" style="color:var(--accent)"></i> How it works</h3>
+        <ol class="cm-steps">
+          <li><div><b>Pick a group.</b> Press “Send a message” on a card to fill in its address.</div></li>
+          <li><div><b>Write your post.</b> Add a clear title and your message, then press Submit.</div></li>
+          <li><div><b>Send it.</b> Your email app (or Gmail) opens ready to send. A moderator approves it, then it goes live.</div></li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3><i class="fa-solid fa-handshake-angle" style="color:var(--accent)"></i> Community rules</h3>
+        <ul class="cm-rules">
+          <li>Be kind and keep it on topic: circuits, NGSpice and the simulator.</li>
+          <li>Share your netlist or a short description of the circuit when asking for help.</li>
+          <li>No spam, ads or private information.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="site-footer"></div>
+<script src="site.js"></script>
+<script>
+/* ============ EDIT THESE: your Google Groups ============
+   name  : card title            desc : short text
+   email : the group's address   (post by email goes here)
+   url   : the group's web page  (https://groups.google.com/g/YOUR-GROUP-NAME)
+   post  : false = read-only group (announcements: only owners post)           */
+var GROUPS = [
+  { name: "Announcements", icon: "fa-bullhorn", desc: "News, new features and release notes. Read-only for members.", email: "ngspice-announcements@googlegroups.com", url: "https://groups.google.com/g/ngspice-announcements", post: false },
+  { name: "Help & Support", icon: "fa-life-ring", desc: "Stuck on a circuit or an error? Ask here and get help.", email: "ngspice-support@googlegroups.com", url: "https://groups.google.com/g/ngspice-support", post: true },
+  { name: "Community Forum", icon: "fa-comments", desc: "Share circuits, ideas and projects with other learners.", email: "ngspice-community@googlegroups.com", url: "https://groups.google.com/g/ngspice-community", post: true }
+];
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var addr = $("gAddress"), subj = $("gSubject"), msg = $("gMessage"), status = $("gStatus");
+
+  /* group cards + address suggestions */
+  $("groupCards").innerHTML = GROUPS.map(function (g, i) {
+    return '<div class="card cm-card"><div class="ic"><i class="fa-solid ' + esc(g.icon) + '"></i></div><h3>' + esc(g.name) + '</h3><p>' + esc(g.desc) + '</p><div class="addr">' + esc(g.email) + '</div>' +
+      '<div class="btns"><a class="cm-btn p" href="' + esc(g.url) + '" target="_blank" rel="noopener"><i class="fa-brands fa-google"></i> Join group</a>' +
+      (g.post ? '<button type="button" class="cm-btn" data-i="' + i + '"><i class="fa-regular fa-envelope"></i> Send a message</button>' : '') + '</div></div>';
+  }).join("");
+  $("gList").innerHTML = GROUPS.filter(function (g) { return g.post; }).map(function (g) { return '<option value="' + esc(g.email) + '">' + esc(g.name) + "</option>"; }).join("");
+  var first = GROUPS.filter(function (g) { return g.post; })[0];
+  if (first) addr.value = first.email;
+
+  $("groupCards").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]"); if (!b) return;
+    addr.value = GROUPS[+b.dataset.i].email;
+    $("groupForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(function () { subj.focus({ preventScroll: true }); }, 350);
+  });
+
+  /* build the message parts */
+  function parts() {
+    return { to: addr.value.trim(), su: subj.value.trim(), body: msg.value.trim().replace(/\r?\n/g, "\r\n") };
+  }
+  function mailto(p) { return "mailto:" + encodeURIComponent(p.to).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(p.su) + "&body=" + encodeURIComponent(p.body); }
+  function gmail(p) { return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(p.to) + "&su=" + encodeURIComponent(p.su) + "&body=" + encodeURIComponent(p.body); }
+  function say(t, bad) { status.textContent = t; status.style.color = bad ? "#d64545" : "#1f9d63"; }
+  window.__community = { parts: parts, mailto: mailto, gmail: gmail };
+
+  $("groupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    window.location.href = mailto(parts());
+    say("Your email app should open now. Press Send there to finish.");
+  });
+  $("gmailBtn").addEventListener("click", function () {
+    if (!$("groupForm").reportValidity()) return;
+    window.open(gmail(parts()), "_blank", "noopener");
+    say("Gmail opened in a new tab. Press Send there to finish.");
+  });
+  $("copyBtn").addEventListener("click", function () {
+    var p = parts(), text = "To: " + p.to + "\nSubject: " + p.su + "\n\n" + msg.value.trim();
+    var done = function () { say("Copied. Paste it into any email app."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { say("Could not copy automatically.", true); });
+    else { msg.select(); try { document.execCommand("copy"); done(); } catch (x) { say("Could not copy automatically.", true); } }
+  });
+})();
+</script>
+</body>
+</html>
