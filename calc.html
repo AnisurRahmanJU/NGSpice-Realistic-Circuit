@@ -11,16 +11,15 @@
 <link rel="stylesheet" href="calc.css">
 <style>
 /* Calculator to Circuit header row + Circuit to Calculator button */
-.cl-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:30px;padding-bottom:0}
-.cl-topbar + .calc-layout{padding-top:20px}
-.cl-topbar .cl-title{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:clamp(26px,3.2vw,36px);line-height:1.2;font-weight:700;letter-spacing:normal;color:var(--ink)}
+.cl-headrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 18px}
+.cl-headrow .cl-title{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:clamp(26px,3.2vw,36px);line-height:1.2;font-weight:700;letter-spacing:normal;color:var(--ink)}
 .cl-switch{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;position:relative;display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;font-weight:700;font-size:.95rem;text-decoration:none;color:#fff;background:linear-gradient(135deg,#2563eb 0%,#7c3aed 100%);box-shadow:0 8px 20px -6px rgba(37,99,235,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;white-space:nowrap}
 .cl-switch i{transition:transform .25s ease}
 .cl-switch:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 12px 26px -6px rgba(124,58,237,.6),inset 0 1px 0 rgba(255,255,255,.3)}
 .cl-switch:hover i:last-child{transform:translateX(4px)}
 .cl-switch:active{transform:translateY(0)}
 .cl-switch:focus-visible{outline:3px solid rgba(124,58,237,.5);outline-offset:3px}
-@media (max-width:520px){.cl-topbar{flex-direction:column;align-items:stretch}.cl-switch{justify-content:center}}
+@media (max-width:520px){.cl-headrow{flex-direction:column;align-items:stretch}.cl-switch{justify-content:center}}
 </style>
 </head>
 <body data-page="calc">
@@ -34,10 +33,6 @@
       <div class="calc-stats" style="display:none" aria-hidden="true"><span><b id="totalCount">100</b> calculators</span><span><b id="categoryCount">10</b> categories</span><span><b>Free</b> to use</span></div>
     </div>
   </section>
-  <div class="calc-shell cl-topbar">
-    <h1 class="cl-title">Calculator to Circuit</h1>
-    <a class="cl-switch" href="/simulator"><i class="fa-solid fa-microchip"></i><span>Circuit to Calculator</span><i class="fa-solid fa-arrow-right"></i></a>
-  </div>
   <div class="calc-shell calc-layout">
     <aside class="calc-sidebar" aria-label="Calculator filters">
       <div class="search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input id="calcSearch" type="search" placeholder="Search calculators…" autocomplete="off" aria-label="Search calculators"></div>
@@ -46,7 +41,11 @@
       <button type="button" id="clearFilters" hidden style="display:none" tabindex="-1" aria-hidden="true"></button>
     </aside>
     <section class="calc-content" aria-label="Circuit calculators">
-            <div class="calc-toolbar"><div><h2 id="sectionTitle">DC circuits</h2><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
+      <div class="cl-headrow">
+        <h1 class="cl-title">Calculator to Circuit</h1>
+        <a class="cl-switch" href="/simulator"><i class="fa-solid fa-microchip"></i><span>Circuit to Calculator</span><i class="fa-solid fa-arrow-right"></i></a>
+      </div>
+      <div class="calc-toolbar"><div><h2 id="sectionTitle">DC circuits</h2><p id="sectionDesc">Choose a calculator to get started.</p></div><label class="sort-label">Sort <select id="calcSort"><option value="default">Default</option><option value="az">A–Z</option></select></label></div>
       <div id="calculatorGrid" class="calculator-grid"></div>
       <div id="emptyState" class="empty-state" hidden><i class="fa-solid fa-magnifying-glass"></i><h3>No calculators found</h3><p>Try another search term or clear the category filter.</p></div>
     </section>
