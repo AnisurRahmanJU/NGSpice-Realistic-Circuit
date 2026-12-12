@@ -136,7 +136,7 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
         <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gp)"/><rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gp2)"/>
         <g id="scene"></g><g id="over"></g>
       </svg>
-      <div class="status"><span id="sCoord">x 0 · y 0</span><span id="sView">Schematic View</span><span id="sHint" hidden></span><span class="sp"></span><span id="sCount"></span><button id="bCalc" type="button" title="Calculate this circuit" style="font:700 12px system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 10px;cursor:pointer;pointer-events:auto;white-space:nowrap;flex:none"><i class="fa-solid fa-calculator" aria-hidden="true"></i> Calculate this Circuit</button></div>
+      <div class="status"><span id="sCoord">x 0 · y 0</span><span id="sView">Schematic View</span><span id="sHint" hidden></span><span class="sp"></span><span id="sCount"></span><button id="bCalc" type="button" title="Calculate this circuit" style="font:700 12px system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 10px;cursor:pointer;pointer-events:auto;white-space:nowrap;flex:none"><i class="fa-solid fa-calculator" aria-hidden="true"></i>Circuit to Calculator</button></div>
     </div>
     <div class="vsplit" id="split" title="Drag to resize · double-click to minimize"></div>
     <div class="dock">
@@ -157,7 +157,7 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
   </section>
   <div class="hsplit" id="rzSide" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize Properties / NGSpice · double-click to reset"></div>
   <aside class="side">
-    <div class="stabs"><button data-p="prop" class="on">Properties</button><button data-p="net">Editable NGSpice</button><button data-p="calc" id="tabCalc" title="Circuit Calculator">Circuit Calculator</button></div>
+    <div class="stabs"><button data-p="prop" class="on">Properties</button><button data-p="net">Editable NGSpice</button><button data-p="calc" id="tabCalc" title="Circuit to Calculator">Circuit to Calculator</button></div>
     <div id="pProp" class="spanel">
       <div class="nbar" id="pbar"><span class="hint">Component Properties</span></div>
       <div class="editor prop-editor"><div id="pbox" class="pbox-body"></div></div>
