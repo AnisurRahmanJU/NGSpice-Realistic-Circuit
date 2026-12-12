@@ -125,6 +125,8 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
 .cm-form input:focus,.cm-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-t)}
 .cm-actions{display:flex;flex-wrap:wrap;gap:10px}.cm-actions .cm-btn{flex:1 1 150px;padding:13px 16px}
 .cm-note{font-size:12.5px;color:var(--mut);margin:0;line-height:1.55}.cm-note i{color:var(--accent)}
+.cm-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cm-hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}
+.cm-btn[disabled]{opacity:.65;cursor:progress;transform:none}
 .cm-status{min-height:20px;font-size:13px;font-weight:700;color:#1f9d63;margin:0}
 .cm-side h3{margin:0 0 10px;font-size:17px}
 .cm-steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
@@ -134,7 +136,7 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
 .cm-rules{margin:0;padding-left:18px;color:var(--mut);font-size:14px;display:grid;gap:6px}
 .cm-side .card+.card{margin-top:18px}
 @media(max-width:900px){.cm-groups{grid-template-columns:1fr 1fr}.cm-layout{grid-template-columns:1fr}}
-@media(max-width:600px){.cm-groups{grid-template-columns:1fr}}
+@media(max-width:600px){.cm-groups{grid-template-columns:1fr}.cm-two{grid-template-columns:1fr}}
 </style>
 </head>
 <body data-page="community">
@@ -153,18 +155,21 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
   <div class="cm-layout">
     <div class="card">
       <h2 style="margin-top:0;font-size:24px"><i class="fa-regular fa-paper-plane" style="color:var(--accent)"></i> Send a message</h2>
-      <p class="cm-note" style="margin-bottom:18px">Fill in the three fields and press Submit. Your email app opens with everything filled in, just press Send there.</p>
+      <p class="cm-note" style="margin-bottom:18px">Fill in the form and press Submit. Your message is sent straight to the group, and a moderator approves it before it appears.</p>
       <form class="cm-form" id="groupForm" autocomplete="off">
         <div><label for="gAddress">Google Group address</label><input type="email" id="gAddress" list="gList" placeholder="group-name@googlegroups.com" required><datalist id="gList"></datalist></div>
+        <div class="cm-two">
+          <div><label for="gName">Your name</label><input type="text" id="gName" placeholder="Your name" required maxlength="80"></div>
+          <div><label for="gEmail">Your email <span style="font-weight:500">(optional, for replies)</span></label><input type="email" id="gEmail" placeholder="you@example.com" maxlength="120"></div>
+        </div>
         <div><label for="gSubject">Title (email subject)</label><input type="text" id="gSubject" placeholder="Short title for your post" required maxlength="150"></div>
-        <div><label for="gMessage">Your message</label><textarea id="gMessage" rows="6" placeholder="Write your message here…" required></textarea></div>
+        <div><label for="gMessage">Your message</label><textarea id="gMessage" rows="6" placeholder="Write your message here…" required maxlength="5000"></textarea></div>
+        <input class="cm-hp" type="text" id="gWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="cm-actions">
-          <button type="submit" class="cm-btn p"><i class="fa-solid fa-paper-plane"></i> Submit</button>
-          <button type="button" class="cm-btn" id="gmailBtn" title="Open Gmail in a new tab with the message filled in"><i class="fa-brands fa-google"></i> Open in Gmail</button>
-          <button type="button" class="cm-btn" id="copyBtn" title="Copy the message text"><i class="fa-regular fa-copy"></i> Copy</button>
+          <button type="submit" class="cm-btn p" id="submitBtn"><i class="fa-solid fa-paper-plane"></i> <span id="submitLabel">Submit</span></button>
         </div>
         <p class="cm-status" id="gStatus" role="status" aria-live="polite"></p>
-        <p class="cm-note"><i class="fa-solid fa-circle-info"></i> Messages are reviewed by a moderator before they appear. Once approved, your name and email address are shown in the public group archive.</p>
+        <p class="cm-note"><i class="fa-solid fa-circle-info"></i> Messages are reviewed by a moderator before they appear. Once approved, your name is shown in the public group archive.</p>
       </form>
     </div>
 
@@ -174,7 +179,7 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
         <ol class="cm-steps">
           <li><div><b>Pick a group.</b> Press “Send a message” on a card to fill in its address.</div></li>
           <li><div><b>Write your post.</b> Add a clear title and your message, then press Submit.</div></li>
-          <li><div><b>Send it.</b> Your email app (or Gmail) opens ready to send. A moderator approves it, then it goes live.</div></li>
+          <li><div><b>Submit.</b> Your message is delivered to the group. A moderator approves it, then it goes live.</div></li>
         </ol>
       </div>
       <div class="card">
@@ -197,6 +202,10 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
    email : the group's address   (post by email goes here)
    url   : the group's web page  (https://groups.google.com/g/YOUR-GROUP-NAME)
    post  : false = read-only group (announcements: only owners post)           */
+/* Paste your Google Apps Script web app URL here (see google-apps-script.gs). While it is empty,
+   Submit falls back to opening the visitor's email app. */
+var APPS_SCRIPT_URL = "";
+
 var GROUPS = [
   { name: "Announcements", icon: "fa-bullhorn", desc: "News, new features and release notes. Read-only for members.", email: "ngspice-announcements@googlegroups.com", url: "https://groups.google.com/g/ngspice-announcements", post: false },
   { name: "Help & Support", icon: "fa-life-ring", desc: "Stuck on a circuit or an error? Ask here and get help.", email: "ngspice-support@googlegroups.com", url: "https://groups.google.com/g/ngspice-support", post: true },
@@ -227,28 +236,31 @@ var GROUPS = [
 
   /* build the message parts */
   function parts() {
-    return { to: addr.value.trim(), su: subj.value.trim(), body: msg.value.trim().replace(/\r?\n/g, "\r\n") };
+    return { to: addr.value.trim(), subject: subj.value.trim(), message: msg.value.trim(), name: $("gName").value.trim(), email: $("gEmail").value.trim(), website: $("gWebsite").value };
   }
-  function mailto(p) { return "mailto:" + encodeURIComponent(p.to).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(p.su) + "&body=" + encodeURIComponent(p.body); }
-  function gmail(p) { return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(p.to) + "&su=" + encodeURIComponent(p.su) + "&body=" + encodeURIComponent(p.body); }
+  function mailto(p) { return "mailto:" + encodeURIComponent(p.to).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(p.subject) + "&body=" + encodeURIComponent((p.message + "\n\n- " + p.name + (p.email ? " <" + p.email + ">" : "")).replace(/\r?\n/g, "\r\n")); }
   function say(t, bad) { status.textContent = t; status.style.color = bad ? "#d64545" : "#1f9d63"; }
-  window.__community = { parts: parts, mailto: mailto, gmail: gmail };
+  window.__community = { parts: parts, mailto: mailto };
 
+  var btn = $("submitBtn"), label = $("submitLabel");
   $("groupForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    window.location.href = mailto(parts());
-    say("Your email app should open now. Press Send there to finish.");
-  });
-  $("gmailBtn").addEventListener("click", function () {
-    if (!$("groupForm").reportValidity()) return;
-    window.open(gmail(parts()), "_blank", "noopener");
-    say("Gmail opened in a new tab. Press Send there to finish.");
-  });
-  $("copyBtn").addEventListener("click", function () {
-    var p = parts(), text = "To: " + p.to + "\nSubject: " + p.su + "\n\n" + msg.value.trim();
-    var done = function () { say("Copied. Paste it into any email app."); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { say("Could not copy automatically.", true); });
-    else { msg.select(); try { document.execCommand("copy"); done(); } catch (x) { say("Could not copy automatically.", true); } }
+    var p = parts();
+    if (p.website) return;                                   /* honeypot: bots fill this hidden field */
+    if (!APPS_SCRIPT_URL) {                                  /* not set up yet: old behaviour */
+      window.location.href = mailto(p);
+      say("Your email app should open now. Press Send there to finish.");
+      return;
+    }
+    btn.disabled = true; label.textContent = "Sending…"; say("");
+    fetch(APPS_SCRIPT_URL, { method: "POST", body: JSON.stringify(p) })   /* plain-text body: no CORS preflight */
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) { say("Sent! A moderator will approve your message soon."); subj.value = ""; msg.value = ""; }
+        else say((d && d.error) || "Could not send your message. Please try again.", true);
+      })
+      .catch(function () { say("Could not send your message. Check your connection and try again.", true); })
+      .then(function () { btn.disabled = false; label.textContent = "Submit"; });
   });
 })();
 </script>
