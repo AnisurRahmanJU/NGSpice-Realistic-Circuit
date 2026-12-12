@@ -112,6 +112,16 @@
       if (back) back.click();                                 /* search cleared -> back to the previous category */
     }
   }, true);
+  /* Live search: every keystroke, paste, IME (e.g. Bengali) composition or clear-button click refreshes the results at once,
+     without needing Space or Enter. Only fires when the text actually changed since the last refresh. */
+  if (input) {
+    let last = input.value;
+    input.addEventListener('input', () => { last = input.value; });
+    ['keyup', 'keydown', 'compositionupdate', 'compositionend', 'paste', 'cut', 'search', 'change'].forEach(evt =>
+      input.addEventListener(evt, () => setTimeout(() => {
+        if (input.value !== last) input.dispatchEvent(new Event('input', { bubbles: true }));
+      }, 0)));
+  }
   const btns = Array.from(list.querySelectorAll('[data-cat]'));
   const dc = btns.find(b => /^\s*DC\b/i.test(b.textContent)) || btns[0];
   if (dc && !location.hash) dc.click();   /* a calculator asked for in the URL (#id or #random) keeps its own category */
