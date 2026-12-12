@@ -92,7 +92,7 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
 </style>
 <style>
 /* Example search (header, after Select Example) */
-.exsearch{position:relative;display:flex;align-items:center;flex:0 1 240px;min-width:150px;margin-left:4px}
+.exsearch{position:relative;display:flex;align-items:center;flex:1000 1 240px;min-width:150px;margin-left:4px}
 .exsearch>i{position:absolute;left:10px;font-size:12px;color:#4cc3ff;pointer-events:none}
 .exsearch input{width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;border-radius:999px;background:#17324d;border:1px solid #27466a;color:var(--topink);font:inherit;font-size:13px;outline:none}
 .exsearch input::placeholder{color:#8fb2cf}
@@ -108,6 +108,7 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
 #exResults .exr-m b{color:var(--accent);font-weight:700}
 #exResults mark{background:rgba(255,196,0,.35);color:inherit;border-radius:3px;padding:0 1px}
 #exResults .exr-none{padding:14px 10px;font-size:13px;color:var(--mut)}
+@media(min-width:701px){.top > .sp{display:none}} /* its empty flex slot + gap left a 12px strip after the search bar */
 @media(max-width:720px){.exsearch{flex:1 1 100%;margin:0}#exResults{width:100%;max-width:100%}}
 </style>
 </head>
