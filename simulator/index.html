@@ -498,6 +498,14 @@ document.addEventListener("DOMContentLoaded", function () {
         ctrl.setAttribute("aria-readonly", !logged ? "true" : "false");
       });
     }
+    // after logout, leave the Circuit Calculator tab
+    if (!logged) {
+      var pCalcEl = document.getElementById("pCalc");
+      if (pCalcEl && !pCalcEl.hidden) {
+        var propTab = document.querySelector('.stabs button[data-p="prop"]');
+        if (propTab) propTab.click();
+      }
+    }
   }
 
   function updateAuthUI() {
@@ -704,6 +712,10 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       }, true);
     }
+
+    // Gate: Circuit Calculator (Calculate this Circuit button + its tab) needs login, like Properties and NGSpice code
+    gateClick(document.getElementById("bCalc"), "Sign in with Google to use the Circuit Calculator.");
+    gateClick(document.getElementById("tabCalc"), "Sign in with Google to use the Circuit Calculator.");
 
     // Gate: Client cannot see or edit NGSpice code before login
     var netTabBtn = document.querySelector('.stabs button[data-p="net"]');
