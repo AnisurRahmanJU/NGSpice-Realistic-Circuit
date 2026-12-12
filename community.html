@@ -202,8 +202,8 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
    email : the group's address   (post by email goes here)
    url   : the group's web page  (https://groups.google.com/g/YOUR-GROUP-NAME)
    post  : false = read-only group (announcements: only owners post)           */
-/* Paste your Google Apps Script web app URL here (see google-apps-script.gs). While it is empty,
-   Submit falls back to opening the visitor's email app. */
+/* Paste your Google Apps Script web app URL here (see google-apps-script.gs).
+   Until you do, Submit shows "Sending is not set up yet" and nothing is sent. */
 var APPS_SCRIPT_URL = "";
 
 var GROUPS = [
@@ -238,18 +238,17 @@ var GROUPS = [
   function parts() {
     return { to: addr.value.trim(), subject: subj.value.trim(), message: msg.value.trim(), name: $("gName").value.trim(), email: $("gEmail").value.trim(), website: $("gWebsite").value };
   }
-  function mailto(p) { return "mailto:" + encodeURIComponent(p.to).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(p.subject) + "&body=" + encodeURIComponent((p.message + "\n\n- " + p.name + (p.email ? " <" + p.email + ">" : "")).replace(/\r?\n/g, "\r\n")); }
   function say(t, bad) { status.textContent = t; status.style.color = bad ? "#d64545" : "#1f9d63"; }
-  window.__community = { parts: parts, mailto: mailto };
+  window.__community = { parts: parts };
 
   var btn = $("submitBtn"), label = $("submitLabel");
   $("groupForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var p = parts();
     if (p.website) return;                                   /* honeypot: bots fill this hidden field */
-    if (!APPS_SCRIPT_URL) {                                  /* not set up yet: old behaviour */
-      window.location.href = mailto(p);
-      say("Your email app should open now. Press Send there to finish.");
+    if (!APPS_SCRIPT_URL) {                                  /* not set up yet: never open an email window */
+      console.warn("Community form: paste your Google Apps Script web app URL into APPS_SCRIPT_URL.");
+      say("Sending is not set up yet. Please try again later.", true);
       return;
     }
     btn.disabled = true; label.textContent = "Sending…"; say("");
