@@ -108,6 +108,20 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
 #exResults .exr-m b{color:var(--accent);font-weight:700}
 #exResults mark{background:rgba(255,196,0,.35);color:inherit;border-radius:3px;padding:0 1px}
 #exResults .exr-none{padding:14px 10px;font-size:13px;color:var(--mut)}
+.exbreak{display:none}
+@media(min-width:1101px){
+  /* Select Topic, Select Example and Search examples: three equal-width controls on one row */
+  header.top{row-gap:6px}
+  header.top .ex{display:contents}
+  header.top .ex label[for="topic"]{margin-left:18px}
+  header.top .ex label[for="exsel"]{margin-left:10px}
+  header.top .ex select{flex:1 1 0;width:auto;min-width:170px;max-width:none;box-sizing:border-box}
+  header.top .exsearch{flex:1 1 48px;min-width:170px;margin:0 0 0 10px} /* 48px = the selects' padding + border, so all three grow from the same base */
+  header.top .exsearch input{height:34px;padding:0 12px 0 32px;border-radius:9px;border-color:#2d527a;font-size:13.5px;box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.05)}
+  header.top .exsearch>i{left:12px}
+  header.top #exResults{left:auto;right:0}   /* search sits at the far right: open the results leftwards so they stay on screen */
+  .exbreak{display:block;flex:0 0 100%;height:0}   /* buttons start on the second header row */
+}
 @media(min-width:701px){.top > .sp{display:none}} /* its empty flex slot + gap left a 12px strip after the search bar */
 @media(max-width:720px){.exsearch{flex:1 1 100%;margin:0}#exResults{width:100%;max-width:100%}}
 </style>
@@ -118,6 +132,7 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
     <div><b>NGSpice Realistic</b><span> Circuit Simulator</span></div></a>
   <div class="ex"><label style="color:orange;" for="topic"><b>Select Topic</b></label><select id="topic" title="Topics 14 = Relay, 15 = Transformer, 16 = Buzzer Circuits (5 real-life examples); last topic = 7-Segment Display Circuits (examples 191-200)"></select><label style="color:orange;" for="exsel"><b>Select Example</b></label><select id="exsel"></select></div>
   <div class="exsearch" role="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="exSearch" type="search" placeholder="Search examples…" autocomplete="off" spellcheck="false" aria-label="Search all examples" aria-controls="exResults" aria-expanded="false" role="combobox"><div id="exResults" role="listbox" aria-label="Matching examples" hidden></div></div>
+  <span class="exbreak" aria-hidden="true"></span>
   <span class="sp"></span>
   <div class="grp"><button id="bNew" title="New schematic"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> New</button><button id="bOpen" title="Open a .cir netlist"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Open</button><button id="bCir" title="Save netlist (.cir)"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save</button><button id="bSvg" title="Export circuit + simulation graph as SVG"><i class="fa-solid fa-bezier-curve" aria-hidden="true"></i> SVG</button><button id="bPng" title="Export circuit + simulation graph as PNG"><i class="fa-solid fa-file-image" aria-hidden="true"></i> PNG</button></div>
   <div class="grp" id="grpUndo"><button id="bUndo" title="Undo (Ctrl+Z)">↶</button><button id="bRedo" title="Redo (Ctrl+Y)">↷</button></div>
