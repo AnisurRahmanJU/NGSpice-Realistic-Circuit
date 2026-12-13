@@ -7,7 +7,7 @@
 if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}
 try{if(window.self!==window.top)document.documentElement.classList.add("in-frame")}catch(e){document.documentElement.classList.add("in-frame")}</script>
-<title>NGSpice Simulator – NGSpice Realistic Circuit Simulator</title>
+<title>Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="styles.css">
@@ -168,7 +168,18 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
 /* simulator: show the signed-in user name in full (site.js hides / shortens it on narrower screens) */
 header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
 /* simulator: same font sizes and same gaps between the menu buttons as site.js on the other pages */
-@media(max-width:1639px){
+/* simulator: the menu stays horizontal. From 1700px down to 1300px the font sizes and gaps shrink smoothly from the site.js values; only below 1300px (strong zoom) does the menu button appear */
+@media(min-width:1320px) and (max-width:1699px){
+ header.site .wrap{padding:0 clamp(12px,calc(12px + (100vw - 1300px) * 0.02000),20px)}
+ header.site .nav{gap:clamp(6px,calc(6px + (100vw - 1300px) * 0.02000),14px)}
+ header.site .brand{font-size:clamp(13.5px,calc(13.5px + (100vw - 1300px) * 0.00750),16.5px);gap:clamp(7px,calc(7px + (100vw - 1300px) * 0.01000),11px)}
+ header.site nav.links a{font-size:clamp(12.5px,calc(12.5px + (100vw - 1300px) * 0.00375),14px);padding:8px clamp(4px,calc(4px + (100vw - 1300px) * 0.01750),11px)}
+ header.site nav.links a.cta{padding:9px clamp(8px,calc(8px + (100vw - 1300px) * 0.02000),16px);margin-left:clamp(4px,calc(4px + (100vw - 1300px) * 0.01500),10px)}
+ header.site #auth-area{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.01000),8px);margin-left:clamp(0px,calc(0px + (100vw - 1300px) * 0.01500),6px)}
+ header.site #user-chip{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.00500),6px)}
+ header.site #user-name{font-size:clamp(12px,calc(12px + (100vw - 1300px) * 0.00250),13px)}
+}
+@media(max-width:1319px){
  header.site #burger{display:block;margin-left:0}
  header.site #auth-area{margin-left:auto}
  header.site nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
