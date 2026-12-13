@@ -7,7 +7,7 @@
 if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}
 try{if(window.self!==window.top)document.documentElement.classList.add("in-frame")}catch(e){document.documentElement.classList.add("in-frame")}</script>
-<title>Simulator – NGSpice Realistic Circuit Simulator</title>
+<title>NGSpice Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="styles.css">
@@ -167,7 +167,27 @@ header.site #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff
 header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important} /* simulator: show the full login name */
 /* simulator: show the signed-in user name in full (site.js hides / shortens it on narrower screens) */
 header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
-@media(max-width:1650px){
+/* simulator: keep the horizontal menu on normal screens; compact it a little on mid-width screens so the full logo and user name still fit */
+@media(min-width:1300px) and (max-width:1700px){
+ header.site .nav{gap:8px}
+ header.site .brand{font-size:14.5px;gap:8px}
+ header.site nav.links a{padding:8px 7px;font-size:13px}
+ header.site nav.links a.cta{padding:8px 11px;margin-left:6px}
+ header.site #auth-area{margin-left:2px}
+ header.site #user-name{font-size:12px}
+}
+@media(min-width:1300px) and (max-width:1500px){
+ header.site .nav{gap:6px}
+ header.site .brand{font-size:13.5px;gap:7px}
+ header.site .brand img{width:28px;height:28px}
+ header.site nav.links{gap:0}
+ header.site nav.links a{padding:8px 5px;font-size:12.5px}
+ header.site nav.links a.cta{padding:8px 9px;margin-left:4px}
+ header.site #auth-area{gap:5px}
+ header.site #user-chip{gap:4px;padding:2px 5px 2px 3px}
+ header.site #logout-btn{padding:3px 6px;font-size:11px}
+}
+@media(max-width:1299px){
  header.site #burger{display:block;margin-left:0}
  header.site #auth-area{margin-left:auto}
  header.site nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
