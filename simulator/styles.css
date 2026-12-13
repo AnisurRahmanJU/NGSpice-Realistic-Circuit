@@ -6,8 +6,7 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
 button,select,input{font:inherit;color:var(--ink)} button,select{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer;transition:border-color .12s,background .12s}
 button:hover,select:hover{border-color:var(--accent)} button:active{transform:translateY(1px)}
 kbd{background:var(--code);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font:11px ui-monospace,Menlo,monospace} .sp{flex:1} .hint{color:var(--mut);font-size:12px}
-.top{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--top);color:var(--topink);flex-wrap:wrap;min-width:0;width:100%} .brand{display:flex;align-items:center;gap:9px;min-width:0}
-.brand b{display:block;font-size:15px;letter-spacing:.2px;line-height:1.1} .brand span{display:block;font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:#7fc4f2}
+.top{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--top);color:var(--topink);flex-wrap:wrap;min-width:0;width:100%}
 .ex{display:flex;align-items:center;gap:7px;margin-left:10px;min-width:0;flex:0 1 270px} .top label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:#8fb2cf}
 .ex select{width:100%;min-width:0;max-width:270px;background:#17324d;border-color:#27466a;color:var(--topink);overflow:hidden;text-overflow:ellipsis}
 .top .grp{display:flex;border-radius:7px;overflow:hidden;border:1px solid #27466a;min-width:0} .top .grp button{border:0;border-radius:0;background:#17324d;color:var(--topink);border-right:1px solid #27466a}
@@ -508,15 +507,6 @@ html.ng-guest #pProp .field select{
 }
 
 /* ---------- Auth Controls & Guest Restrictions ---------- */
-#auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.top #login-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:7px;border:1px solid #2d6ca2;background:linear-gradient(180deg,#2589d8,#186cb0);color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 2px 6px rgba(24,108,176,.3)}
-.top #login-btn:hover{background:linear-gradient(180deg,#3097e8,#1e7bc4);border-color:#4cb4ff}
-.top #login-btn i{color:#fff}
-#user-chip{display:none;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;background:#17324d;border:1px solid #2d527a;color:var(--topink)}
-#user-avatar{width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid #4cc3ff;background:#0f2740;flex-shrink:0}
-#user-name{font-size:12px;font-weight:600;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top #logout-btn{padding:3px 7px;border-radius:999px;background:#1f4166;border-color:#2d527a;color:#ffd6d6;font-size:12px}
-.top #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff}
 
 html.ng-guest .editor .cwrap{position:relative;overflow:hidden}
 html.ng-guest .editor .cwrap::after{content:"🔒 Login with Google to view or edit NGSpice code";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;font:600 12.5px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(4px);cursor:pointer;z-index:3}
@@ -527,26 +517,8 @@ html.ng-guest #bCir,
 html.ng-guest #bSvg,
 html.ng-guest #bPng{opacity:.65}
 
-#login-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,18,28,.62);align-items:center;justify-content:center;padding:14px}
-#login-modal{position:relative;width:350px;max-width:92vw;padding:28px 24px 24px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 48px rgba(0,0,0,.45);text-align:center}
-#login-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;padding:4px 8px}
-#login-modal-close:hover{color:var(--ink)}
-.login-modal-icon{font-size:32px;color:var(--accent);margin-bottom:8px}
-#login-modal h3{margin:4px 0 8px;font-size:17px;font-weight:700}
-#login-modal p{margin:0 0 18px;font-size:12.5px;line-height:1.5;color:var(--mut)}
-#g_id_signin_container{display:flex;justify-content:center;min-height:44px}
 
 /* ---------- Footer ---------- */
-.site-footer{flex:none;width:100%;margin-top:4px;background:var(--top);color:var(--topink);border-top:3px solid var(--accent);padding:18px 18px calc(12px + env(safe-area-inset-bottom,0px))}
-.foot-inner{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:18px 28px;flex-wrap:wrap}
-.foot-brand{display:flex;align-items:center;gap:10px;min-width:0}
-.foot-brand b{display:block;font-size:14px;letter-spacing:.2px;line-height:1.2}
-.foot-brand small{display:block;font-size:12px;color:#8fb2cf}
-.foot-links{display:flex;flex-wrap:wrap;gap:10px}
-.foot-links a{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border:1px solid #27466a;border-radius:999px;background:#17324d;color:var(--topink);text-decoration:none;font-size:12.5px;font-weight:600;transition:background .15s,border-color .15s,transform .15s,color .15s}
-.foot-links a:hover,.foot-links a:focus-visible{background:#1f4166;border-color:#4cb4ff;color:#fff;transform:translateY(-1px);outline:0}
-.foot-links a svg{flex:none;color:#4cc3ff}
-.foot-copy{max-width:1400px;margin:14px auto 0;padding-top:10px;border-top:1px solid #1f3a57;text-align:center;font-size:11.5px;color:#7f9bb5}
 
 @media(max-width:1100px){
 body{overflow:auto} .work{grid-template-columns:minmax(0,1fr);overflow:auto;grid-auto-rows:auto;flex:1 0 auto;min-height:0} .palette{height:var(--palH,260px);max-height:none}
@@ -555,12 +527,9 @@ body{overflow:auto} .work{grid-template-columns:minmax(0,1fr);overflow:auto;grid
 .hsplit{cursor:row-resize;height:14px}.hsplit::after{width:46px!important;height:4px!important;left:50%!important;top:5px!important;margin:0 0 0 -23px!important}
 }
 @media(max-width:700px){
-.foot-inner{flex-direction:column;align-items:flex-start}
-.foot-links{width:100%}
-.foot-links a{flex:1 1 auto;justify-content:center}
 }
 @media(max-width:600px){
-.top{gap:7px;padding:8px} .brand{flex:1 1 100%;min-width:0} .top .sp{display:none} .ex{flex:1 1 100%;width:100%;max-width:100%;margin:0} .ex select{flex:1;width:0;min-width:0;max-width:none}
+.top{gap:7px;padding:8px} .top .sp{display:none} .ex{flex:1 1 100%;width:100%;max-width:100%;margin:0} .ex select{flex:1;width:0;min-width:0;max-width:none}
 .top .grp{flex:1 1 auto;min-width:0} .top .grp button{flex:1;min-width:0;padding:5px;font-size:12px} .top .auto{font-size:11px} button.run{padding:6px 10px;white-space:nowrap}
 }
 @media(max-width:380px){
