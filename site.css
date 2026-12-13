@@ -1,97 +1,138 @@
-:root{--bg:#f5f7fa;--panel:#fff;--ink:#16202c;--mut:#566475;--line:#dde3ea;--accent:#1565c0;--accent-t:rgba(21,101,192,.1);--top:#0f2236;--hero:#0f2236;--shadow:0 1px 3px rgba(16,32,48,.06),0 8px 24px rgba(16,32,48,.06);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2;--accent-t:rgba(90,170,242,.14);--top:#09111a;--hero:#0d1a28;--shadow:0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0b121a;--panel:#131d29;--ink:#e7edf3;--mut:#98a9ba;--line:#243243;--accent:#5aaaf2;--accent-t:rgba(90,170,242,.14);--top:#09111a;--hero:#0d1a28;--shadow:0 8px 24px rgba(0,0,0,.35);color-scheme:dark}
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
-a{color:var(--accent);text-decoration:none}
-.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
-header.site{position:sticky;top:0;z-index:20;background:var(--top);border-bottom:1px solid rgba(255,255,255,.08)}
-header.site::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--top);z-index:30}
-.nav{display:flex;align-items:center;gap:16px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;color:#eaf1f8;font-weight:700}
-.brand span{font-weight:400;opacity:.7;white-space:pre}
-.brand b{font-weight:700}
-nav.links{margin-left:auto;display:flex;align-items:center;gap:2px}
-nav.links a{color:#c8d6e4;padding:8px 13px;border-radius:6px;font-size:14.5px;font-weight:600}
-nav.links a:hover,nav.links a.on{background:rgba(255,255,255,.1);color:#fff}
-nav.links a.cta{background:#2f7fd1;color:#fff;margin-left:8px}
-nav.links a.cta:hover{background:#3a8ce0}
-.ib{background:none;border:1px solid rgba(255,255,255,.2);color:#eaf1f8;width:38px;height:38px;border-radius:6px;cursor:pointer;font-size:15px}
-.ib:hover{background:rgba(255,255,255,.1)}
-#burger{display:none;margin-left:auto}
-.th-sun{display:none}
-:root[data-theme="dark"] .th-sun{display:inline}:root[data-theme="dark"] .th-moon{display:none}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .th-sun{display:inline}:root:not([data-theme="light"]) .th-moon{display:none}}
-.eyebrow{color:var(--accent);font-weight:700;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase}
-h1,h2{letter-spacing:-.01em;line-height:1.2}
-h2{font-size:clamp(26px,3.2vw,36px);margin:8px 0 12px}
-.sub{color:var(--mut);max-width:660px;margin:0 0 38px}
-section{padding:80px 0}.alt{background:var(--panel);border-block:1px solid var(--line)}
-.grid{display:grid;gap:20px}.g3{grid-template-columns:repeat(3,1fr)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px;box-shadow:var(--shadow)}
-.ic{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:var(--accent-t);color:var(--accent);font-size:18px;margin-bottom:16px;flex:none}
-.card h3{margin:0 0 6px;font-size:17.5px}.card p{margin:0;color:var(--mut);font-size:15px}
-.btn{display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:8px;font-weight:700;font-size:15px;border:1px solid transparent;cursor:pointer}
-.btn.p{background:#2f7fd1;color:#fff}.btn.p:hover{background:#3a8ce0}
-.btn.g{background:transparent;color:#eaf1f8;border-color:rgba(255,255,255,.3)}.btn.g:hover{background:rgba(255,255,255,.1)}
-.btns{display:flex;flex-wrap:wrap;gap:12px}
-code{background:var(--accent-t);color:var(--accent);padding:2px 7px;border-radius:5px;font:13px ui-monospace,Menlo,Consolas,monospace}
-pre{background:#0c1824;color:#cfe3f7;padding:16px;border-radius:8px;overflow-x:auto;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:12px 0 0}
-.page-head{background:var(--hero);color:#eaf1f8;padding:56px 0 48px}
-.page-head h1{font-size:clamp(30px,4vw,44px);margin:6px 0 10px}.page-head p{margin:0;color:#b3c5d6;max-width:640px}
-.page-head .eyebrow{color:#7ab8f0}
-footer.site{background:var(--top);color:#93a6b8;padding:30px 0;font-size:14px}
-footer.site .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-footer.site a{color:#c8d6e4;margin-left:16px}
-@media(max-width:900px){.g3{grid-template-columns:1fr 1fr}#burger{display:block}
- nav.links{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1)}
- nav.links.open{display:flex}nav.links a.cta{margin:6px 0 0;text-align:center}}
-@media(max-width:600px){.g3{grid-template-columns:1fr}section{padding:56px 0}}
+(function(){
+var page=document.body.getAttribute("data-page")||""; 
+/* data-root: path back to the site root for pages in a sub-folder (the simulator uses data-root="../") */
+var P=document.body.getAttribute("data-root")||"";
+function on(p){return p===page?' class="on"':''}
+  
+/* ===== Same Google login as the simulator (same client id + same storage key) ===== */
+var GOOGLE_CLIENT_ID="67521400455-0bt9eptaruohutmhnmlo4mpbm4lj6dqt.apps.googleusercontent.com";
+var STORAGE_KEY="ngspice_cvp_user";
 
-/* ===== Login (same look as simulator) ===== */
-#auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0}
-header.site #login-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:7px;border:1px solid #2d6ca2;background:linear-gradient(180deg,#2589d8,#186cb0);color:#fff;font:600 13.5px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(24,108,176,.3)}
-header.site #login-btn:hover{background:linear-gradient(180deg,#3097e8,#1e7bc4);border-color:#4cb4ff}
-#user-chip{display:none;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;background:#17324d;border:1px solid #2d527a;color:#eaf1f8}
-#user-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #4cc3ff;background:#0f2740;flex-shrink:0}
-#user-name{font-size:13px;font-weight:600;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-header.site #logout-btn{padding:4px 8px;border-radius:999px;border:1px solid #2d527a;background:#1f4166;color:#ffd6d6;font-size:12px;cursor:pointer}
-header.site #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff}
-#login-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,18,28,.62);align-items:center;justify-content:center;padding:14px}
-#login-modal{position:relative;width:350px;max-width:92vw;padding:28px 24px 24px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 48px rgba(0,0,0,.45);text-align:center}
-#login-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer}
-#login-modal-close:hover{color:var(--ink)}
-.login-modal-icon{font-size:32px;color:var(--accent);margin-bottom:8px}
-#login-modal h3{margin:4px 0 8px;font-size:17px;font-weight:700}
-#login-modal p{margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--mut)}
-#g_id_signin_container{display:flex;justify-content:center;min-height:44px}
-@media(max-width:900px){#auth-area{margin-left:auto}#burger{margin-left:0}}
-@media(max-width:520px){#user-name{display:none}.brand span{display:none}}
+document.getElementById("site-header").outerHTML='<header class="site"><div class="wrap nav"><a class="brand" href="'+P+'index.html" aria-label="Home"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f2740"/><path d="M4 16h5l2-6 4 12 3-9 2 3h8" fill="none" stroke="#4cc3ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>NGSpice Realistic</b><span> Circuit Simulator</span></div></a>'+
+'<nav class="links" id="menu" aria-label="Main"><a href="'+P+'index.html"'+on("home")+'>Home</a><a href="'+P+'docs.html"'+on("docs")+'>Docs</a><a href="'+P+'manual.html"'+on("manual")+'>User Manual</a><a href="'+P+'calc.html"'+on("calc")+'>Calculators</a><a href="/community"'+on("community")+'>Community</a><a href="'+P+'index.html#resistor">Resistor Game</a><a href="'+P+'index.html#about">About Me</a><a href="'+P+'index.html#contact">Contact Me</a><a href="/simulator" class="cta'+(page==="simulator"?' live':'')+'">'+(page==="simulator"?"Simulator Active":"Launch Simulator")+'</a></nav>'+
+'<div id="auth-area"><button type="button" id="login-btn" title="Login with Google"><i class="fa-brands fa-google" aria-hidden="true"></i><span>Login</span></button>'+
+'<div id="user-chip"><img id="user-avatar" src="" alt=""><span id="user-name"></span><button type="button" id="logout-btn" title="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div></div>'+
+'<button class="ib" id="theme" title="Switch light / dark theme" aria-label="Switch light or dark theme"><i class="fa-solid fa-moon th-moon"></i><i class="fa-solid fa-sun th-sun"></i></button><button class="ib" id="burger" aria-label="Menu"><i class="fa-solid fa-bars"></i></button></div></header>'+
+'<div id="login-modal-overlay"><div id="login-modal"><button type="button" id="login-modal-close" title="Close">&times;</button><div class="login-modal-icon"><i class="fa-brands fa-google" aria-hidden="true"></i></div><h3>Sign in</h3><p id="login-modal-msg">Sign in with Google to unlock all NGSpice features in the simulator.</p><div id="g_id_signin_container"></div></div></div>';
 
-/* ===== Professional header: single-line, no wrapping ===== */
-header.site .wrap{max-width:1320px}
-.nav{gap:14px;height:68px}
-.brand{white-space:nowrap;flex-shrink:0;gap:11px;font-size:16.5px;line-height:1.2;letter-spacing:.1px}
-.brand div{white-space:nowrap}
-.brand b{color:#fff;font-weight:700}
-.brand span{font-weight:400;opacity:.72}
-nav.links{gap:2px;white-space:nowrap;flex-wrap:nowrap}
-nav.links a{white-space:nowrap;padding:8px 11px;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.1px}
-nav.links a.cta{padding:9px 16px;margin-left:10px;border-radius:7px;box-shadow:0 2px 8px rgba(47,127,209,.35)}
-#auth-area{margin-left:6px}
-header.site #login-btn{padding:9px 15px;font-size:14px;line-height:1.2;border-radius:7px}
-#user-name{max-width:110px}
-.ib{flex-shrink:0}
-header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
+document.getElementById("site-footer").outerHTML='<footer class="site"><div class="wrap"><div>&copy; 2026 Md. Anisur Rahman &middot; NGSpice Realistic Circuit Simulator</div><div><a href="/simulator">Simulator</a><a href="'+P+'calc.html">Calculators</a><a href="/community">Community</a><a href="'+P+'docs.html">Docs</a><a href="'+P+'manual.html">User Manual</a><a href="https://github.com/AnisurRahmanJU/NGSpice-Realistic-Circuit" target="_blank" rel="noopener noreferrer">GitHub ↗️</a><a href="mailto:poetanis@gmail.com">E-mail ↗️</a></div></div></footer>';
 
-/* collapse to the menu button before anything can wrap */
-@media(max-width:1240px){
- #burger{display:block;margin-left:0}
- #auth-area{margin-left:auto}
- nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
- nav.links.open{display:flex}
- nav.links a{padding:11px 12px;font-size:15px}
- nav.links a.cta{margin:8px 0 0;text-align:center}
+var root=document.documentElement,menu=document.getElementById("menu");
+try{var t=localStorage.getItem("theme");if(t)root.setAttribute("data-theme",t)}catch(e){}
+document.getElementById("theme").onclick=function(){var c=root.getAttribute("data-theme");var dark=c==="dark"||(!c&&matchMedia("(prefers-color-scheme:dark)").matches);var n=dark?"light":"dark";root.setAttribute("data-theme",n);try{localStorage.setItem("theme",n)}catch(e){}};
+document.getElementById("burger").onclick=function(){menu.classList.toggle("open")};
+menu.addEventListener("click",function(e){if(e.target.tagName==="A")menu.classList.remove("open")});
+
+/* ===== Login logic ===== */
+function getUser(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")}catch(e){return null}}
+function setUser(u){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(u))}catch(e){}}
+function clearUser(){try{localStorage.removeItem(STORAGE_KEY)}catch(e){}}
+function parseJwt(token){
+  try{
+    var b64=token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+    var json=decodeURIComponent(atob(b64).split("").map(function(c){return "%"+("00"+c.charCodeAt(0).toString(16)).slice(-2)}).join("")); 
+    return JSON.parse(json);
+  }catch(e){return null}
 }
-@media(max-width:560px){.brand span{display:none}#user-name{display:none}}
-@media(max-width:380px){.brand{font-size:15px}header.site #login-btn span{display:none}}
+var loginBtn=document.getElementById("login-btn"),userChip=document.getElementById("user-chip"),
+    overlay=document.getElementById("login-modal-overlay");
+
+function updateAuthUI(){
+  var u=getUser();
+  if(u){
+    loginBtn.style.display="none";userChip.style.display="flex";
+    document.getElementById("user-avatar").src=u.picture||"";
+    document.getElementById("user-name").textContent=u.name||u.email||"Signed in";
+  }else{
+    loginBtn.style.display="inline-flex";userChip.style.display="none";
+  }
+  /* lets a page (the simulator) react to login / logout */
+  try{window.dispatchEvent(new CustomEvent("ngspice-auth",{detail:{user:u}}))}catch(e){}
+}
+function googleReady(){return window.google&&google.accounts&&google.accounts.id}
+function handleCredentialResponse(resp){
+  var p=parseJwt(resp.credential);if(!p)return;
+  setUser({name:p.name,email:p.email,picture:p.picture});
+  updateAuthUI();closeModal();
+}
+function initGoogle(retries){
+  if(googleReady()){
+    google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:handleCredentialResponse,auto_select:false,cancel_on_tap_outside:true});
+    return;
+  }
+  if(retries>0)setTimeout(function(){initGoogle(retries-1)},150);
+}
+function openModal(msg){
+  if(msg)document.getElementById("login-modal-msg").textContent=msg;
+  overlay.style.display="flex";
+  try{
+    if(googleReady()){
+      var c=document.getElementById("g_id_signin_container");c.innerHTML="";
+      google.accounts.id.renderButton(c,{theme:"outline",size:"large",type:"standard",shape:"pill"});
+      google.accounts.id.prompt();
+    }
+  }catch(e){}
+}
+function closeModal(){overlay.style.display="none"}
+  
+/* load Google Identity Services */
+var gs=document.createElement("script");gs.src="https://accounts.google.com/gsi/client";gs.async=true;gs.defer=true;
+document.head.appendChild(gs);
+
+loginBtn.addEventListener("click",function(){openModal("Sign in with Google to unlock all NGSpice features.")});
+document.getElementById("logout-btn").addEventListener("click",function(){
+  if(!confirm("Do you want to logout?"))return;
+  clearUser();updateAuthUI();
+  if(googleReady())google.accounts.id.disableAutoSelect();
+});
+document.getElementById("login-modal-close").addEventListener("click",closeModal);
+overlay.addEventListener("click",function(e){if(e.target===overlay)closeModal()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeModal()});
+window.addEventListener("storage",function(e){if(e.key===STORAGE_KEY)updateAuthUI()});
+
+updateAuthUI();initGoogle(40);
+})();
+/* clean links: loads link.js from the same folder (no index.html, no .html where the host allows) */
+(function(){var s=document.createElement("script");s.src="link.js";document.head.appendChild(s)})();
+
+/* footer: centered on mobile, default (left / right) on desktop */
+(function(){var st=document.createElement("style");st.textContent="@media(max-width:700px){footer.site .wrap{justify-content:center;text-align:center}footer.site .wrap>div{width:100%}footer.site a{margin:0 8px}}";document.head.appendChild(st)})();
+
+/* header: keep logo, nav links, Launch Simulator, user chip and theme icon from overlapping */
+(function(){var st=document.createElement("style");st.textContent="header.site .nav{flex-wrap:nowrap!important;gap:10px}header.site .brand{flex:0 0 auto!important}header.site .links a{white-space:nowrap}header.site .links a.cta{flex:0 0 auto}header.site #auth-area,header.site .ib{flex:0 0 auto!important}header.site #user-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(min-width:901px){header.site .links{min-width:0!important;flex:1 1 0!important;flex-wrap:wrap!important;justify-content:flex-end!important;margin-left:auto!important;row-gap:0}}@media(min-width:901px) and (max-width:1900px){header.site #user-name,header.site #login-btn span{display:none}}@media(min-width:901px) and (max-width:1900px){header.site .links{gap:0!important}header.site .links a{padding-left:9px;padding-right:9px;font-size:14px}}@media(min-width:901px) and (max-width:1300px){header.site .links a{padding-left:6px;padding-right:6px;font-size:13px}header.site .brand{font-size:14px}}@media(min-width:901px) and (max-width:1100px){header.site .brand span{display:none}}";document.head.appendChild(st)})();
+
+/* home page: highlight Resistor Game / About Me / Contact Me (same gray as the other menu links) while their section is shown or clicked */
+(function(){
+  if((document.body.getAttribute("data-page")||"")!=="home")return;
+  var ids=["resistor","about","contact"],links={},home=null;
+  var all=document.querySelectorAll("header.site nav.links a");
+  for(var i=0;i<all.length;i++){
+    var h=all[i].getAttribute("href")||"";
+    ids.forEach(function(id){if(h.slice(-(id.length+1))==="#"+id)links[id]=all[i]});
+    if(all[i].classList.contains("on"))home=all[i];
+  }
+  function set(id){
+    if(home)home.classList.toggle("on",!id);
+    ids.forEach(function(k){if(links[k])links[k].classList.toggle("on",k===id)});
+  }
+  function current(){
+    var cur=null,y=110;
+    ids.forEach(function(k){var el=document.getElementById(k);if(el&&el.getBoundingClientRect().top<=y)cur=k});
+    var last=document.documentElement;
+    if(window.innerHeight+window.pageYOffset>=last.scrollHeight-4){var c=document.getElementById("contact");if(c)cur="contact"}
+    return cur;
+  }
+  function sync(){set(current())}
+  window.addEventListener("scroll",sync,{passive:true});
+  window.addEventListener("hashchange",function(){setTimeout(sync,60)});
+  window.addEventListener("load",sync);
+  sync();
+})();
+
+/* new tabs: footer links open in a new tab on every page; on the simulator the header links do too (so an open circuit is never lost) */
+(function(){
+  function blank(a){var h=a.getAttribute("href")||"";if(!h||h.charAt(0)==="#"||/^mailto:|^tel:|^javascript:/i.test(h))return;a.target="_blank";a.rel="noopener noreferrer"}
+  var sim=!!document.body.getAttribute("data-root");
+  var sel="footer.site a"+(sim?",header.site nav.links a,header.site a.brand":"");
+  [].forEach.call(document.querySelectorAll(sel),blank);
+})();
