@@ -111,10 +111,15 @@ updateAuthUI();initGoogle(40);
     ids.forEach(function(id){if(h.slice(-(id.length+1))==="#"+id)links[id]=all[i]});
     if(all[i].classList.contains("on"))home=all[i];
   }
+  /* browser tab title follows the section: "Resistor Game - NGSpice Realistic Circuit Simulator", "About Me - ...", "Contact Me - ..."; back at the top it returns to the page's own title */
+  var names={resistor:"Resistor Game",about:"About Me",contact:"Contact Me"},baseTitle=document.title,SUF=" - NGSpice Realistic Circuit Simulator";
   function set(id){
     if(home)home.classList.toggle("on",!id);
     ids.forEach(function(k){if(links[k])links[k].classList.toggle("on",k===id)});
+    var nt=id?names[id]+SUF:baseTitle;
+    if(document.title!==nt)document.title=nt;
   }
+  ids.forEach(function(k){if(links[k])links[k].addEventListener("click",function(){set(k)})});
   function current(){
     var cur=null,y=110;
     ids.forEach(function(k){var el=document.getElementById(k);if(el&&el.getBoundingClientRect().top<=y)cur=k});
