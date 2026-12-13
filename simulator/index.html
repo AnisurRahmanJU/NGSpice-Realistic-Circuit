@@ -7,7 +7,7 @@
 if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}
 try{if(window.self!==window.top)document.documentElement.classList.add("in-frame")}catch(e){document.documentElement.classList.add("in-frame")}</script>
-<title>Simulator – NGSpice Realistic Circuit Simulator</title>
+<title>NGSpice Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="styles.css">
@@ -253,10 +253,6 @@ header.top #bSound[aria-pressed="true"] i{color:#e5645a}
   header.top .ex select{width:100%}
 }
 @media(max-width:380px){header.top .grp button{padding:0 3px;font-size:11px}}
-/* simulator: the site header and the toolbar (Select Topic / Select Example / Search / New-Open-Save-SVG-PNG-Sound) are fixed at the top of the screen; only the page below them scrolls */
-html.fixbars header.site{position:fixed;top:0;left:0;right:0;width:auto;z-index:40}
-html.fixbars header.top{position:fixed;top:var(--site-h,0px);left:0;right:0;width:auto;z-index:35;box-shadow:0 6px 16px -8px rgba(15,39,64,.28)}
-#bars-spacer{flex:none;width:100%;pointer-events:none}
 /* simulator: header + toolbar are ONE dark bar (same background, no card, no gap between them), dark in light and dark mode; these colours do not depend on the script, so there is no colour flash while the page loads */
 html:root header.site{border-bottom:0!important;box-shadow:none!important}
 html:root header.top{
@@ -1051,33 +1047,6 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.addEventListener('mousedown',function(ev){if(!ev.target.closest('.exsearch'))close()});
   input.addEventListener('search',function(){if(!input.value)close()});
-})();
-</script>
-<script>
-/* fix the site header + toolbar at the top of the screen and keep a spacer of the same height in the page flow */
-(function(){
-  var de=document.documentElement, sp=document.createElement("div"); sp.id="bars-spacer";
-  function ready(){return document.querySelector("header.top")}
-  function measure(){
-    var top=document.querySelector("header.top"); if(!top) return;
-    var h=document.querySelector("header.site"), cs, sh=0, th, m;
-    if(h&&getComputedStyle(h).display!=="none") sh=h.offsetHeight;
-    de.style.setProperty("--site-h",sh+"px");
-    cs=getComputedStyle(top); m=(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
-    th=top.offsetHeight+m;
-    sp.style.height=(sh+th)+"px";
-  }
-  function start(){
-    var top=document.querySelector("header.top"); if(!top) return;
-    if(!sp.parentNode) document.body.insertBefore(sp,document.body.firstChild);
-    de.classList.add("fixbars"); measure();
-    if(window.ResizeObserver){var ro=new ResizeObserver(measure);ro.observe(top);var t=setInterval(function(){var h=document.querySelector("header.site");if(h){ro.observe(h);clearInterval(t);measure()}},200);setTimeout(function(){clearInterval(t)},8000)}
-    var host=document.getElementById("site-header");
-    if(host&&window.MutationObserver)new MutationObserver(measure).observe(host,{childList:true,subtree:true,attributes:true});
-    window.addEventListener("resize",measure); window.addEventListener("load",measure);
-    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measure);
-  }
-  if(ready())start(); else document.addEventListener("DOMContentLoaded",start);
 })();
 </script>
 </body>
