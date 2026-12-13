@@ -1838,7 +1838,7 @@ $('#bPng').onclick=()=>{if(!exReady())return;const s=svgString();if(!s)return;co
 $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tRot').onclick=rotSel;$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
 $('#tFit').onclick=()=>{S.touched=false;fit()};$('#tZi').onclick=()=>zoom(.8);$('#tZo').onclick=()=>zoom(1.25);
 document.querySelectorAll('.tools [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
-$('#bTheme').onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.dataset.theme=d?'light':'dark'};
+if($('#bTheme'))$('#bTheme').onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.dataset.theme=d?'light':'dark'};
 (function(){const sp=$('#split'),ct=document.querySelector('.center');let on=false;
   sp.addEventListener('pointerdown',e=>{on=true;sp.setPointerCapture(e.pointerId)});
   sp.addEventListener('pointermove',e=>{if(!on)return;const r=ct.getBoundingClientRect();ct.classList.remove('min','big');$('#dockB').textContent='⤢';ct.style.setProperty('--dockH',Math.max(100,Math.min(r.height-260,r.bottom-e.clientY))+'px');setVB()});
