@@ -253,9 +253,10 @@ header.top #bSound[aria-pressed="true"] i{color:#e5645a}
   header.top .ex select{width:100%}
 }
 @media(max-width:380px){header.top .grp button{padding:0 3px;font-size:11px}}
-/* simulator: the toolbar (Select Topic / Select Example / Search / New-Open-Save-SVG-PNG-Sound) stays fixed under the site header while the page scrolls */
-#site-header{display:contents}
-header.top{position:sticky;top:var(--site-h,0px);z-index:15;box-shadow:0 6px 16px -8px rgba(15,39,64,.28)}
+/* simulator: the site header and the toolbar (Select Topic / Select Example / Search / New-Open-Save-SVG-PNG-Sound) are fixed at the top of the screen; only the page below them scrolls */
+html.fixbars header.site{position:fixed;top:0;left:0;right:0;width:auto;z-index:40}
+html.fixbars header.top{position:fixed;top:var(--site-h,0px);left:0;right:0;width:auto;z-index:35;box-shadow:0 6px 16px -8px rgba(15,39,64,.28)}
+#bars-spacer{flex:none;width:100%;pointer-events:none}
 </style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
@@ -1038,13 +1039,30 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 </script>
 <script>
-/* keep --site-h equal to the height of the site header, so the toolbar can stick right below it */
+/* fix the site header + toolbar at the top of the screen and keep a spacer of the same height in the page flow */
 (function(){
-  function setH(){var h=document.querySelector("header.site"),v=h&&getComputedStyle(h).display!=="none"?h.offsetHeight:0;document.documentElement.style.setProperty("--site-h",v+"px")}
-  setH(); window.addEventListener("load",setH); window.addEventListener("resize",setH);
-  var host=document.getElementById("site-header");
-  if(host&&window.MutationObserver)new MutationObserver(setH).observe(host,{childList:true,subtree:true,attributes:true});
-  if(window.ResizeObserver){var ro=new ResizeObserver(setH),tick=setInterval(function(){var h=document.querySelector("header.site");if(h){ro.observe(h);clearInterval(tick);setH()}},200);setTimeout(function(){clearInterval(tick)},8000)}
+  var de=document.documentElement, sp=document.createElement("div"); sp.id="bars-spacer";
+  function ready(){return document.querySelector("header.top")}
+  function measure(){
+    var top=document.querySelector("header.top"); if(!top) return;
+    var h=document.querySelector("header.site"), cs, sh=0, th, m;
+    if(h&&getComputedStyle(h).display!=="none") sh=h.offsetHeight;
+    de.style.setProperty("--site-h",sh+"px");
+    cs=getComputedStyle(top); m=(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
+    th=top.offsetHeight+m;
+    sp.style.height=(sh+th)+"px";
+  }
+  function start(){
+    var top=document.querySelector("header.top"); if(!top) return;
+    if(!sp.parentNode) document.body.insertBefore(sp,document.body.firstChild);
+    de.classList.add("fixbars"); measure();
+    if(window.ResizeObserver){var ro=new ResizeObserver(measure);ro.observe(top);var t=setInterval(function(){var h=document.querySelector("header.site");if(h){ro.observe(h);clearInterval(t);measure()}},200);setTimeout(function(){clearInterval(t)},8000)}
+    var host=document.getElementById("site-header");
+    if(host&&window.MutationObserver)new MutationObserver(measure).observe(host,{childList:true,subtree:true,attributes:true});
+    window.addEventListener("resize",measure); window.addEventListener("load",measure);
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measure);
+  }
+  if(ready())start(); else document.addEventListener("DOMContentLoaded",start);
 })();
 </script>
 </body>
