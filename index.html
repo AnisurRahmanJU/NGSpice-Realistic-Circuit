@@ -56,6 +56,9 @@ h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-
 #examples .xs-plots .xs-panel{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
 /* footer: centered on mobile, default (left / right) on desktop */
 @media(max-width:700px){footer.site .wrap{justify-content:center;text-align:center}footer.site .wrap>div{width:100%}footer.site a{margin:0 8px}}
+/* logo: always show "Circuit Simulator" under "NGSpice Realistic" (same as the simulator page); on phones it sits on two lines */
+header.site .brand span{display:inline!important}
+@media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
 </style></head>
 <body data-page="home"><div id="site-header"></div>
 <main>
