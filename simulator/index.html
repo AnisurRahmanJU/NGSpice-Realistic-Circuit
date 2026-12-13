@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* on the site (/simulator) load files from /simulator/ ; opened as a local file or from inside this folder, keep normal relative paths */
 if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
+<script>try{var _t=localStorage.getItem("theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}
+try{if(window.self!==window.top)document.documentElement.classList.add("in-frame")}catch(e){document.documentElement.classList.add("in-frame")}</script>
 <title>Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="styles.css">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<!-- Google sign-in is loaded by ../site.js (shared header) -->
 <style>
 .auto {
   display: none !important;
@@ -125,12 +127,116 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
 @media(min-width:701px){.top > .sp{display:none}} /* its empty flex slot + gap left a 12px strip after the search bar */
 @media(max-width:720px){.exsearch{flex:1 1 100%;margin:0}#exResults{width:100%;max-width:100%}}
 </style>
+<style id="site-chrome">
+/* ===== Shared site header + footer (built by ../site.js, same look as the other pages) ===== */
+header.site,footer.site{--top:#0f2236;font:16px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;letter-spacing:normal}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.site,:root:not([data-theme="light"]) footer.site{--top:#09111a}}
+:root[data-theme="dark"] header.site,:root[data-theme="dark"] footer.site{--top:#09111a}
+html.in-frame header.site,html.in-frame footer.site{display:none!important} /* the home / docs pages embed this page: no second header or footer inside the frame */
+header.site{flex:none;position:sticky;top:0;z-index:20;background:var(--top);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
+header.site::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--top);z-index:30}
+header.site .wrap,footer.site .wrap{width:100%;max-width:none;margin:0 auto;padding:0 20px}
+header.site .nav{display:flex;align-items:center;gap:14px;height:68px}
+header.site .brand{display:flex;align-items:center;gap:11px;color:#eaf1f8;font-weight:700;font-size:16.5px;line-height:1.2;letter-spacing:.1px;white-space:nowrap;flex-shrink:0;text-decoration:none}
+header.site .brand div{white-space:nowrap}
+header.site .brand b{color:#fff;font-weight:700}
+header.site .brand span{font-weight:400;opacity:.72;white-space:pre}
+header.site nav.links{margin-left:auto;display:flex;align-items:center;gap:2px;white-space:nowrap;flex-wrap:nowrap}
+header.site nav.links a{color:#c8d6e4;padding:8px 11px;border-radius:6px;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.1px;white-space:nowrap;text-decoration:none}
+header.site nav.links a:hover,header.site nav.links a.on{background:rgba(255,255,255,.1);color:#fff}
+header.site nav.links a.cta{background:#2f7fd1;color:#fff;padding:9px 16px;margin-left:10px;border-radius:7px;box-shadow:0 2px 8px rgba(47,127,209,.35)}
+header.site nav.links a.cta:hover{background:#3a8ce0}
+header.site .ib{flex-shrink:0;background:none;border:1px solid rgba(255,255,255,.2);color:#eaf1f8;width:38px;height:38px;padding:0;border-radius:6px;cursor:pointer;font-size:15px}
+header.site .ib:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+header.site #burger{display:none;margin-left:auto}
+header.site .th-sun{display:none}
+:root[data-theme="dark"] header.site .th-sun{display:inline}:root[data-theme="dark"] header.site .th-moon{display:none}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.site .th-sun{display:inline}:root:not([data-theme="light"]) header.site .th-moon{display:none}}
+header.site #auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:6px}
+header.site #login-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:7px;border:1px solid #2d6ca2;background:linear-gradient(180deg,#2589d8,#186cb0);color:#fff;font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(24,108,176,.3)}
+header.site #login-btn:hover{background:linear-gradient(180deg,#3097e8,#1e7bc4);border-color:#4cb4ff}
+header.site #login-btn i{color:#fff}
+header.site #user-chip{display:none;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;background:#17324d;border:1px solid #2d527a;color:#eaf1f8}
+header.site #user-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #4cc3ff;background:#0f2740;flex-shrink:0}
+header.site #user-name{font-size:13px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.site #logout-btn{padding:4px 8px;border-radius:999px;border:1px solid #2d527a;background:#1f4166;color:#ffd6d6;font-size:12px;cursor:pointer}
+header.site #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff}
+@media(max-width:1240px){
+ header.site #burger{display:block;margin-left:0}
+ header.site #auth-area{margin-left:auto}
+ header.site nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+ header.site nav.links.open{display:flex}
+ header.site nav.links a{padding:11px 12px;font-size:15px}
+ header.site nav.links a.cta{margin:8px 0 0;text-align:center}
+}
+@media(max-width:560px){header.site .brand span{display:none}header.site #user-name{display:none}}
+@media(max-width:380px){header.site .brand{font-size:15px}header.site #login-btn span{display:none}}
+footer.site{flex:none;margin-top:10px;background:var(--top);color:#93a6b8;padding:30px 0;font-size:14px}
+footer.site .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer.site a{color:#c8d6e4;margin-left:16px;text-decoration:none}
+/* login pop-up (created by site.js) */
+#login-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,18,28,.62);align-items:center;justify-content:center;padding:14px}
+#login-modal{position:relative;width:350px;max-width:92vw;padding:28px 24px 24px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 48px rgba(0,0,0,.45);text-align:center}
+#login-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer}
+#login-modal-close:hover{color:var(--ink)}
+.login-modal-icon{font-size:32px;color:var(--accent);margin-bottom:8px}
+#login-modal h3{margin:4px 0 8px;font-size:17px;font-weight:700}
+#login-modal p{margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--mut)}
+#g_id_signin_container{display:flex;justify-content:center;min-height:44px}
+</style>
+<style id="sim-toolbar">
+/* ===== Simulator toolbar: light card (follows the dark / light switch) aligned with the panels below ===== */
+header.top{--sb-label:#d46a00;--sb-shadow:0 1px 2px rgba(15,39,64,.07);--sb-ring:color-mix(in srgb,var(--accent) 26%,transparent);
+  flex:none;width:auto;margin:10px 10px 0;padding:12px 14px;gap:10px 12px;align-items:center;
+  background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+:root[data-theme="dark"] header.top{--sb-label:#ff9f2e}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.top{--sb-label:#ff9f2e}}
+header.top .ex{order:0;margin-left:0}
+header.top label{flex:none;color:var(--sb-label);font-size:11.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;white-space:nowrap}
+header.top label b{font-weight:800}
+/* topic + example selects */
+header.top .ex select{max-width:none;height:34px;padding:0 34px 0 12px;font-size:13.5px;font-weight:500;color:var(--ink);background-color:var(--code);
+  border:1px solid var(--line);border-radius:9px;box-shadow:var(--sb-shadow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  -webkit-appearance:none;appearance:none;background-repeat:no-repeat;background-position:right 12px center;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231f8fe0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+header.top .ex select:hover{background-color:var(--symf);border-color:var(--accent)}
+header.top .ex select:focus,header.top .ex select:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--sb-ring)}
+header.top .ex select option{background:var(--panel);color:var(--ink)}
+/* search */
+header.top .exsearch>i{left:12px;color:var(--accent)}
+header.top .exsearch input{height:34px;padding:0 12px 0 32px;border-radius:9px;background:var(--code);border:1px solid var(--line);color:var(--ink);font-size:13.5px;box-shadow:var(--sb-shadow)}
+header.top .exsearch input::placeholder{color:var(--mut)}
+header.top .exsearch input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--sb-ring)}
+/* New / Open / Save / SVG / PNG */
+header.top .grp{border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:var(--sb-shadow)}
+header.top .grp button{height:34px;padding:0 16px;font-weight:600;background:var(--panel);color:var(--ink);border-right:1px solid var(--line)}
+header.top .grp button:last-child{border-right:0}
+header.top .grp button:hover{background:var(--symf)}
+header.top .grp button i{color:var(--accent)}
+header.top .grp button:hover i{color:var(--accent)}
+/* sound + theme */
+header.top #bSound{height:34px;padding:0 14px;font-weight:600;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:var(--sb-shadow)}
+header.top #bSound:hover{background:var(--symf);border-color:var(--accent)}
+header.top #bSound i{color:var(--accent)}
+header.top #bSound[aria-pressed="true"] i{color:#e5645a}
+@media(min-width:1101px){
+  header.top{row-gap:12px}
+  header.top .ex label[for="topic"]{margin-left:0}
+  header.top .ex label[for="exsel"]{margin-left:6px}
+}
+@media(max-width:600px){
+  header.top{margin:8px 8px 0;padding:10px;gap:8px}
+  header.top .grp button{padding:0 6px;font-size:12px}
+  /* phones: each label sits above its select so both menus stay readable */
+  header.top .ex{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;align-items:center}
+  header.top .ex select{width:100%}
+}
+@media(max-width:380px){header.top .grp button{padding:0 3px;font-size:11px}}
+</style>
 </head>
-<body>
-<header class="top">
-  <a class="brand" href="../index.html" target="_blank" rel="noopener noreferrer" title="NGSpice Realistic Circuit Simulator" style="color:inherit;text-decoration:none;cursor:pointer"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f2740"/><path d="M4 16h5l2-6 4 12 3-9 2 3h8" fill="none" stroke="#4cc3ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div><b>NGSpice Realistic</b><span> Circuit Simulator</span></div></a>
-  <div class="ex"><label style="color:orange;" for="topic"><b>Select Topic</b></label><select id="topic" title="Topics 14 = Relay, 15 = Transformer, 16 = Buzzer Circuits (5 real-life examples); last topic = 7-Segment Display Circuits (examples 191-200)"></select><label style="color:orange;" for="exsel"><b>Select Example</b></label><select id="exsel"></select></div>
+<body data-page="simulator" data-root="../"><div id="site-header"></div>
+<header class="top" aria-label="Simulator toolbar">
+  <div class="ex"><label for="topic"><b>Select Topic</b></label><select id="topic" title="Topics 14 = Relay, 15 = Transformer, 16 = Buzzer Circuits (5 real-life examples); last topic = 7-Segment Display Circuits (examples 191-200)"></select><label for="exsel"><b>Select Example</b></label><select id="exsel"></select></div>
   <div class="exsearch" role="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="exSearch" type="search" placeholder="Or Search Examples…" autocomplete="off" spellcheck="false" aria-label="Search all examples" aria-controls="exResults" aria-expanded="false" role="combobox"><div id="exResults" role="listbox" aria-label="Matching examples" hidden></div></div>
   <span class="exbreak" aria-hidden="true"></span>
   <span class="sp"></span>
@@ -139,15 +245,6 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
   <label class="auto"><input type="checkbox" id="auto"> Auto-run</label>
   <button id="bRun" class="run">▶ Run</button>
   <button id="bSound" title="Buzzer and fan sound on / off" aria-label="Buzzer and fan sound on or off"><i class="fa-solid fa-volume-high" aria-hidden="true"></i><span class="snd"> Sound</span></button>
-  <button id="bTheme" title="Switch between light ☀ and dark 🌙 mode" aria-label="Switch between light and dark mode"><i class="fa-solid fa-moon th-moon" aria-hidden="true"></i><i class="fa-solid fa-sun th-sun" aria-hidden="true"></i></button>
-  <div id="auth-area">
-    <button type="button" id="login-btn" title="Login with Google"><i class="fa-brands fa-google" aria-hidden="true"></i><span>Login</span></button>
-    <div id="user-chip">
-      <img id="user-avatar" src="" alt="">
-      <span id="user-name"></span>
-      <button type="button" id="logout-btn" title="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button>
-    </div>
-  </div>
   <input type="file" id="fileIn" accept=".cir,.net,.sp,.txt,.spice" hidden>
 </header>
 <div class="work">
@@ -218,60 +315,14 @@ if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))do
   </div>
 </div>
 
-<footer class="site-footer">
-  <div class="foot-inner">
-    <div class="foot-brand">
-      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f2740"/><path d="M4 16h5l2-6 4 12 3-9 2 3h8" fill="none" stroke="#4cc3ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><b>NGSpice Realistic Circuit Simulator</b><small>You are most welcome. So design a circuit to make NGSpice code.<br>NGSpice code to create a circuit and simulate your circuits right in your browser.</small></div>
-    </div>
-    
-  <nav class="foot-links" aria-label="Footer links">
-   <a href="../index.html" target="_blank" rel="noopener noreferrer">
-  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/>
-  </svg>Home</a>
-    
-  <a href="../community" target="_blank" rel="noopener noreferrer">
-  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
-  </svg> Community</a>
-   
-  <a href="../calc" target="_blank" rel="noopener noreferrer">
-  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>
-  </svg> Calculator</a> 
-
-  <a href="../docs" target="_blank" rel="noopener noreferrer">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <path d="M14 2v6h6M8 13h8M8 17h8"/>
-    </svg>
-    Docs</a>
-    
-  <a href="../manual" target="_blank" rel="noopener noreferrer">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/>
-      <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>
-    </svg>
-    User Manual</a>
-    
-  <a href="../#about" target="_blank" rel="noopener noreferrer">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-    About Me</a>
-    
-   <a href="https://github.com/AnisurRahmanJU/NGSpice-Realistic-Circuit" target="_blank" rel="noopener noreferrer">
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-    GitHub Repo</a>
-</nav>
-  </div>
-  <div class="foot-copy">&copy; <b><span id="yr">2026 -</span> Md. Anisur Rahman &middot; All rights reserved by NGSpice Realistic Circuit Simulator</b> </div>
-</footer>
+<div id="site-footer"></div>
+<script src="../site.js"></script>
 
 <script src="seg7.js?v=cs3"></script>
 <script src="realistic-com.js?v=view1"></script>
 <script src="relay-examples.js?v=cs6"></script>
 <script src="wire.js?v=wirefix4"></script>
-<script src="ngspice.js?v=wirefix4"></script>
+<script src="ngspice.js?v=wirefix5"></script>
 <script src="circuit-state.js?v=wirefix3"></script>
 <script src="electronflow.js?v=cs7"></script>
 <script src="dmm.js?v=switchdefault4"></script>
@@ -663,33 +714,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.addEventListener("DOMContentLoaded", function () {
     updateAuthUI();
-    initGoogle(40);
+    // Google sign-in, the Login / Logout buttons and the pop-up now live in the shared site header (../site.js).
+    // site.js announces every login / logout: refresh the guest restrictions and continue the action that asked for the login.
+    window.addEventListener("ngspice-auth", function () {
+      updateAuthUI();
+      if (isLoggedIn()) replayPendingAction();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") pendingAction = null; });
 
     // Keep guest restrictions enforced if UI re-renders
     new MutationObserver(function () {
       if (!isLoggedIn()) applyGuestRestrictions();
     }).observe(document.body, { childList: true, subtree: true });
 
-    var loginBtn = document.getElementById("login-btn");
-    var logoutBtn = document.getElementById("logout-btn");
     var closeBtn = document.getElementById("login-modal-close");
     var overlay = document.getElementById("login-modal-overlay");
 
-    if (loginBtn) {
-      loginBtn.addEventListener("click", function () {
-        openLoginModal("Sign in with Google to unlock all NGSpice features.");
-      });
-    }
-    if (logoutBtn) {
-      logoutBtn.addEventListener("click", function () {
-        if (!confirm("Do you want to logout?")) return;
-        clearUser();
-        updateAuthUI();
-        if (window.google && google.accounts && google.accounts.id) {
-          google.accounts.id.disableAutoSelect();
-        }
-      });
-    }
+    // (header Login / Logout buttons are handled by site.js)
     if (closeBtn) closeBtn.addEventListener("click", closeLoginModal);
     if (overlay) {
       overlay.addEventListener("click", function (e) {
