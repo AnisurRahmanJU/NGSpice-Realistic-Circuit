@@ -27,6 +27,12 @@
 .cl-switch:active{transform:translateY(0)}
 .cl-switch:focus-visible{outline:3px solid rgba(124,58,237,.5);outline-offset:3px}
 @media (max-width:520px){.cl-headrow{flex-direction:column;align-items:stretch}.cl-switch{justify-content:center}}
+/* dark mode: the hero banner is the same flat dark colour as on the Docs / Manual pages (calc.css fades it to blue in every theme) */
+:root[data-theme="dark"] .calc-hero{background:var(--hero)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .calc-hero{background:var(--hero)}}
+:root[data-theme="dark"] .calc-hero .eyebrow{color:#7ab8f0}
+:root[data-theme="dark"] .calc-hero p{color:#b3c5d6}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .calc-hero .eyebrow{color:#7ab8f0}:root:not([data-theme="light"]) .calc-hero p{color:#b3c5d6}}
 </style>
 </head>
 <body data-page="calc">
