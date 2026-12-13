@@ -7,7 +7,7 @@
 if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}
 try{if(window.self!==window.top)document.documentElement.classList.add("in-frame")}catch(e){document.documentElement.classList.add("in-frame")}</script>
-<title>NGSpice Simulator – NGSpice Realistic Circuit Simulator</title>
+<title>Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="styles.css">
@@ -260,7 +260,7 @@ html:root header.top{
   --panel:rgba(255,255,255,.07);--code:rgba(255,255,255,.08);--symf:rgba(255,255,255,.16);
   --ink:#e8f0fa;--mut:#9db2c9;--line:rgba(255,255,255,.18);--sb-label:#ff9f2e;--sb-shadow:none;
   --sb-ring:color-mix(in srgb,var(--accent) 38%,transparent);
-  margin:0!important;padding:2px max(20px,env(safe-area-inset-left,0px)) 12px!important;
+  margin:0!important;padding:16px max(20px,env(safe-area-inset-left,0px)) 14px!important; /* 16px = breathing space under the gray header line */
   background:var(--top)!important;color:var(--ink);border:0!important;border-radius:0!important;
   box-shadow:0 6px 18px rgba(0,0,0,.28)!important}
 html:root header.top .ex select{background-color:var(--code);color-scheme:dark}
@@ -272,8 +272,7 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
 </style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
-  <header class="top" aria-label="Simulator toolbar">
-  <br>
+<header class="top" aria-label="Simulator toolbar">
   <div class="ex"><label for="topic"><b>Select Topic</b></label><select id="topic" title="Topics 14 = Relay, 15 = Transformer, 16 = Buzzer Circuits (5 real-life examples); last topic = 7-Segment Display Circuits (examples 191-200)"></select><label for="exsel"><b>Select Example</b></label><select id="exsel"></select></div>
   <div class="exsearch" role="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="exSearch" type="search" placeholder="Or Search Examples…" autocomplete="off" spellcheck="false" aria-label="Search all examples" aria-controls="exResults" aria-expanded="false" role="combobox"><div id="exResults" role="listbox" aria-label="Matching examples" hidden></div></div>
   <span class="exbreak" aria-hidden="true"></span>
