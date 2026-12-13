@@ -254,8 +254,8 @@ header.top #bSound[aria-pressed="true"] i{color:#e5645a}
 }
 @media(max-width:380px){header.top .grp button{padding:0 3px;font-size:11px}}
 /* simulator: header + toolbar are ONE dark bar (same background, no card, no gap between them), dark in light and dark mode; these colours do not depend on the script, so there is no colour flash while the page loads */
-/* gray horizontal line between the site header and the toolbar (same line as on the other pages) */
-html:root header.site{border-bottom:1px solid rgba(255,255,255,.1)!important;box-shadow:none!important}
+/* gray horizontal line under the site header: exactly the same line as on the main index.html (1px, rgba(255,255,255,.08)) and the same header shadow */
+html:root header.site{border-bottom:1px solid rgba(255,255,255,.08)!important}
 html:root header.top{
   --panel:rgba(255,255,255,.07);--code:rgba(255,255,255,.08);--symf:rgba(255,255,255,.16);
   --ink:#e8f0fa;--mut:#9db2c9;--line:rgba(255,255,255,.18);--sb-label:#ff9f2e;--sb-shadow:none;
