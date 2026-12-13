@@ -131,7 +131,7 @@ updateAuthUI();initGoogle(40);
 
 /* new tabs: footer links open in a new tab on every page; on the simulator the header links do too (so an open circuit is never lost) */
 (function(){
-  function blank(a){var h=a.getAttribute("href")||"";if(!h||h.charAt(0)==="#"||/^mailto:|^tel:|^javascript:/i.test(h))return;a.target="_blank";a.rel="noopener noreferrer"}
+  function blank(a){if(a.classList.contains("live"))return;var h=a.getAttribute("href")||"";if(!h||h.charAt(0)==="#"||/^mailto:|^tel:|^javascript:/i.test(h))return;a.target="_blank";a.rel="noopener noreferrer"}
   var sim=!!document.body.getAttribute("data-root");
   var sel="footer.site a"+(sim?",header.site nav.links a,header.site a.brand":"");
   [].forEach.call(document.querySelectorAll(sel),blank);
