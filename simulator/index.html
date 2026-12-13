@@ -257,21 +257,21 @@ header.top #bSound[aria-pressed="true"] i{color:#e5645a}
 html.fixbars header.site{position:fixed;top:0;left:0;right:0;width:auto;z-index:40}
 html.fixbars header.top{position:fixed;top:var(--site-h,0px);left:0;right:0;width:auto;z-index:35;box-shadow:0 6px 16px -8px rgba(15,39,64,.28)}
 #bars-spacer{flex:none;width:100%;pointer-events:none}
-/* simulator: header + toolbar are ONE dark bar (same background, no card, no gap between them), dark in light and dark mode */
-html.fixbars:root header.site{border-bottom:0!important;box-shadow:none!important}
-html.fixbars:root header.top{
+/* simulator: header + toolbar are ONE dark bar (same background, no card, no gap between them), dark in light and dark mode; these colours do not depend on the script, so there is no colour flash while the page loads */
+html:root header.site{border-bottom:0!important;box-shadow:none!important}
+html:root header.top{
   --panel:rgba(255,255,255,.07);--code:rgba(255,255,255,.08);--symf:rgba(255,255,255,.16);
   --ink:#e8f0fa;--mut:#9db2c9;--line:rgba(255,255,255,.18);--sb-label:#ff9f2e;--sb-shadow:none;
   --sb-ring:color-mix(in srgb,var(--accent) 38%,transparent);
   margin:0!important;padding:2px max(20px,env(safe-area-inset-left,0px)) 12px!important;
   background:var(--top)!important;color:var(--ink);border:0!important;border-radius:0!important;
   box-shadow:0 6px 18px rgba(0,0,0,.28)!important}
-html.fixbars:root header.top .ex select{background-color:var(--code);color-scheme:dark}
-html.fixbars:root header.top .ex select option{background:#12263c;color:#e8f0fa}
-html.fixbars:root header.top .exsearch input{background:var(--code);color:var(--ink)}
-html.fixbars:root header.top .grp,html.fixbars:root header.top .grp button,html.fixbars:root header.top #bSound{background:var(--code);color:var(--ink)}
-html.fixbars:root header.top .grp button:hover,html.fixbars:root header.top #bSound:hover{background:var(--symf)}
-html.fixbars:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rgba(255,255,255,.18)}
+html:root header.top .ex select{background-color:var(--code);color-scheme:dark}
+html:root header.top .ex select option{background:#12263c;color:#e8f0fa}
+html:root header.top .exsearch input{background:var(--code);color:var(--ink)}
+html:root header.top .grp,html:root header.top .grp button,html:root header.top #bSound{background:var(--code);color:var(--ink)}
+html:root header.top .grp button:hover,html:root header.top #bSound:hover{background:var(--symf)}
+html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rgba(255,255,255,.18)}
 </style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
