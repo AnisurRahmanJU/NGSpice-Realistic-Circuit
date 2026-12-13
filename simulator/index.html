@@ -7,7 +7,7 @@
 if(location.protocol!=="file:"&&/^\/simulator(\/|$)/i.test(location.pathname))document.write('<base href="/simulator/">');</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t)document.documentElement.setAttribute("data-theme",_t)}catch(e){}
 try{if(window.self!==window.top)document.documentElement.classList.add("in-frame")}catch(e){document.documentElement.classList.add("in-frame")}</script>
-<title>NGSpice Simulator – NGSpice Realistic Circuit Simulator</title>
+<title>Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="styles.css">
@@ -253,6 +253,9 @@ header.top #bSound[aria-pressed="true"] i{color:#e5645a}
   header.top .ex select{width:100%}
 }
 @media(max-width:380px){header.top .grp button{padding:0 3px;font-size:11px}}
+/* simulator: the toolbar (Select Topic / Select Example / Search / New-Open-Save-SVG-PNG-Sound) stays fixed under the site header while the page scrolls */
+#site-header{display:contents}
+header.top{position:sticky;top:var(--site-h,0px);z-index:15;box-shadow:0 6px 16px -8px rgba(15,39,64,.28)}
 </style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
@@ -1032,6 +1035,16 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.addEventListener('mousedown',function(ev){if(!ev.target.closest('.exsearch'))close()});
   input.addEventListener('search',function(){if(!input.value)close()});
+})();
+</script>
+<script>
+/* keep --site-h equal to the height of the site header, so the toolbar can stick right below it */
+(function(){
+  function setH(){var h=document.querySelector("header.site"),v=h&&getComputedStyle(h).display!=="none"?h.offsetHeight:0;document.documentElement.style.setProperty("--site-h",v+"px")}
+  setH(); window.addEventListener("load",setH); window.addEventListener("resize",setH);
+  var host=document.getElementById("site-header");
+  if(host&&window.MutationObserver)new MutationObserver(setH).observe(host,{childList:true,subtree:true,attributes:true});
+  if(window.ResizeObserver){var ro=new ResizeObserver(setH),tick=setInterval(function(){var h=document.querySelector("header.site");if(h){ro.observe(h);clearInterval(tick);setH()}},200);setTimeout(function(){clearInterval(tick)},8000)}
 })();
 </script>
 </body>
