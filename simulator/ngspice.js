@@ -803,7 +803,11 @@ function drawScene(M,o){o=o||{};let s='';const rw=!!(window.RC&&RC.on&&window.wi
     best.forEach(({g,hz},n)=>{const mx=(g.a[0]+g.b[0])/2*U,my=(g.a[1]+g.b[1])/2*U;s+=hz?tx(mx,my-6,n,{s:10,c:'var(--accent)',b:1}):tx(mx+6,my+3,n,{a:'start',s:10,c:'var(--accent)',b:1})})}
   M.parts.forEach(p=>{const hl=sel.has(p.id);
     if(hl){const b=partBox(p);s+=`<rect x="${b[0]*U-8}" y="${b[1]*U-8}" width="${(b[2]-b[0])*U+16}" height="${(b[3]-b[1])*U+16}" rx="6" fill="var(--accent)" fill-opacity=".10" stroke="var(--accent)" stroke-dasharray="4 3"/>`}
-    s+=`<g data-id="${p.id}" class="part${hl?' sel':''}">${drawPart(p)}</g>`});
+    s+=`<g data-id=\"${p.id}\" class=\"part${hl?' sel':''}\">${drawPart(p)}</g>`});
+  /* Realistic view: where the leads of two or more parts end on exactly the same point (e.g. the corners of a 45 deg bridge), the later lead's
+     dark outline cuts a seam across the earlier lead. A small metal joint drawn on top of everything makes the corner look like ONE point. */
+  if(window.RC&&RC.on){const jn=new Map();M.parts.forEach(p=>{if(p.t==='GND'||p.t==='LBL')return;partPins(p).forEach(q=>{const k=K(q.x,q.y),e=jn.get(k);if(e)e.n++;else jn.set(k,{x:q.x,y:q.y,n:1})})});
+    jn.forEach(j=>{if(j.n>1)s+=`<g pointer-events=\"none\"><circle cx=\"${j.x*U}\" cy=\"${j.y*U}\" r=\"1.9\" fill=\"#7d848e\"/><circle cx=\"${j.x*U}\" cy=\"${j.y*U}\" r=\"0.8\" fill=\"#dfe4ea\"/></g>`})}
   return s}
 
 /* examples.js — 142 NGspice examples in 13 topics */
@@ -1199,8 +1203,8 @@ const setAng=(p,a)=>{a=((Math.round(a)%360)+360)%360;p.r=Math.floor(a/90);p.q=a%
 const rotSel=(d)=>{d=typeof d==='number'?d:45;
   if(S.tool==='place'){const a=((S.gr*90+(S.gq?45:0)+d)%360+360)%360;S.gr=Math.floor(a/90);S.gq=a%90?1:0;hint('Rotation '+a+'\u00B0');drawOver();return}
   const sel=S.M.parts.filter(p=>S.sel.has(p.id));
-  if(transformSel(p=>setAng(p,pAng(p)+d))!==false){if(sel.length)hint('Rotation '+pAng(sel[0])+'\u00B0');needRun()}};
-const rotTo=(a)=>{if(transformSel(p=>setAng(p,a))!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
+  if(transformSel(p=>{setAng(p,pAng(p)+d);snapPartToPins(p)})!==false){if(sel.length)hint('Rotation '+pAng(sel[0])+'\u00B0');needRun()}};
+const rotTo=(a)=>{if(transformSel(p=>{setAng(p,a);snapPartToPins(p)})!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
 const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{if(!NOFLIP[p.t])p.m=p.m?0:1})!==false)needRun()};
 function startDrag(ids,g){const att=attach(ids);S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
 /* 45 deg parts have pins between grid points, so two such parts can never meet on the integer grid. While a part is dragged or dropped,
