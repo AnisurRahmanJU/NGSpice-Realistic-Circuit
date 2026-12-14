@@ -433,7 +433,7 @@
   /* ---------- click on the dial (canvas) ---------- */
   function toLocal(p, wx, wy) {
     let x = wx - p.x * U, y = wy - p.y * U; const a = -(p.r || 0) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
-    let lx = x * c - y * s, ly = x * s + y * c; if (p.m) lx = -lx; return [lx, ly];
+    let lx = x * c - y * s, ly = x * s + y * c; return [lx, ly];   /* the DMM is never mirrored */
   }
   let down = null;
   $id('svg').addEventListener('pointerdown', (e) => {
