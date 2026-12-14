@@ -1160,7 +1160,7 @@ function normPts(pts){const o=[];pts.forEach(q=>{if(!o.length||o[o.length-1][0]!
   for(let i=o.length-2;i>0;i--){const a=o[i-1],b=o[i],c=o[i+1];if((a[0]===b[0]&&b[0]===c[0])||(a[1]===b[1]&&b[1]===c[1]))o.splice(i,1)}return o.length>1?o:null}
 function addPart(k,gx,gy,v){mutate(()=>{const D=SYMS[k];let val=v!=null?v:D.def;
     const pre=D.pre||'';let n=k==='GND'?'':k==='LBL'?'':newName(pre);if(k==='LBL'){let i=1;while(S.M.parts.some(p=>p.t==='LBL'&&p.v==='net'+i))i++;val='net'+i}
-    const p={id:uid(S.M),t:k,n,v:val==null?'':val,x:gx,y:gy,r:S.gr,q:S.gq,m:S.gm};S.M.parts.push(p);ensureModel(S.M,p);S.sel=new Set([p.id]);S.selW=null});needRun()}
+    const p={id:uid(S.M),t:k,n,v:val==null?'':val,x:gx,y:gy,r:S.gr,q:S.gq,m:S.gm};S.M.parts.push(p);snapPartToPins(p);ensureModel(S.M,p);S.sel=new Set([p.id]);S.selW=null});needRun()}
 function delSel(){if(S.selW){mutate(()=>{S.M.wires=S.M.wires.filter(w=>w!==S.selW);S.selW=null;S.selNet=null});return}
   if(!S.sel.size)return;mutate(()=>{S.M.parts=S.M.parts.filter(p=>!S.sel.has(p.id));S.sel.clear()})}
 function dupSel(){if(!S.sel.size)return;mutate(()=>{const ns=new Set();[...S.sel].forEach(id=>{const p=S.M.parts.find(q=>q.id===id);if(!p)return;const c=JSON.parse(JSON.stringify(p));c.id=uid(S.M);c.x+=3;c.y+=3;if(SYMS[c.t].pre)c.n=newName(SYMS[c.t].pre);S.M.parts.push(c);ns.add(c.id)});S.sel=ns});needRun()}
@@ -1194,8 +1194,15 @@ const rotSel=(d)=>{d=typeof d==='number'?d:45;
 const rotTo=(a)=>{if(transformSel(p=>setAng(p,a))!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
 const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{if(!NOFLIP[p.t])p.m=p.m?0:1})!==false)needRun()};
 function startDrag(ids,g){const att=attach(ids);S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
-function doDrag(gx,gy){const d=S.drag,dx=gx-d.start[0],dy=gy-d.start[1];if(!dx&&!dy&&!d.moved)return;d.moved=true;
-  d.orig.forEach(([id,x,y])=>{const p=S.M.parts.find(q=>q.id===id);p.x=x+dx;p.y=y+dy});
+/* 45 deg parts have pins between grid points, so two such parts can never meet on the integer grid. While a part is dragged or dropped,
+   if one of its pins comes within 1.6 grid units of another part's pin (and one of the two is off-grid), the part is shifted by the small
+   fractional amount that makes both pins land on exactly the same point -> they are connected. */
+function pinSnapDelta(mv,st){let best=null,bd=1.6;const ig=q=>Number.isInteger(q.x)&&Number.isInteger(q.y);
+  mv.forEach(a=>st.forEach(b=>{if(ig(a)&&ig(b))return;const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<bd){bd=d;best=[rd3(b.x-a.x),rd3(b.y-a.y)]}}));return best}
+function snapPartToPins(p){const st=[];S.M.parts.forEach(q=>{if(q!==p)st.push(...partPins(q))});const sn=pinSnapDelta(partPins(p),st);if(sn){p.x=rd3(p.x+sn[0]);p.y=rd3(p.y+sn[1])}}
+function doDrag(gx,gy){const d=S.drag;let dx=gx-d.start[0],dy=gy-d.start[1];if(!dx&&!dy&&!d.moved)return;d.moved=true;
+  const place=()=>d.orig.forEach(([id,x,y])=>{const p=S.M.parts.find(q=>q.id===id);p.x=rd3(x+dx);p.y=rd3(y+dy)});place();
+  {const mv=[],st=[];S.M.parts.forEach(p=>(d.ids.has(p.id)?mv:st).push(...partPins(p)));const sn=pinSnapDelta(mv,st);if(sn&&(sn[0]||sn[1])){dx=rd3(dx+sn[0]);dy=rd3(dy+sn[1]);place()}}
   d.att.forEach(t=>{const o=t.o,n=o.length;
     if(t.a&&t.b)t.w.pts=o.map(q=>[rd3(q[0]+dx),rd3(q[1]+dy)]);
     else if(t.a){const na=[rd3(o[0][0]+dx),rd3(o[0][1]+dy)];t.w.pts=[na,...lr(na,o[n-1],t.a.ox!==0)]}
