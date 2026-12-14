@@ -365,7 +365,8 @@ const sg=Math.sign;
 /* ---- free rotation: p.r = quarter turns (0-3, 90 deg each), p.q = extra 45 deg (0/1)  ->  0, 45, 90 ... 315 deg (360 = 0) ---- */
 const rd3=n=>{n=Math.round(n*1000)/1000;return n===0?0:n};
 const pAng=p=>(((p&&p.r)|0)&3)*90+(p&&p.q?45:0);
-const rotA=(x,y,a)=>{a=((a%360)+360)%360;if(a%90===0)return rot(x,y,a/90);const t=a*Math.PI/180,c=Math.cos(t),n=Math.sin(t);return[rd3(x*c-y*n),rd3(x*n+y*c)]};
+/* rotA: at 45 deg steps the result is rounded to WHOLE grid units, so every pin of a turned part sits exactly on a background dot (ex=true keeps the exact value, used for bounding boxes) */
+const rotA=(x,y,a,ex)=>{a=((a%360)+360)%360;if(a%90===0)return rot(x,y,a/90);const t=a*Math.PI/180,c=Math.cos(t),n=Math.sin(t),u=x*c-y*n,v=x*n+y*c;return ex?[rd3(u),rd3(v)]:[Math.round(u)+0,Math.round(v)+0]};
 const upsideDown=a=>a>90&&a<270;
 const STY='fill="none" stroke="var(--sym)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const FIL='fill="var(--symf)" ';
@@ -546,7 +547,7 @@ function partPins(p){const S=SYMS[p.t],pins=S.dyn?S.dyn(p):S.pins;
   const PM=pMir(p);return pins.map(([nm,dx,dy])=>{const mx=PM?-dx:dx,[rx,ry]=rotA(mx,dy,pAng(p)),ox=Math.abs(dx)>=Math.abs(dy)?sg(dx)||1:0,oy=ox?0:sg(dy);let[qx,qy]=rotA(PM?-ox:ox,oy,pAng(p));
     if(qx&&qy){if(Math.abs(qx)>=Math.abs(qy)){qx=sg(qx);qy=0}else{qy=sg(qy);qx=0}}   /* at 45 deg the pin's wire stub snaps to the nearest axis */
     return{name:nm,x:rd3(p.x+rx),y:rd3(p.y+ry),ox:qx,oy:qy}}).map((q,i,a)=>p.fl&&a.length===2?{...q,name:a[1-i].name}:q)}
-function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rotA(pMir(p)?-x:x,y,pAng(p)));
+function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rotA(pMir(p)?-x:x,y,pAng(p),true));
   return[p.x+Math.min(...c.map(q=>q[0])),p.y+Math.min(...c.map(q=>q[1])),p.x+Math.max(...c.map(q=>q[0])),p.y+Math.max(...c.map(q=>q[1]))]}
 /* label placement (world px) */
 /* centre of all OTHER parts (used to put a 45 deg part's label on the outer side, away from its neighbours) */
