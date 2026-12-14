@@ -52,7 +52,7 @@
   function modelSig() {
     try {
       return JSON.stringify([
-        S.M.parts.map(function (p) { return [p.id, p.t, p.n, p.x, p.y, p.r, p.m, p.d]; }),
+        S.M.parts.map(function (p) { return [p.id, p.t, p.n, p.x, p.y, p.r, p.q, p.m, p.d]; }),
         S.M.wires.map(function (w) { return w.pts; })
       ]);
     } catch (e) { return ""; }

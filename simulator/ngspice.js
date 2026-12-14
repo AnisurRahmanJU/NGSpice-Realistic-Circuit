@@ -362,6 +362,11 @@ function runSim(M){
 /* symbols.js — realistic schematic symbols (LTspice-style), 1 grid unit = 10 px */
 const U=10,rot=(x,y,r)=>[[x,y],[-y,x],[-x,-y],[y,-x]][r&3];
 const sg=Math.sign;
+/* ---- free rotation: p.r = quarter turns (0-3, 90 deg each), p.q = extra 45 deg (0/1)  ->  0, 45, 90 ... 315 deg (360 = 0) ---- */
+const rd3=n=>{n=Math.round(n*1000)/1000;return n===0?0:n};
+const pAng=p=>(((p&&p.r)|0)&3)*90+(p&&p.q?45:0);
+const rotA=(x,y,a)=>{a=((a%360)+360)%360;if(a%90===0)return rot(x,y,a/90);const t=a*Math.PI/180,c=Math.cos(t),n=Math.sin(t);return[rd3(x*c-y*n),rd3(x*n+y*c)]};
+const upsideDown=a=>a>90&&a<270;
 const STY='fill="none" stroke="var(--sym)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const FIL='fill="var(--symf)" ';
 /* Schematic <-> Realistic: realistic-com.js (window.RC) supplies the realistic bodies; pins are identical */
@@ -538,12 +543,14 @@ function keepTextUpright(svg,flipped){
     return '<text transform="'+(T?T+' ':'')+'translate('+x+' '+y+') matrix('+[r3(ma),r3(mb),r3(mb),r3(md),0,0].join(' ')+') translate('+(-x)+' '+(-y)+')"'+a+'>'});
 }
 function partPins(p){const S=SYMS[p.t],pins=S.dyn?S.dyn(p):S.pins;
-  const PM=pMir(p);return pins.map(([nm,dx,dy])=>{const mx=PM?-dx:dx,[rx,ry]=rot(mx,dy,p.r),ox=Math.abs(dx)>=Math.abs(dy)?sg(dx)||1:0,oy=ox?0:sg(dy),[qx,qy]=rot(PM?-ox:ox,oy,p.r);
-    return{name:nm,x:p.x+rx,y:p.y+ry,ox:qx,oy:qy}}).map((q,i,a)=>p.fl&&a.length===2?{...q,name:a[1-i].name}:q)}
-function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rot(pMir(p)?-x:x,y,p.r));
+  const PM=pMir(p);return pins.map(([nm,dx,dy])=>{const mx=PM?-dx:dx,[rx,ry]=rotA(mx,dy,pAng(p)),ox=Math.abs(dx)>=Math.abs(dy)?sg(dx)||1:0,oy=ox?0:sg(dy);let[qx,qy]=rotA(PM?-ox:ox,oy,pAng(p));
+    if(qx&&qy){if(Math.abs(qx)>=Math.abs(qy)){qx=sg(qx);qy=0}else{qy=sg(qy);qx=0}}   /* at 45 deg the pin's wire stub snaps to the nearest axis */
+    return{name:nm,x:rd3(p.x+rx),y:rd3(p.y+ry),ox:qx,oy:qy}}).map((q,i,a)=>p.fl&&a.length===2?{...q,name:a[1-i].name}:q)}
+function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rotA(pMir(p)?-x:x,y,pAng(p)));
   return[p.x+Math.min(...c.map(q=>q[0])),p.y+Math.min(...c.map(q=>q[1])),p.x+Math.max(...c.map(q=>q[0])),p.y+Math.max(...c.map(q=>q[1]))]}
 /* label placement (world px) */
 function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
+  if(p.q){const pb=partBox(p);return{x:pb[2]*U+8,y:y+2,a:'start',dy:12}}   /* 45 deg steps: label to the right of the turned part */
   if(p.t==='BULB'){const pb=partBox(p);return vert?{x:pb[2]*U+10,y:y+2,a:'start',dy:12}:{x:x,y:pb[1]*U-16,a:'middle',dy:12,up:1}}
   if(S.fmt==='two'){const up=S.bb[1]*U-12;return vert?{x:x+(S.bb[3]*U+10),y:y+2,a:'start',dy:12}:{x:x,y:y-(Math.abs(up)+4),a:'middle',dy:12,up:1}}
   if(p.t==='OA')return{x:x-4,y:y-42,a:'middle',dy:12,up:1};
@@ -551,9 +558,9 @@ function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
 /* small "Flipped" tag under every flipped part (Flip / Mirror, or the in-place LED flip) */
 function flipTag(p){
   if(!(pMir(p)||p.fl)||p.t==='GND')return'';
-  const yb=bbOf(p)[3]*U+6,r=(p.r||0)&3;
-  return `<g class="fltag" data-ft="${p.id}" data-r="${r}" pointer-events="none" transform="translate(${p.x*U} ${p.y*U}) rotate(${r*90})">`+
-    tx(0,yb,'Flipped',{a:'middle',s:5,c:'var(--accent)'}).replace('<text ','<text '+(r===2?`transform="rotate(180 0 ${yb})" `:''))+'</g>'}
+  const yb=bbOf(p)[3]*U+6,r=pAng(p);
+  return `<g class="fltag" data-ft="${p.id}" data-r="${r}" pointer-events="none" transform="translate(${p.x*U} ${p.y*U}) rotate(${r})">`+
+    tx(0,yb,'Flipped',{a:'middle',s:5,c:'var(--accent)'}).replace('<text ','<text '+(upsideDown(r)?`transform="rotate(180 0 ${yb})" `:''))+'</g>'}
 /* After rendering, every "Flipped" tag is moved to a fixed 6 px under the REAL drawn bottom edge of its part (halos / glow / blur layers are ignored),
    measured in the part's own rotated frame, so the tag sits "under" the part and turns together with it. */
 function placeFlipTags(){
@@ -567,12 +574,12 @@ function placeFlipTags(){
       [[bb.x,bb.y],[bb.x+bb.width,bb.y],[bb.x,bb.y+bb.height],[bb.x+bb.width,bb.y+bb.height]].forEach(([x,y])=>{pt.x=x;pt.y=y;const q=pt.matrixTransform(M);if(q.y>bot)bot=q.y})});
     if(bot<-1e8)return;
     const yb=+(bot+6).toFixed(1);tt.setAttribute('y',yb);
-    if(+t.getAttribute('data-r')===2)tt.setAttribute('transform','rotate(180 0 '+yb+')')})}catch(e){}}
+    if(upsideDown(+t.getAttribute('data-r')))tt.setAttribute('transform','rotate(180 0 '+yb+')')})}catch(e){}}
 function drawPart(p,o={}){const S=SYMS[p.t],x=p.x*U,y=p.y*U;
   const mm=pMir(p);
-  let g=`<g class="flart" data-fl="${p.id}" transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
+  let g=`<g class="flart" data-fl="${p.id}" transform="translate(${x} ${y}) rotate(${pAng(p)}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
   if(p.t==='GND')return g;
-  if(p.t==='LBL'){const l=(p.v||'').length*7+14;const lf=(p.r===2)!==!!((mm?1:0)^(p.fl?1:0));   /* the text follows the tag: the tag is mirrored, so the text side is swapped too */
+  if(p.t==='LBL'){const l=(p.v||'').length*7+14;const lf=upsideDown(pAng(p))!==!!((mm?1:0)^(p.fl?1:0));   /* the text follows the tag: the tag is mirrored, so the text side is swapped too */
     return g+(lf?tx(x-14,y+3.5,p.v||'',{a:'end',b:1,c:RCink()}):tx(x+14,y+3.5,p.v||'',{a:'start',b:1,c:RCink()}))+flipTag(p)}
   const L=labelPos(p),v=S.lbl?String(S.lbl(p)):p.v==null?'':String(p.v),nm=tx(L.x,L.up?L.y-12:L.y,p.n,{a:L.a,b:1,c:'var(--ink)'});
   g+=nm+tx(L.x,L.up?L.y:L.y+L.dy,cut(v,22),{a:L.a,s:10.5,c:'var(--mut)'});
@@ -1007,7 +1014,7 @@ TOPICS.unshift({topic:'Simple Circuit Examples',items:[
  net:exNet(['* Fan, LED, Bulb in AC source','V1 in 0 '+AC45,'RDMMAV1 in 0 10meg','VDMMAA1 in 2 DC 0','RBULB1 2 0 30','RFAN1 2 0 120','R1 2 a 330','D1 a 0 RED_LED',LEDM,TR])}
 ]})}
 
-const S={M:newModel(),P:null,sel:new Set(),selW:null,selNet:null,tool:'select',armed:null,armV:null,gr:0,gm:0,hist:[],fut:[],vb:{x:-100,y:-60,w:1000,h:600},mouse:{x:0,y:0,gx:0,gy:0,in:false},wire:null,drag:null,pan:null,sig:'',touched:false,pickTab:false,desc:'',lastKey:'',lastT:0};
+const S={M:newModel(),P:null,sel:new Set(),selW:null,selNet:null,tool:'select',armed:null,armV:null,gr:0,gq:0,gm:0,hist:[],fut:[],vb:{x:-100,y:-60,w:1000,h:600},mouse:{x:0,y:0,gx:0,gy:0,in:false},wire:null,drag:null,pan:null,sig:'',touched:false,pickTab:false,desc:'',lastKey:'',lastT:0};
 const PAL=[{k:'R',g:'Passive'},{k:'C',g:'Passive'},{k:'Cp',g:'Passive'},{k:'L',g:'Passive'},{k:'BULB',g:'Passive'},{k:'FAN',g:'Passive'},{k:'BUZ',g:'Passive'},
  {k:'V',g:'Sources',n:'DC source'},{k:'V',g:'Sources',n:'Sine source',v:'SIN(0 1 1k) AC 1'},{k:'V',g:'Sources',n:'Pulse source',v:'PULSE(0 5 0 1n 1n 0.5m 1m)'},{k:'V',g:'Sources',n:'Triangle source',v:'TRI(0 1 1k) AC 1'},{k:'V',g:'Sources',n:'Sawtooth source',v:'SAW(0 1 1k) AC 1'},{k:'V',g:'Sources',n:'Noise source',v:'NOISE(0 0.2 200k 1)'},{k:'I',g:'Sources'},{k:'AM',g:'Measurement'},{k:'VM',g:'Measurement'},
  {k:'D',g:'Semiconductors'},{k:'ZEN',g:'Semiconductors'},{k:'LED',g:'Semiconductors'},{k:'QN',g:'Semiconductors'},{k:'QP',g:'Semiconductors'},{k:'MN',g:'Semiconductors'},{k:'MP',g:'Semiconductors'},{k:'MN4',g:'Semiconductors'},{k:'MP4',g:'Semiconductors'},
@@ -1055,7 +1062,7 @@ const lr=(a,b,hf)=>a[0]===b[0]||a[1]===b[1]?[b]:hf?[[b[0],a[1]],b]:[[a[0],b[1]],
 function wirePath(){const w=S.wire,last=w.pts[w.pts.length-1],cur=[S.mouse.gx,S.mouse.gy];
   const hf=w.pts.length===1&&w.dir!=null?w.dir:Math.abs(cur[0]-last[0])>=Math.abs(cur[1]-last[1]);return[...w.pts,...lr(last,cur,hf)]}
 function drawOver(){let s='';
-  if(S.tool==='place'&&S.armed&&S.mouse.in)s+=`<g opacity=".6" pointer-events="none">${drawPart({id:'g',t:S.armed,n:'',v:S.armV!=null?S.armV:(SYMS[S.armed].def||''),x:S.mouse.gx,y:S.mouse.gy,r:S.gr,m:S.gm})}</g>`;
+  if(S.tool==='place'&&S.armed&&S.mouse.in)s+=`<g opacity=".6" pointer-events="none">${drawPart({id:'g',t:S.armed,n:'',v:S.armV!=null?S.armV:(SYMS[S.armed].def||''),x:S.mouse.gx,y:S.mouse.gy,r:S.gr,q:S.gq,m:S.gm})}</g>`;
   if(S.wire){const p=wirePath();s+=`<path d="M${p.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 3" stroke-linecap="round"/><circle cx="${S.mouse.gx*U}" cy="${S.mouse.gy*U}" r="4" fill="var(--accent)"/>`}
   over.innerHTML=s}
 function hint(t){$('#sHint').textContent=t}
@@ -1153,7 +1160,7 @@ function normPts(pts){const o=[];pts.forEach(q=>{if(!o.length||o[o.length-1][0]!
   for(let i=o.length-2;i>0;i--){const a=o[i-1],b=o[i],c=o[i+1];if((a[0]===b[0]&&b[0]===c[0])||(a[1]===b[1]&&b[1]===c[1]))o.splice(i,1)}return o.length>1?o:null}
 function addPart(k,gx,gy,v){mutate(()=>{const D=SYMS[k];let val=v!=null?v:D.def;
     const pre=D.pre||'';let n=k==='GND'?'':k==='LBL'?'':newName(pre);if(k==='LBL'){let i=1;while(S.M.parts.some(p=>p.t==='LBL'&&p.v==='net'+i))i++;val='net'+i}
-    const p={id:uid(S.M),t:k,n,v:val==null?'':val,x:gx,y:gy,r:S.gr,m:S.gm};S.M.parts.push(p);ensureModel(S.M,p);S.sel=new Set([p.id]);S.selW=null});needRun()}
+    const p={id:uid(S.M),t:k,n,v:val==null?'':val,x:gx,y:gy,r:S.gr,q:S.gq,m:S.gm};S.M.parts.push(p);ensureModel(S.M,p);S.sel=new Set([p.id]);S.selW=null});needRun()}
 function delSel(){if(S.selW){mutate(()=>{S.M.wires=S.M.wires.filter(w=>w!==S.selW);S.selW=null;S.selNet=null});return}
   if(!S.sel.size)return;mutate(()=>{S.M.parts=S.M.parts.filter(p=>!S.sel.has(p.id));S.sel.clear()})}
 function dupSel(){if(!S.sel.size)return;mutate(()=>{const ns=new Set();[...S.sel].forEach(id=>{const p=S.M.parts.find(q=>q.id===id);if(!p)return;const c=JSON.parse(JSON.stringify(p));c.id=uid(S.M);c.x+=3;c.y+=3;if(SYMS[c.t].pre)c.n=newName(SYMS[c.t].pre);S.M.parts.push(c);ns.add(c.id)});S.sel=ns});needRun()}
@@ -1178,15 +1185,21 @@ function attach(ids){const pk=new Map();S.M.parts.filter(p=>ids.has(p.id)).forEa
     else{const nb=[B.x,B.y];t.w.pts=[o[0],...lr(o[0],nb,B.ox===0)]}
     t.w.pts=normPts(t.w.pts)||t.w.pts});S.M.wires=S.M.wires.filter(w=>w.pts.length>1)})}*/
 
-const rotSel=()=>{if(S.tool==='place'){S.gr=(S.gr+1)%4;drawOver();return}if(transformSel(p=>{if(p.t!=='GND'||true)p.r=(p.r+1)%4})!==false)needRun()};
+/* Rotate: every click / R turns the part 45 deg (0,45,90,...,315, then 360 = 0). Shift+click / Shift+R turns it back 45 deg. */
+const setAng=(p,a)=>{a=((Math.round(a)%360)+360)%360;p.r=Math.floor(a/90);p.q=a%90?1:0};
+const rotSel=(d)=>{d=typeof d==='number'?d:45;
+  if(S.tool==='place'){const a=((S.gr*90+(S.gq?45:0)+d)%360+360)%360;S.gr=Math.floor(a/90);S.gq=a%90?1:0;hint('Rotation '+a+'\u00B0');drawOver();return}
+  const sel=S.M.parts.filter(p=>S.sel.has(p.id));
+  if(transformSel(p=>setAng(p,pAng(p)+d))!==false){if(sel.length)hint('Rotation '+pAng(sel[0])+'\u00B0');needRun()}};
+const rotTo=(a)=>{if(transformSel(p=>setAng(p,a))!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
 const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{if(!NOFLIP[p.t])p.m=p.m?0:1})!==false)needRun()};
 function startDrag(ids,g){const att=attach(ids);S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
 function doDrag(gx,gy){const d=S.drag,dx=gx-d.start[0],dy=gy-d.start[1];if(!dx&&!dy&&!d.moved)return;d.moved=true;
   d.orig.forEach(([id,x,y])=>{const p=S.M.parts.find(q=>q.id===id);p.x=x+dx;p.y=y+dy});
   d.att.forEach(t=>{const o=t.o,n=o.length;
-    if(t.a&&t.b)t.w.pts=o.map(q=>[q[0]+dx,q[1]+dy]);
-    else if(t.a){const na=[o[0][0]+dx,o[0][1]+dy];t.w.pts=[na,...lr(na,o[n-1],t.a.ox!==0)]}
-    else{const nb=[o[n-1][0]+dx,o[n-1][1]+dy];t.w.pts=[o[0],...lr(o[0],nb,t.b.ox===0)]}});draw()}
+    if(t.a&&t.b)t.w.pts=o.map(q=>[rd3(q[0]+dx),rd3(q[1]+dy)]);
+    else if(t.a){const na=[rd3(o[0][0]+dx),rd3(o[0][1]+dy)];t.w.pts=[na,...lr(na,o[n-1],t.a.ox!==0)]}
+    else{const nb=[rd3(o[n-1][0]+dx),rd3(o[n-1][1]+dy)];t.w.pts=[o[0],...lr(o[0],nb,t.b.ox===0)]}});draw()}
 function endDrag(){const d=S.drag;S.drag=null;if(!d||!d.moved)return;S.hist.push(d.snap);S.fut=[];
   S.M.wires.forEach(w=>{w.pts=normPts(w.pts)||[w.pts[0],w.pts[0]]});S.M.wires=S.M.wires.filter(w=>w.pts.length>1&&!(w.pts.length===2&&w.pts[0][0]===w.pts[1][0]&&w.pts[0][1]===w.pts[1][1]));afterEdit()}
 /* ---------- hit testing ---------- */
@@ -1235,7 +1248,7 @@ addEventListener('keydown',e=>{const t=e.target,typing=/INPUT|TEXTAREA|SELECT/.t
   if(e.key==='Escape'){S.wire?(S.wire=null,drawOver()):setTool('select');S.sel.clear();S.selW=null;draw();inspect();return}
   if(typing)return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
   if(c&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(c&&k==='y'){e.preventDefault();redo()}else if(c&&k==='d'){e.preventDefault();dupSel()}
-  else if(k==='delete'||k==='backspace'){e.preventDefault();delSel()}else if(k==='r'&&!c)rotSel();else if(k==='m')mirSel();else if(k==='w')setTool('wire');else if(k==='f'){S.touched=false;fit()}
+  else if(k==='delete'||k==='backspace'){e.preventDefault();delSel()}else if(k==='r'&&!c)rotSel(e.shiftKey?-45:45);else if(k==='m')mirSel();else if(k==='w')setTool('wire');else if(k==='f'){S.touched=false;fit()}
   else if(k==='a'&&c){e.preventDefault();S.sel=new Set(S.M.parts.map(p=>p.id));draw();inspect()}});
 function undo(){if(!S.hist.length)return;S.fut.push(JSON.stringify(S.M));S.M=JSON.parse(S.hist.pop());S.sel.clear();S.selW=null;afterEdit()}
 function redo(){if(!S.fut.length)return;S.hist.push(JSON.stringify(S.M));S.M=JSON.parse(S.fut.pop());S.sel.clear();S.selW=null;afterEdit()}
@@ -1379,7 +1392,7 @@ function inspect(){const P=$('#pProp'),ids=[...S.sel],M=S.M;
   if(!ids.length){P.innerHTML=`<div class="field">Circuit title<input id="fTitle" value="${esc(M.title||'')}"></div>
     ${S.desc?`<p class="hint" style="margin:0 0 12px">${esc(S.desc)}</p>`:''}
     <div class="empty"><h3>Nothing selected</h3>Click a part to edit its properties.<br>Changes are written to the NGspice netlist instantly.</div>`;return}
-  if(ids.length>1){P.innerHTML=`<div class="ph"><div><b>${ids.length} parts selected</b></div></div><div class="row"><button id="bRot">Rotate</button><button id="bMir">Mirror</button></div><div class="row"><button id="bDup">Duplicate</button><button id="bDel">Delete</button></div>`;return}
+  if(ids.length>1){P.innerHTML=`<div class="ph"><div><b>${ids.length} parts selected</b></div></div><div class="field">Rotation angle<select id="fAng">${[0,45,90,135,180,225,270,315].map(a=>`<option value="${a}" ${a===pAng(M.parts.find(q=>q.id===ids[0]))?'selected':''}>${a}\u00B0${a===0?' (= 360\u00B0)':''}</option>`).join('')}</select></div><div class="row"><button id="bRot">Rotate 45\u00B0</button><button id="bMir">Mirror</button></div><div class="row"><button id="bDup">Duplicate</button><button id="bDel">Delete</button></div>`;return}
   const p=M.parts.find(q=>q.id===ids[0]);if(!p){P.innerHTML='';return}const D=SYMS[p.t],two=!!D.pre;
   const vl={R:'Resistance',C:'Capacitance',L:'Inductance',V:'Source value',I:'Source value',D:'Model',Q:'Model',M:'Model / W L',E:'Gain',G:'Transconductance',X:'Subcircuit',RSW:'Contact resistance (≤1 Ω = ON, 1G = OFF)',RSWM:'Contact resistance (≤1 Ω = ON, 1G = OFF)',RPB:'Contact resistance (1G = released, 1m while the button is held down)',XSW:'Subcircuit: DPDT_A = position A, DPDT_B = position B',XT:'Transformer subcircuit (XFMR_<primary>TO<secondary>)',XK:'Relay subcircuit (RELAY_<coil V>V)',S:'Switch model (.model … SW)',RFUSE:'Rated current (A): the fuse blows above it',RBULB:'Filament resistance (Ω)',RFAN:'Winding resistance (Ω)',RBUZ:'Coil resistance (Ω)  +  f=<Hz> (tone)',VAM:'Internal 0 V source: reads current pin 1 → 2',RVM:'Input impedance: reads V(pin 1) − V(pin 2)'}[D.pre]||'Value';
   P.innerHTML=`<div class="ph">${iconSVG(p.t,64,p.v)}<div><b>${esc(p.n||D.name)}</b><small>${esc(D.name)}</small></div></div>
@@ -1396,9 +1409,10 @@ function inspect(){const P=$('#pProp'),ids=[...S.sel],M=S.M;
   ${p.t==='L'?(()=>{const q=indLim(p.v);return`<div class="field">Inductance<input id="fLv" value="${esc(valOnly(p.v))}" spellcheck="false" autocomplete="off"></div><div class="field">Rated frequency (Hz)<input id="fLfr" type="number" min="1" step="any" value="${q.frat}"></div><div class="field">Min frequency (Hz) - burns below it<input id="fLfm" type="number" min="0.1" step="any" value="${q.fmin}"></div><div class="row"><button id="bIndDef">Default (60 Hz, burn below 10 Hz)</button></div><p class="hint">Rated (working) frequency of this inductor: default <b>${fmtHz(q.frat)}</b>. If an AC source drives it at less than <b>${fmtHz(q.fmin)}</b> (default 10 Hz) its reactance is too low, so it overheats, burns and stays an open circuit (Undo to bring it back). Netlist form: L1 a b 10m frat=60 fmin=10</p>`})():''}
   ${PRE[D.pre]&&(D.pre==='V'||D.pre==='I')?`<div class="field">Preset<select id="fP"><option value="">choose waveform…</option>${PRE[D.pre].map(v=>`<option>${esc(v)}</option>`).join('')}</select></div>`:''}
   ${ALT[p.t]?`<div class="field">Symbol<select id="fS">${ALT[p.t].map(k=>`<option value="${k}" ${k===p.t?'selected':''}>${SYMS[k].name}</option>`).join('')}</select></div>`:''}
-  <div class="row"><button id="bRot">⟳ Rotate</button><button id="bMir">⇋ Mirror</button></div><div class="row"><button id="bDup">Duplicate</button><button id="bDel">Delete</button></div>
+  <div class="field">Rotation angle<select id="fAng">${[0,45,90,135,180,225,270,315].map(a=>`<option value="${a}" ${a===pAng(p)?'selected':''}>${a}\u00B0${a===0?' (= 360\u00B0)':''}</option>`).join('')}</select></div><div class="row"><button id="bRot">⟳ Rotate 45°</button><button id="bMir">⇋ Mirror</button></div><div class="row"><button id="bDup">Duplicate</button><button id="bDel">Delete</button></div>
   ${two?`<div class="field" style="margin-top:10px">NGspice line</div><code class="code" id="fCode">${esc(lineOf(p))}</code>`:''}`}
 $('#pProp').addEventListener('input',e=>{const id=e.target.id,p=S.M.parts.find(q=>S.sel.has(q.id));
+  if(id==='fAng'){rotTo(+e.target.value);return}
   if(id==='fTitle'){mutate(()=>{S.M.title=e.target.value},'title',true);return}
   if(!p)return;
   if(id==='fHz'&&p.t==='BUZ'){const f=Math.max(100,Math.min(8000,+e.target.value||800));mutate(()=>{p.v=bzSet(p.v,f)},'f'+p.id,true);const fv=$('#fV');if(fv)fv.value=p.v;BZ.beep(f,0.25);return}
@@ -1415,7 +1429,7 @@ $('#pProp').addEventListener('input',e=>{const id=e.target.id,p=S.M.parts.find(q
   else if(id==='fP'&&e.target.value){mutate(()=>{p.v=e.target.value},'p'+p.id,true);$('#fV').value=p.v;e.target.value=''}
   else if(id==='fS')mutate(()=>{p.t=e.target.value;if(SYMS[p.t].sub)p.v=SYMS[p.t].def;ensureModel(S.M,p)});});
 $('#pProp').addEventListener('click',e=>{const id=e.target.id;
-  if(id==='bRot')rotSel();else if(id==='bMir')mirSel();else if(id==='bDel')delSel();else if(id==='bDup')dupSel();else if(id==='bDelW')delSel();
+  if(id==='bRot')rotSel(e.shiftKey?-45:45);else if(id==='bMir')mirSel();else if(id==='bDel')delSel();else if(id==='bDup')dupSel();else if(id==='bDelW')delSel();
   else if(id==='bCapDef'||id==='bIndDef'||id==='bLoadDef'){const q=S.M.parts.find(z=>S.sel.has(z.id));if(q)mutate(()=>{q.v=valOnly(q.v)});}
   else if(id==='bFuse'){const q=S.M.parts.find(z=>S.sel.has(z.id));if(q)mutate(()=>{q.bn=0});}
   else if(id==='bProbe')probe(S.selW.net);else if(id==='bBeep'){const q=S.M.parts.find(z=>S.sel.has(z.id));if(q)BZ.beep(bzF(q.v),0.5)}});
@@ -1875,7 +1889,7 @@ $('#bSvg').onclick=()=>{if(!exReady())return;const s=svgString();if(s)dl(fname()
 $('#bPng').onclick=()=>{if(!exReady())return;const s=svgString();if(!s)return;const m=/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(s),k=Math.min(2,8000/Math.max(+m[1],+m[2])),w=Math.round(+m[1]*k),h=Math.round(+m[2]*k),img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);c.toBlob(bl=>dl(fname()+'.png',bl))};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
 /* ---------- chrome ---------- */
-$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tRot').onclick=rotSel;$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tRot').onclick=e=>rotSel(e&&e.shiftKey?-45:45);$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
 $('#tFit').onclick=()=>{S.touched=false;fit()};$('#tZi').onclick=()=>zoom(.8);$('#tZo').onclick=()=>zoom(1.25);
 document.querySelectorAll('.tools [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 if($('#bTheme'))$('#bTheme').onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.dataset.theme=d?'light':'dark'};

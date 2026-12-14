@@ -269,7 +269,7 @@
 
   /* ---------------------------------------------------------------- drag the knob (Realistic view) */
   function toLocal(p, wx, wy) {
-    let x = wx - p.x * U, y = wy - p.y * U; const a = -(p.r || 0) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    let x = wx - p.x * U, y = wy - p.y * U; const a = -((p.r || 0) * 90 + (p.q ? 45 : 0)) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     let lx = x * c - y * s, ly = x * s + y * c; if (p.m) lx = -lx; return [lx, ly];
   }
   const KNOB_R = 17;
