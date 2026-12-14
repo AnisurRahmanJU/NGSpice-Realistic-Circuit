@@ -552,10 +552,18 @@ function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
 function flipTag(p){
   if(!(pMir(p)||p.fl)||p.t==='GND')return'';
   const b=partBox(p);
-  return tx((b[0]+b[2])/2*U,b[3]*U+1,'Flipped',{a:'middle',s:5,c:'var(--accent)'})}
+  return `<g class="fltag" data-ft="${p.id}" pointer-events="none">`+tx((b[0]+b[2])/2*U,b[3]*U+6,'Flipped',{a:'middle',s:5,c:'var(--accent)'})+'</g>'}
+/* After rendering, put each "Flipped" tag a fixed 4 px under the REAL drawn bottom edge of its part, so the distance is the same for every component */
+function placeFlipTags(){
+  try{const inv=scene.getScreenCTM().inverse();
+    scene.querySelectorAll('.fltag').forEach(t=>{
+      const a=scene.querySelector('.flart[data-fl="'+t.getAttribute('data-ft')+'"]'),tt=t.querySelector('text');if(!a||!tt)return;
+      const r=a.getBoundingClientRect();if(!r.width&&!r.height)return;
+      const pt=svg.createSVGPoint();pt.x=(r.left+r.right)/2;pt.y=r.bottom;const q=pt.matrixTransform(inv);
+      tt.setAttribute('x',q.x.toFixed(1));tt.setAttribute('y',(q.y+7).toFixed(1))})}catch(e){}}
 function drawPart(p,o={}){const S=SYMS[p.t],x=p.x*U,y=p.y*U;
   const mm=pMir(p);
-  let g=`<g transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
+  let g=`<g class="flart" data-fl="${p.id}" transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
   if(p.t==='GND')return g;
   if(p.t==='LBL'){const l=(p.v||'').length*7+14;const lf=(p.r===2)!==!!((mm?1:0)^(p.fl?1:0));   /* the text follows the tag: the tag is mirrored, so the text side is swapped too */
     return g+(lf?tx(x-14,y+3.5,p.v||'',{a:'end',b:1,c:RCink()}):tx(x+14,y+3.5,p.v||'',{a:'start',b:1,c:RCink()}))+flipTag(p)}
@@ -1034,7 +1042,7 @@ function toWorld(e){const r=svg.getBoundingClientRect(),v=S.vb;return[v.x+(e.cli
 function showShort(sc){try{const st=document.querySelector('.canvas-wrap .status');if(!st)return;let el=document.getElementById('sShort');
     if(!el){el=document.createElement('span');el.id='sShort';el.style.cssText='color:#ee2b2b;font-weight:700;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';const h=document.getElementById('sHint');h&&h.parentNode===st?h.after(el):st.insertBefore(el,st.firstChild)}
     el.textContent=sc.nets.size?'⚠ Short circuit: '+sc.names.join(', ')+' (red wires)':'';el.title=sc.nets.size?shortMsg(sc):''}catch(_){}}
-function draw(){const SC=shortCircuit(S.P);scene.innerHTML=drawScene(S.M,{sel:S.sel,selW:S.selW,selNet:S.selNet,short:SC.nets});drawOver();showShort(SC);
+function draw(){const SC=shortCircuit(S.P);scene.innerHTML=drawScene(S.M,{sel:S.sel,selW:S.selW,selNet:S.selNet,short:SC.nets});placeFlipTags();drawOver();showShort(SC);
   $('#sCount').textContent=`${S.M.parts.filter(p=>p.t!=='GND'&&p.t!=='LBL').length} parts · ${S.M.wires.length} wires`}
 const lr=(a,b,hf)=>a[0]===b[0]||a[1]===b[1]?[b]:hf?[[b[0],a[1]],b]:[[a[0],b[1]],b];
 function wirePath(){const w=S.wire,last=w.pts[w.pts.length-1],cur=[S.mouse.gx,S.mouse.gy];
