@@ -548,15 +548,20 @@ function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
   if(S.fmt==='two'){const up=S.bb[1]*U-12;return vert?{x:x+(S.bb[3]*U+10),y:y+2,a:'start',dy:12}:{x:x,y:y-(Math.abs(up)+4),a:'middle',dy:12,up:1}}
   if(p.t==='OA')return{x:x-4,y:y-42,a:'middle',dy:12,up:1};
   const w=(S.lw||(S.dyn?60:34));return{x:x+w,y:y-2,a:'start',dy:12}}
+/* small "Flipped" tag under every flipped part (Flip / Mirror, or the in-place LED flip) */
+function flipTag(p){
+  if(!(pMir(p)||p.fl)||p.t==='GND')return'';
+  const b=partBox(p);
+  return tx((b[0]+b[2])/2*U,b[3]*U+16,'Flipped',{a:'middle',s:9,b:1,c:'var(--accent)'})}
 function drawPart(p,o={}){const S=SYMS[p.t],x=p.x*U,y=p.y*U;
   const mm=pMir(p);
   let g=`<g transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
   if(p.t==='GND')return g;
   if(p.t==='LBL'){const l=(p.v||'').length*7+14;const lf=(p.r===2)!==!!((mm?1:0)^(p.fl?1:0));   /* the text follows the tag: the tag is mirrored, so the text side is swapped too */
-    return g+(lf?tx(x-14,y+3.5,p.v||'',{a:'end',b:1,c:RCink()}):tx(x+14,y+3.5,p.v||'',{a:'start',b:1,c:RCink()}))}
+    return g+(lf?tx(x-14,y+3.5,p.v||'',{a:'end',b:1,c:RCink()}):tx(x+14,y+3.5,p.v||'',{a:'start',b:1,c:RCink()}))+flipTag(p)}
   const L=labelPos(p),v=S.lbl?String(S.lbl(p)):p.v==null?'':String(p.v),nm=tx(L.x,L.up?L.y-12:L.y,p.n,{a:L.a,b:1,c:'var(--ink)'});
   g+=nm+tx(L.x,L.up?L.y:L.y+L.dy,cut(v,22),{a:L.a,s:10.5,c:'var(--mut)'});
-  return g}
+  return g+flipTag(p)}
 function iconSVG(k,sz,v){const p={t:k,x:0,y:0,r:0,v:v||SYMS[k].def||'',n:''},b=k==='OA'?[-48,-46,52,46]:k==='GND'?[-14,-4,14,22]:k==='LBL'?[-6,-12,64,12]:(k==='BULB'&&window.RC&&RC.on?[-34,-62,34,8]:SYMS[k].ib)||(SYMS[k].fmt==='two'?[-34,-22,34,22]:[-36,-36,40,36]);
   return `<svg viewBox="${b[0]} ${b[1]} ${b[2]-b[0]} ${b[3]-b[1]}" width="${sz||46}" height="${(sz||46)*(b[3]-b[1])/(b[2]-b[0])}">${RCd(p,SYMS[k])}${k==='LBL'?tx(14,3.5,'out',{a:'start',b:1,c:RCink()}):''}</svg>`}
 
