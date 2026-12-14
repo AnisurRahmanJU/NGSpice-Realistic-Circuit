@@ -551,16 +551,23 @@ function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
 /* small "Flipped" tag under every flipped part (Flip / Mirror, or the in-place LED flip) */
 function flipTag(p){
   if(!(pMir(p)||p.fl)||p.t==='GND')return'';
-  const b=partBox(p);
-  return `<g class="fltag" data-ft="${p.id}" pointer-events="none">`+tx((b[0]+b[2])/2*U,b[3]*U+6,'Flipped',{a:'middle',s:5,c:'var(--accent)'})+'</g>'}
-/* After rendering, put each "Flipped" tag a fixed 4 px under the REAL drawn bottom edge of its part, so the distance is the same for every component */
+  const yb=bbOf(p)[3]*U+6,r=(p.r||0)&3;
+  return `<g class="fltag" data-ft="${p.id}" data-r="${r}" pointer-events="none" transform="translate(${p.x*U} ${p.y*U}) rotate(${r*90})">`+
+    tx(0,yb,'Flipped',{a:'middle',s:5,c:'var(--accent)'}).replace('<text ','<text '+(r===2?`transform="rotate(180 0 ${yb})" `:''))+'</g>'}
+/* After rendering, every "Flipped" tag is moved to a fixed 6 px under the REAL drawn bottom edge of its part (halos / glow / blur layers are ignored),
+   measured in the part's own rotated frame, so the tag sits "under" the part and turns together with it. */
 function placeFlipTags(){
-  try{const inv=scene.getScreenCTM().inverse();
-    scene.querySelectorAll('.fltag').forEach(t=>{
-      const a=scene.querySelector('.flart[data-fl="'+t.getAttribute('data-ft')+'"]'),tt=t.querySelector('text');if(!a||!tt)return;
-      const r=a.getBoundingClientRect();if(!r.width&&!r.height)return;
-      const pt=svg.createSVGPoint();pt.x=(r.left+r.right)/2;pt.y=r.bottom;const q=pt.matrixTransform(inv);
-      tt.setAttribute('x',q.x.toFixed(1));tt.setAttribute('y',(q.y+7).toFixed(1))})}catch(e){}}
+  try{scene.querySelectorAll('.fltag').forEach(t=>{
+    const a=scene.querySelector('.flart[data-fl="'+t.getAttribute('data-ft')+'"]'),tt=t.querySelector('text');if(!a||!tt)return;
+    const inv=a.getCTM().inverse(),pt=svg.createSVGPoint();let bot=-1e9;
+    a.querySelectorAll('path,rect,circle,ellipse,line,polygon,polyline').forEach(el=>{
+      if(el.closest('[pointer-events="none"]')||el.closest('[data-role="halo"],[data-role="blur"],[data-role="wind"]')||el.getAttribute('filter')||/rc-halo|rc-bulb-bloom/.test(el.getAttribute('fill')||'')||el.getAttribute('opacity')==='0')return;
+      let bb;try{bb=el.getBBox()}catch(e){return}if(!bb||(!bb.width&&!bb.height))return;
+      const M=inv.multiply(el.getCTM());
+      [[bb.x,bb.y],[bb.x+bb.width,bb.y],[bb.x,bb.y+bb.height],[bb.x+bb.width,bb.y+bb.height]].forEach(([x,y])=>{pt.x=x;pt.y=y;const q=pt.matrixTransform(M);if(q.y>bot)bot=q.y})});
+    if(bot<-1e8)return;
+    const yb=+(bot+6).toFixed(1);tt.setAttribute('y',yb);
+    if(+t.getAttribute('data-r')===2)tt.setAttribute('transform','rotate(180 0 '+yb+')')})}catch(e){}}
 function drawPart(p,o={}){const S=SYMS[p.t],x=p.x*U,y=p.y*U;
   const mm=pMir(p);
   let g=`<g class="flart" data-fl="${p.id}" transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
