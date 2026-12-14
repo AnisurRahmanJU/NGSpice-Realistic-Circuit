@@ -519,10 +519,22 @@ const GATE_BY_SUB={};Object.keys(SYMS).forEach(k=>{if(k.startsWith('G_'))GATE_BY
 function xType(e){const nm=(e.tail||'').trim().split(/\s+/)[0].toLowerCase(),n=e.pins.length;
   if(BUILTIN555.test(nm)&&n===8)return'NE555';if(/^dpdt_[abo]$/.test(nm)&&n===6)return'DPDT';if(/^xfmr_\d+to\d+$/.test(nm)&&n===4)return'XFMR';if(/^xfmr_ct_\d+to\d+$/.test(nm)&&n===5)return'XFMRC';if(/^relay_\d+v$/.test(nm)&&n===5)return'RLY';if(/^relay2_\d+v$/.test(nm)&&n===8)return'RLY2';const g=GATE_BY_SUB[nm];return g&&SYMS[g].order.length===n?g:'BOX'}
 const bbOf=p=>{const S=SYMS[p.t];let b=S.bb;if(S.dyn){const n=p.np||2,h=Math.max(Math.ceil(n/2),2);b=[-5,-h,5,h]}if(p.t==='BULB'&&window.RC&&RC.on)b=[-3,-6,3,1];return b};
+/* Flip / Mirror: the shapes and the terminals are mirrored, but TEXT inside the drawing (10u, 4.5V, 104, +, -, NO / NC ...) must stay readable.
+   keepTextUpright() gives every <text> a local counter-flip around its own anchor point (mirrored twice = normal) and swaps the
+   start/end anchors so the text still grows away from the part. The DMM is never mirrored at all (pMir). */
+const pMir=p=>p&&p.m&&p.t!=='DMM'?1:0;
+function keepTextUpright(svg,flipped){
+  if(!flipped||!svg||svg.indexOf('<text')<0)return svg;
+  return svg.replace(/<text\b([^>]*)>/g,(all,a)=>{
+    if(/\btransform=/.test(a))return all;
+    const mx=/\bx="(-?[\d.]+)"/.exec(a),x=mx?mx[1]:'0';
+    a=a.replace(/text-anchor="(start|end)"/,(q,w)=>'text-anchor="'+(w==='start'?'end':'start')+'"');
+    return '<text transform="translate('+x+' 0) scale(-1 1) translate(-'+x+' 0)"'+a+'>'});
+}
 function partPins(p){const S=SYMS[p.t],pins=S.dyn?S.dyn(p):S.pins;
-  return pins.map(([nm,dx,dy])=>{const mx=p.m?-dx:dx,[rx,ry]=rot(mx,dy,p.r),ox=Math.abs(dx)>=Math.abs(dy)?sg(dx)||1:0,oy=ox?0:sg(dy),[qx,qy]=rot(p.m?-ox:ox,oy,p.r);
+  const PM=pMir(p);return pins.map(([nm,dx,dy])=>{const mx=PM?-dx:dx,[rx,ry]=rot(mx,dy,p.r),ox=Math.abs(dx)>=Math.abs(dy)?sg(dx)||1:0,oy=ox?0:sg(dy),[qx,qy]=rot(PM?-ox:ox,oy,p.r);
     return{name:nm,x:p.x+rx,y:p.y+ry,ox:qx,oy:qy}}).map((q,i,a)=>p.fl&&a.length===2?{...q,name:a[1-i].name}:q)}
-function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rot(p.m?-x:x,y,p.r));
+function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rot(pMir(p)?-x:x,y,p.r));
   return[p.x+Math.min(...c.map(q=>q[0])),p.y+Math.min(...c.map(q=>q[1])),p.x+Math.max(...c.map(q=>q[0])),p.y+Math.max(...c.map(q=>q[1]))]}
 /* label placement (world px) */
 function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
@@ -531,7 +543,8 @@ function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
   if(p.t==='OA')return{x:x-4,y:y-42,a:'middle',dy:12,up:1};
   const w=(S.lw||(S.dyn?60:34));return{x:x+w,y:y-2,a:'start',dy:12}}
 function drawPart(p,o={}){const S=SYMS[p.t],x=p.x*U,y=p.y*U;
-  let g=`<g transform="translate(${x} ${y}) rotate(${p.r*90}) ${p.m?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${RCd(p,S)}</g></g>`;
+  const mm=pMir(p);
+  let g=`<g transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
   if(p.t==='GND')return g;
   if(p.t==='LBL'){const l=(p.v||'').length*7+14;return g+(p.r===2?tx(x-14,y+3.5,p.v||'',{a:'end',b:1,c:RCink()}):tx(x+14,y+3.5,p.v||'',{a:'start',b:1,c:RCink()}))}
   const L=labelPos(p),v=S.lbl?String(S.lbl(p)):p.v==null?'':String(p.v),nm=tx(L.x,L.up?L.y-12:L.y,p.n,{a:L.a,b:1,c:'var(--ink)'});
@@ -1139,7 +1152,7 @@ function attach(ids){const pk=new Map();S.M.parts.filter(p=>ids.has(p.id)).forEa
     t.w.pts=normPts(t.w.pts)||t.w.pts});S.M.wires=S.M.wires.filter(w=>w.pts.length>1)})}*/
 
 const rotSel=()=>{if(S.tool==='place'){S.gr=(S.gr+1)%4;drawOver();return}if(transformSel(p=>{if(p.t!=='GND'||true)p.r=(p.r+1)%4})!==false)needRun()};
-const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{p.m=p.m?0:1})!==false)needRun()};
+const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{if(p.t!=='DMM')p.m=p.m?0:1})!==false)needRun()};
 function startDrag(ids,g){const att=attach(ids);S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
 function doDrag(gx,gy){const d=S.drag,dx=gx-d.start[0],dy=gy-d.start[1];if(!dx&&!dy&&!d.moved)return;d.moved=true;
   d.orig.forEach(([id,x,y])=>{const p=S.M.parts.find(q=>q.id===id);p.x=x+dx;p.y=y+dy});
@@ -1289,7 +1302,7 @@ const BZ=(()=>{
   function fanVis(){requestAnimationFrame(fanVis);if(!fst.size)return;const lv=live();let parts;try{parts=S.M.parts}catch(e){return}
     document.querySelectorAll('#scene [data-fx]').forEach(el=>{const r=el.getAttribute('data-role');if(r!=='rotor'&&r!=='wind'&&r!=='blur')return;
       const id=el.getAttribute('data-fx'),st=fst.get(id);if(!st||(!lv&&!st.k))return;
-      const q=parts.find(z=>String(z.id)===String(id)),mg=q&&q.m?-1:1,k=Math.abs(st.k);
+      const q=parts.find(z=>String(z.id)===String(id)),mg=pMir(q)?-1:1,k=Math.abs(st.k);
       if(r==='rotor')el.setAttribute('transform','rotate('+(mg*st.a).toFixed(1)+')');
       else if(r==='blur')el.setAttribute('opacity',(k*0.35).toFixed(3));
       else{el.setAttribute('opacity',Math.min(1,k*1.4).toFixed(3));el.setAttribute('transform','rotate('+(mg*st.w).toFixed(1)+')')}})}
