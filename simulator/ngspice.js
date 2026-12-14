@@ -549,8 +549,17 @@ function partPins(p){const S=SYMS[p.t],pins=S.dyn?S.dyn(p):S.pins;
 function partBox(p){const b=bbOf(p),c=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>rotA(pMir(p)?-x:x,y,pAng(p)));
   return[p.x+Math.min(...c.map(q=>q[0])),p.y+Math.min(...c.map(q=>q[1])),p.x+Math.max(...c.map(q=>q[0])),p.y+Math.max(...c.map(q=>q[1]))]}
 /* label placement (world px) */
+/* centre of all OTHER parts (used to put a 45 deg part's label on the outer side, away from its neighbours) */
+function otherCentre(p){const o=(typeof S!=='undefined'&&S.M?S.M.parts:[]).filter(q=>q!==p&&q.id!==p.id&&q.t!=='GND'&&q.t!=='LBL');
+  return o.length?[o.reduce((a,q)=>a+q.x,0)/o.length,o.reduce((a,q)=>a+q.y,0)/o.length]:null}
 function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
-  if(p.q){const pb=partBox(p);return{x:pb[2]*U+8,y:y+2,a:'start',dy:12}}   /* 45 deg steps: label to the right of the turned part */
+  if(p.q&&S.fmt==='two'){   /* 45 deg two-pin part: name + value go beside the body, on the outer side (away from the other parts), never on top of them */
+    const b=bbOf(p),a=pAng(p)*Math.PI/180;let n=[-Math.sin(a),Math.cos(a)];const h=Math.max(Math.abs(b[1]),Math.abs(b[3]))*U+8,C=otherCentre(p);
+    const side=C?(x-C[0]*U)*n[0]+(y-C[1]*U)*n[1]:0;
+    if(C&&Math.abs(side)>1e-6?side<0:(n[1]>0||(n[1]===0&&n[0]<0)))n=[-n[0],-n[1]];
+    const px=x+n[0]*h,py=y+n[1]*h,an=n[0]>.3?'start':n[0]<-.3?'end':'middle';
+    return{x:px+(an==='start'?2:an==='end'?-2:0),y:n[1]<-.3?py-13:n[1]>.3?py+10:py+2,a:an,dy:12}}
+  if(p.q){const pb=partBox(p);return{x:pb[2]*U+8,y:y+2,a:'start',dy:12}}   /* other 45 deg parts: label to the right of the turned part */
   if(p.t==='BULB'){const pb=partBox(p);return vert?{x:pb[2]*U+10,y:y+2,a:'start',dy:12}:{x:x,y:pb[1]*U-16,a:'middle',dy:12,up:1}}
   if(S.fmt==='two'){const up=S.bb[1]*U-12;return vert?{x:x+(S.bb[3]*U+10),y:y+2,a:'start',dy:12}:{x:x,y:y-(Math.abs(up)+4),a:'middle',dy:12,up:1}}
   if(p.t==='OA')return{x:x-4,y:y-42,a:'middle',dy:12,up:1};
