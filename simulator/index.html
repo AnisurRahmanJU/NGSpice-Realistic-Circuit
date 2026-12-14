@@ -294,7 +294,7 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
     <div class="canvas-wrap" id="cv">
       <div class="tools">
         <button data-tool="select" class="on" title="Select / move (Esc)"><i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i><span>Select</span></button><button data-tool="wire" title="Draw wire (W)"><i class="fa-solid fa-pen-ruler" aria-hidden="true"></i><span>Wire</span></button><i class="sep"></i>
-        <button id="tRot" title="Rotate (R) - two-terminal parts turn in 45° steps, other parts in 90° steps"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Rotate</span></button><button id="tMir" title="Flip (M) - swaps the two ends of the part (LED anode/cathode, battery +/-, diode, transistor...)"><i class="fa-solid fa-left-right" aria-hidden="true"></i><span>Flip</span></button><button id="tDel" title="Delete (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Delete</span></button><i class="sep"></i>
+        <button id="tRot" title="Rotate (R)"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Rotate</span></button><button id="tMir" title="Flip (M) - swaps the two ends of the part (LED anode/cathode, battery +/-, diode, transistor...)"><i class="fa-solid fa-left-right" aria-hidden="true"></i><span>Flip</span></button><button id="tDel" title="Delete (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Delete</span></button><i class="sep"></i>
         <button id="tFit" title="Fit to view (F)"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Fit</span></button><button id="tZi" title="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i><span>Zoom In</span></button><button id="tZo" title="Zoom out"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i><span>Zoom Out</span></button><i class="sep"></i>
         <div class="viewsw" title="Swap component drawing: Schematic symbols ⇄ Realistic components (T)">
           <span class="vl on" id="vlSch">Schematic</span>
@@ -359,9 +359,9 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
 <script src="realistic-com.js?v=view1-flip3"></script>
 <script src="relay-examples.js?v=cs6"></script>
 <script src="wire.js?v=wirefix4"></script>
-<script src="ngspice.js?v=wirefix5-rot45"></script>
+<script src="ngspice.js?v=wirefix5-flip8"></script>
 <script src="circuit-state.js?v=wirefix3"></script>
-<script src="electronflow.js?v=cs7-rot45"></script>
+<script src="electronflow.js?v=cs7"></script>
 <script src="dmm.js?v=switchdefault4-flip2"></script>
 <script src="dmm-examples.js?v=cs3"></script>
 <script src="potentiometer.js?v=1"></script>
