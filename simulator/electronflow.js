@@ -52,7 +52,7 @@
   function modelSig() {
     try {
       return JSON.stringify([
-        S.M.parts.map(function (p) { return [p.id, p.t, p.n, p.x, p.y, p.r, p.m]; }),
+        S.M.parts.map(function (p) { return [p.id, p.t, p.n, p.x, p.y, p.r, p.m, p.d]; }),
         S.M.wires.map(function (w) { return w.pts; })
       ]);
     } catch (e) { return ""; }
@@ -79,10 +79,12 @@
     var edges = [], seen = new Set();
     X.segs.forEach(function (s) {
       var x1 = s.a[0], y1 = s.a[1], x2 = s.b[0], y2 = s.b[1];
-      if (x1 !== x2 && y1 !== y2) return;
+      var dgl = x1 !== x2 && y1 !== y2;
+      if (dgl && Math.abs(x2 - x1) !== Math.abs(y2 - y1)) return;
       var on = [];
       pts.forEach(function (P) {
-        if (x1 === x2 ? (P.x === x1 && P.y >= Math.min(y1, y2) && P.y <= Math.max(y1, y2))
+        if (dgl ? ((P.x - x1) * (y2 - y1) === (P.y - y1) * (x2 - x1) && P.x >= Math.min(x1, x2) && P.x <= Math.max(x1, x2))
+          : x1 === x2 ? (P.x === x1 && P.y >= Math.min(y1, y2) && P.y <= Math.max(y1, y2))
                       : (P.y === y1 && P.x >= Math.min(x1, x2) && P.x <= Math.max(x1, x2))) on.push(P);
       });
       on.sort(function (p, q) { return x1 === x2 ? (p.y - q.y) * Math.sign(y2 - y1 || 1) : (p.x - q.x) * Math.sign(x2 - x1 || 1); });
