@@ -552,7 +552,7 @@ function labelPos(p){const S=SYMS[p.t],x=p.x*U,y=p.y*U,vert=p.r%2===1;
 function flipTag(p){
   if(!(pMir(p)||p.fl)||p.t==='GND')return'';
   const b=partBox(p);
-  return tx((b[0]+b[2])/2*U,b[3]*U+6,'Flipped',{a:'middle',s:6.5,c:'var(--accent)'})}
+  return tx((b[0]+b[2])/2*U,b[3]*U+1,'Flipped',{a:'middle',s:5,c:'var(--accent)'})}
 function drawPart(p,o={}){const S=SYMS[p.t],x=p.x*U,y=p.y*U;
   const mm=pMir(p);
   let g=`<g transform="translate(${x} ${y}) rotate(${p.r*90}) ${mm?'scale(-1 1)':''}"><g transform="${p.fl?'scale(-1 1)':''}">${keepTextUpright(RCd(p,S),(mm?1:0)^(p.fl?1:0))}</g></g>`;
