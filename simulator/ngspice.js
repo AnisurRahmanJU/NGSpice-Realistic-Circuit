@@ -57,6 +57,10 @@ function num(s){const m=/^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(meg|mil
 const SPW={mega:'Meg',meg:'Meg',giga:'G',g:'G',tera:'T',t:'T',kilo:'k',k:'k',milli:'m',m:'m',micro:'u',u:'u','µ':'u',nano:'n',n:'n',pico:'p',p:'p',femto:'f',f:'f',mil:'mil'};
 function spiceVal(v){const o=String(v==null?'':v),m=/^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(mega|meg|giga|tera|kilo|milli|micro|nano|pico|femto|mil|[tgkmunpfµ])?\s*(?:ohms?|ω|farads?|henr(?:y|ies)|volts?|amps?|[fhva])?\s*$/i.exec(o);
   if(!m)return o;const r=m[1]+(m[2]?SPW[m[2].toLowerCase()]:'');return r===o.trim()?o:r}
+/* vdiff(a,b): voltage between two nodes, a - b. The linear solver leaves a tiny numerical residue (about 1e-13 of the node voltage, e.g. -33 pV
+   across a balanced bridge whose nodes sit at 80 V). A real meter shows 0 there, so anything below 1e-9 of the larger node voltage (80 nV at 80 V)
+   is rounded to exactly 0. Real differences (an unbalanced bridge, mV / uV across a shunt) are far above this and stay untouched. */
+function vdiff(a,b){const d=a-b,m=Math.max(Math.abs(a),Math.abs(b));return Math.abs(d)<=m*1e-9+1e-15?0:d}
 function eng(v,sp){if(!isFinite(v))return String(v);if(v===0)return'0';const P=['f','p','n',sp?'u':'µ','m','','k',sp?'meg':'M','G','T'];let e=Math.floor(Math.log10(Math.abs(v))/3);e=Math.max(-5,Math.min(4,e));return +(v/Math.pow(10,3*e)).toPrecision(sp?6:3)+P[e+5]}
 function spec(v){const o={dc:null,acm:0,acp:0,w:null};let s=v||'';
   const f=/\b(sin|pulse|pwl|tri|saw|noise)\s*\(([^)]*)\)/i.exec(s);if(f){o.w={t:f[1].toLowerCase(),a:f[2].trim().split(/[\s,]+/).map(num)};s=s.replace(f[0],' ')}
@@ -281,10 +285,10 @@ function traces(C){const t=[],u0=(u,i)=>i<0?0:u(i);
     if(d.t==='R')t.push({name:`i(${d.nm})`,f:u=>(u0(u,d.a)-u0(u,d.b))*d.g,k:'i'})});return t}
 function opRows(C,x){const V=i=>i<0?0:x[i],rows=[];
   C.devs.forEach(d=>{if(d.t==='K')return;let v=0,i=0;
-    switch(d.t){case'R':v=V(d.a)-V(d.b);i=v*d.g;break;case'C':v=V(d.a)-V(d.b);break;case'L':i=x[d.k];break;
-      case'V':case'E':v=V(d.a)-V(d.b);i=x[d.k];break;case'I':v=V(d.a)-V(d.b);i=srcv(d,'dc',{sc:1});break;
-      case'D':v=V(d.a)-V(d.b);i=d.i;break;case'Q':v=V(d.c)-V(d.e);i=d.ic;break;case'M':v=V(d.d)-V(d.s);i=d.id;break;
-      case'G':v=V(d.a)-V(d.b);i=d.g*(V(d.c)-V(d.cb));break;case'T':v=V(d.vc)-V(d.gn);i=(V(d.vc)-V(d.ct))/5e3}
+    switch(d.t){case'R':v=vdiff(V(d.a),V(d.b));i=v*d.g;break;case'C':v=vdiff(V(d.a),V(d.b));break;case'L':i=x[d.k];break;
+      case'V':case'E':v=vdiff(V(d.a),V(d.b));i=x[d.k];break;case'I':v=vdiff(V(d.a),V(d.b));i=srcv(d,'dc',{sc:1});break;
+      case'D':v=vdiff(V(d.a),V(d.b));i=d.i;break;case'Q':v=vdiff(V(d.c),V(d.e));i=d.ic;break;case'M':v=vdiff(V(d.d),V(d.s));i=d.id;break;
+      case'G':v=vdiff(V(d.a),V(d.b));i=d.g*(V(d.c)-V(d.cb));break;case'T':v=V(d.vc)-V(d.gn);i=(V(d.vc)-V(d.ct))/5e3}
     rows.push([d.nm,v,i,v*i])});return rows}
 function runSim(M){
   const R={errs:[],warn:[]},C=compile(M,R);R.C=C;

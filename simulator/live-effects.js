@@ -168,7 +168,7 @@
     const V = (i) => (i < 0 ? 0 : x[i]);
     if (k === 'd') return null;   /* the DMM is read by dmmRead() below (it has DC / AC-RMS modes) */
     if (k === 'a') return d.t === 'V' ? x[d.k] : null;
-    const v = V(d.a) - V(d.b);
+    const v = vdiff(V(d.a), V(d.b));   /* solver residue (e.g. -33 pV across a balanced bridge) is shown as exactly 0, see vdiff() in ngspice.js */
     if (k === 'v') return v;
     if (k === 'l') { if (d.t !== 'D') return null; const vt = 0.02585 * d.nf; return d.is * (Math.exp(Math.min(v / vt, 80)) - 1); }
     /* Fan = DC motor: the sign of the voltage decides the direction (v > 0 clockwise, v < 0 anticlockwise) */
@@ -252,7 +252,7 @@
     const d = dev(p.n); if (!d) return blank;
     const amps = I.kind === 'A' || I.kind === 'R';                            /* A and Ω read the current through the DMM's source element */
     if (I.kind === 'D' ? d.t !== 'I' : amps ? d.t !== 'V' : d.t !== 'R') return blank;   /* name and element do not agree (edited by hand); the diode test is a 1 mA current source */
-    const V = (i) => (i < 0 ? 0 : x[i]), inst = amps ? (x[d.k] || 0) : V(d.a) - V(d.b), fr = frames();
+    const V = (i) => (i < 0 ? 0 : x[i]), inst = amps ? (x[d.k] || 0) : vdiff(V(d.a), V(d.b)), fr = frames();
     let v;
     if (I.kind === 'D') {                                                     /* diode test: the voltage across the probes (forward voltage, OL when open / reversed) */
       v = fr ? dmmStat(p, d, fr, false).mean : inst;
@@ -271,7 +271,7 @@
     }
     else {
       const xa = atFrame();                                                   /* DC volts / amps in a "value at time t" calculator circuit */
-      if (xa) { const Va = (i) => (i < 0 ? 0 : xa[i]); v = amps ? (xa[d.k] || 0) : Va(d.a) - Va(d.b); }
+      if (xa) { const Va = (i) => (i < 0 ? 0 : xa[i]); v = amps ? (xa[d.k] || 0) : vdiff(Va(d.a), Va(d.b)); }
       else v = fr ? dmmStat(p, d, fr, amps).mean : inst;
     }
     return D.format(m, v);
