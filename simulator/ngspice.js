@@ -1181,13 +1181,19 @@ function dupSel(){if(!S.sel.size)return;mutate(()=>{const ns=new Set();[...S.sel
 function attach(ids){const pk=new Map();S.M.parts.filter(p=>ids.has(p.id)).forEach(p=>partPins(p).forEach(q=>pk.set(K(q.x,q.y),{p,name:q.name,ox:q.ox,oy:q.oy})));
   const att=[];S.M.wires.forEach(w=>{const a=w.pts[0],b=w.pts[w.pts.length-1],ka=pk.get(K(a[0],a[1])),kb=pk.get(K(b[0],b[1]));if(ka||kb)att.push({w,o:w.pts.map(q=>q.slice()),a:ka,b:kb})});return att}
 
- function transformSel(fn){
+ function transformSel(fn,follow){
   if(!S.sel.size)return false;
-
+  /* Rotate (follow=true): wires that end on a pin of the selected parts FOLLOW the pin (re-routed to its new position), so a turned part stays connected */
   mutate(()=>{
-    S.M.parts
-      .filter(p=>S.sel.has(p.id))
-      .forEach(fn);
+    const att=follow?attach(S.sel):[];   /* Flip does NOT follow: it swaps the part's ends against the wires (LED / battery polarity) */
+    S.M.parts.filter(p=>S.sel.has(p.id)).forEach(fn);
+    const pos=t=>partPins(t.p).find(q=>q.name===t.name);
+    att.forEach(t=>{const A=t.a&&pos(t.a),B=t.b&&pos(t.b),o=t.o,n=o.length;
+      if(A&&B){const na=[A.x,A.y],nb=[B.x,B.y];t.w.pts=[na,...lr(na,nb,A.ox!==0)]}
+      else if(A){const na=[A.x,A.y];t.w.pts=[na,...lr(na,o[n-1],A.ox!==0)]}
+      else if(B){const nb=[B.x,B.y];t.w.pts=[o[0],...lr(o[0],nb,B.ox===0)]}
+      t.w.pts=normPts(t.w.pts)||t.w.pts});
+    S.M.wires=S.M.wires.filter(w=>w.pts.length>1&&!(w.pts.length===2&&w.pts[0][0]===w.pts[1][0]&&w.pts[0][1]===w.pts[1][1]));
   });
   return true;
 }
@@ -1204,8 +1210,8 @@ const setAng=(p,a)=>{a=((Math.round(a)%360)+360)%360;p.r=Math.floor(a/90);p.q=a%
 const rotSel=(d)=>{d=typeof d==='number'?d:45;
   if(S.tool==='place'){const a=((S.gr*90+(S.gq?45:0)+d)%360+360)%360;S.gr=Math.floor(a/90);S.gq=a%90?1:0;hint('Rotation '+a+'\u00B0');drawOver();return}
   const sel=S.M.parts.filter(p=>S.sel.has(p.id));
-  if(transformSel(p=>{setAng(p,pAng(p)+d);snapPartToPins(p)})!==false){if(sel.length)hint('Rotation '+pAng(sel[0])+'\u00B0');needRun()}};
-const rotTo=(a)=>{if(transformSel(p=>{setAng(p,a);snapPartToPins(p)})!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
+  if(transformSel(p=>{setAng(p,pAng(p)+d);snapPartToPins(p)},true)!==false){if(sel.length)hint('Rotation '+pAng(sel[0])+'\u00B0');needRun()}};
+const rotTo=(a)=>{if(transformSel(p=>{setAng(p,a);snapPartToPins(p)},true)!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
 const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{if(!NOFLIP[p.t])p.m=p.m?0:1})!==false)needRun()};
 function startDrag(ids,g){const att=attach(ids);S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
 /* 45 deg parts have pins between grid points, so two such parts can never meet on the integer grid. While a part is dragged or dropped,
