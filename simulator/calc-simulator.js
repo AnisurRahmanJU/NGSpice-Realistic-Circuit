@@ -39,22 +39,28 @@ function match(net) {
     out.push({ key, id, vals, n, drop, part, names: els.map((e) => e.n).join(', ') }); } };
   const on = (n) => E.filter((e) => e.p.includes(n)), oth = (e, n) => e.a === n ? e.b : e.a;
   const across = (a, b) => { const s = Vs.find((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)); return Math.abs(s ? s.v : V(a) - V(b)) || NaN; };
-  /* Wheatstone bridge: a voltmeter / DMM across two midpoints, each the junction of two resistors that go to the same two nodes A and C.
-     The meter's red (+) pin is the LEFT midpoint, so the calculator's bridge output Vab = Va - Vb is exactly what that meter reads.
-     R1/R2 = top/bottom left, R3/R4 = top/bottom right (A = the higher-voltage supply node). Uses the 'wheat' calculator of calc-data.js. */
-  P.els.filter((e) => /^(RVM|VDMM|RDMM)/i.test(e.n)).forEach((m) => {
-    const B = f(m.pins[0]), D = f(m.pins[1]); if (D === B || D === '0' || B === '0') return;
-    const arm = (n) => { const l = on(n); return l.length === 2 && l.every((q) => q.k === 'R') ? l : null; };
-    const lb = arm(B), ld = arm(D); if (!lb || !ld) return;
-    const ends = (n, l) => l.map((q) => oth(q, n));
-    const eb = ends(B, lb), ed = ends(D, ld);
-    if (eb[0] === eb[1] || eb[0] === B || eb[1] === B || ed[0] === ed[1] || ed[0] === D || ed[1] === D || eb.some((n) => n === D) || ed.some((n) => n === B)) return;
-    if ([...eb].sort().join() !== [...ed].sort().join()) return;
-    const A = V(eb[0]) >= V(eb[1]) ? eb[0] : eb[1], Cn = A === eb[0] ? eb[1] : eb[0];
-    const at = (l, n, node) => l.find((q) => oth(q, n) === node);
-    const r1 = at(lb, B, A), r2 = at(lb, B, Cn), r3 = at(ld, D, A), r4 = at(ld, D, Cn);
-    if (r1 && r2 && r3 && r4) add('wheat', { Vs: Math.abs(V(A) - V(Cn)) || undefined, R1: r1.v, R2: r2.v, R3: r3.v, R4: r4.v }, [r1, r2, r3, r4], 4);
-  });
+  /* Wheatstone bridge: four resistors in a diamond. Two midpoints B and D each join exactly two resistors, and both go to the same two
+     supply nodes A (higher voltage) and C. A meter between B and D is not needed. If there is one, its red (+) pin is the LEFT midpoint so
+     the calculator's Vab = Va - Vb is what that meter reads; without a meter the midpoint of the first-listed resistor is the left one.
+     R1/R2 = top/bottom left, R3/R4 = top/bottom right. Uses the 'wheat' calculator of calc-data.js. */
+  {
+    const mids = {};
+    new Set(R.flatMap((r) => r.p)).forEach((n) => { const l = on(n);
+      if (n === '0' || l.length !== 2 || !l.every((q) => q.k === 'R')) return;
+      const ends = l.map((q) => oth(q, n)); if (ends[0] === ends[1] || ends.includes(n)) return;
+      (mids[[...ends].sort()] ||= []).push({ n, l, ends }); });
+    const metersOf = P.els.filter((e) => /^(RVM|VDMM|RDMM)/i.test(e.n));
+    Object.values(mids).forEach((g) => { if (g.length < 2) return;
+      let pair = g.slice(0, 2);
+      const m = metersOf.find((m) => { const a = f(m.pins[0]), b = f(m.pins[1]); return g.some((x) => x.n === a) && g.some((x) => x.n === b); });
+      if (m) pair = [g.find((x) => x.n === f(m.pins[0])), g.find((x) => x.n === f(m.pins[1]))];
+      else pair.sort((x, y) => Math.min(...x.l.map((q) => E.indexOf(q))) - Math.min(...y.l.map((q) => E.indexOf(q))));
+      const [L, Rt] = pair, A = V(L.ends[0]) >= V(L.ends[1]) ? L.ends[0] : L.ends[1], Cn = A === L.ends[0] ? L.ends[1] : L.ends[0];
+      const at = (x, node) => x.l.find((q) => oth(q, x.n) === node);
+      const r1 = at(L, A), r2 = at(L, Cn), r3 = at(Rt, A), r4 = at(Rt, Cn);
+      if (r1 && r2 && r3 && r4) add('wheat', { Vs: Math.abs(V(A) - V(Cn)) || undefined, R1: r1.v, R2: r2.v, R3: r3.v, R4: r4.v }, [r1, r2, r3, r4], 4);
+    });
+  }
   /* series and parallel groups */
   [[R, 'series', 'parallel', 'R'], [C, 'capser', 'cappar', 'C'], [L, 'indser', 'indpar', 'L']].forEach(([list, sid, pid, X]) => {
     const used = new Set(), keys = (els) => Object.fromEntries(els.map((e, i) => [X + (i + 1), e.v]));
