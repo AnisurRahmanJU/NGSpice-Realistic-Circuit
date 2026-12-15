@@ -202,16 +202,20 @@ const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
     { k: 'VB', l: 'Left midpoint VB', u: 'V', e: 'Vs*R2/(R1+R2)', s: 'V × R2/(R1+R2)', n: '' },
     { k: 'VD', l: 'Right midpoint VD', u: 'V', e: 'Vs*R4/(R3+R4)', s: 'V × R4/(R3+R4)', n: '' },
     { k: 'Vgc', l: 'Bridge output Vg = VD − VB', u: 'V', e: 'VD-VB', s: 'V × [ R4/(R3+R4) − R2/(R1+R2) ]', n: 'Positive when the right midpoint D is higher. Swap the meter probes to flip the sign.' },
-    { k: 'st', l: 'Bridge state', u: '', e: "(abs(VD-VB)<=1e-9*max(abs(VD),abs(VB))+1e-15?'Balanced':'Unbalanced')", s: 'Balanced when Vg = 0', n: '' },
+    { k: 'st', l: 'Bridge state', u: '', e: "(abs(VD-VB)<=1e-9*max(abs(VD),abs(VB))+1e-15?'Bridge is balanced':'Bridge is unbalanced')", s: 'Balanced when Vg = 0, that is R1×R4 = R2×R3', n: '' },
     { k: 'bal', l: 'Balance check R1×R4 − R2×R3', u: 'Ω²', e: 'R1*R4-R2*R3', s: 'R1×R4 − R2×R3', n: 'Zero means the bridge is balanced (R1/R2 = R3/R4).' },
-    { k: 'b1', l: 'R1 or Rx for balance', u: 'Ω', e: 'R2*R3/R4', s: 'R1 = R2 × R3 / R4', n: 'Value this resistor must have for Vg = 0, the other three as entered.' },
-    { k: 'b2', l: 'R2 or Rx for balance', u: 'Ω', e: 'R1*R4/R3', s: 'R2 = R1 × R4 / R3', n: '' },
-    { k: 'b3', l: 'R3 or Rx for balance', u: 'Ω', e: 'R1*R4/R2', s: 'R3 = R1 × R4 / R2', n: '' },
-    { k: 'b4', l: 'R4 or Rx for balance', u: 'Ω', e: 'R2*R3/R1', s: 'R4 = R2 × R3 / R1', n: '' },
-    { k: 'u4', l: 'R4 from measured Vg (unbalanced)', u: 'Ω', e: 'R3*(R2/(R1+R2)+Vg/Vs)/(1-(R2/(R1+R2)+Vg/Vs))', s: 'k = R2/(R1+R2) + Vg/V ; R4 = R3 × k / (1 − k)', n: 'Unknown R4 from the measured Vg and the other three resistors.' },
-    { k: 'u3', l: 'R3 from measured Vg (unbalanced)', u: 'Ω', e: 'R4*(1-(R2/(R1+R2)+Vg/Vs))/(R2/(R1+R2)+Vg/Vs)', s: 'k = R2/(R1+R2) + Vg/V ; R3 = R4 × (1 − k) / k', n: 'Unknown R3 from Vg, R1, R2, R4.' },
-    { k: 'u2', l: 'R2 from measured Vg (unbalanced)', u: 'Ω', e: 'R1*(R4/(R3+R4)-Vg/Vs)/(1-(R4/(R3+R4)-Vg/Vs))', s: 'k = R4/(R3+R4) − Vg/V ; R2 = R1 × k / (1 − k)', n: 'Unknown R2 from Vg, R1, R3, R4.' },
-    { k: 'u1', l: 'R1 from measured Vg (unbalanced)', u: 'Ω', e: 'R2*(1-(R4/(R3+R4)-Vg/Vs))/(R4/(R3+R4)-Vg/Vs)', s: 'k = R4/(R3+R4) − Vg/V ; R1 = R2 × (1 − k) / k', n: 'Unknown R1 from Vg, R2, R3, R4.' }] };
+    { k: 'b1', l: 'To balance: R1 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R4)", s: 'R1 = R2 × R3 / R4', n: 'Change only this one resistor to this value, the other three stay as entered. Shown only when the bridge is unbalanced.' },
+    { k: 'b2', l: 'To balance: R2 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R3)", s: 'R2 = R1 × R4 / R3', n: '' },
+    { k: 'b3', l: 'To balance: R3 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R2)", s: 'R3 = R1 × R4 / R2', n: '' },
+    { k: 'b4', l: 'To balance: R4 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R1)", s: 'R4 = R2 × R3 / R1', n: '' },
+    { k: 'd1', l: 'Change needed in R1', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R4-R1)", s: 'R2×R3/R4 − R1', n: 'Plus means increase the resistor, minus means decrease it.' },
+    { k: 'd2', l: 'Change needed in R2', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R3-R2)", s: 'R1×R4/R3 − R2', n: '' },
+    { k: 'd3', l: 'Change needed in R3', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R2-R3)", s: 'R1×R4/R2 − R3', n: '' },
+    { k: 'd4', l: 'Change needed in R4', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R1-R4)", s: 'R2×R3/R1 − R4', n: '' },
+    { k: 'u4', l: 'R4 from measured Vg', u: 'Ω', e: 'R3*(R2/(R1+R2)+Vg/Vs)/(1-(R2/(R1+R2)+Vg/Vs))', s: 'k = R2/(R1+R2) + Vg/V ; R4 = R3 × k / (1 − k)', n: 'Unknown R4 from the measured Vg and the other three resistors.' },
+    { k: 'u3', l: 'R3 from measured Vg', u: 'Ω', e: 'R4*(1-(R2/(R1+R2)+Vg/Vs))/(R2/(R1+R2)+Vg/Vs)', s: 'k = R2/(R1+R2) + Vg/V ; R3 = R4 × (1 − k) / k', n: 'Unknown R3 from Vg, R1, R2, R4.' },
+    { k: 'u2', l: 'R2 from measured Vg', u: 'Ω', e: 'R1*(R4/(R3+R4)-Vg/Vs)/(1-(R4/(R3+R4)-Vg/Vs))', s: 'k = R4/(R3+R4) − Vg/V ; R2 = R1 × k / (1 − k)', n: 'Unknown R2 from Vg, R1, R3, R4.' },
+    { k: 'u1', l: 'R1 from measured Vg', u: 'Ω', e: 'R2*(1-(R4/(R3+R4)-Vg/Vs))/(R4/(R3+R4)-Vg/Vs)', s: 'k = R4/(R3+R4) − Vg/V ; R1 = R2 × (1 − k) / k', n: 'Unknown R1 from Vg, R2, R3, R4.' }] };
 function spec(o) { if (o.id === 'wheat') return JSON.parse(JSON.stringify(WHEAT)); const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
 /* adds "Voltage across ..." as the first result and makes the other formulas use it */
 function adapt(o, it) {
@@ -272,7 +276,7 @@ function show(i) {
     `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
     `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas &amp; notes</summary><div class="formula-list">${it.outs.map((q) => `<div class="formula-row"><code>${esc(q.k)} = ${esc(q.s || q.e)}</code><span>${esc(q.l + (q.u && q.u !== 'text' ? ' · ' + q.u : ''))}</span></div>`).join('')}</div></details><a class="cw-link" href="../calc" target="_blank" rel="noopener"><i class="fa-solid fa-calculator"></i><span>Calculator to Circuit</span><i class="fa-solid fa-arrow-up-right-from-square cw-ext"></i></a></div>`;
   const calc = () => { const v = {}; main.querySelectorAll('input[data-k]').forEach((n) => v[n.dataset.k] = val(n.value));
-    $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="result-item"><div class="result-label">${esc(q.l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${q.u === 'text' ? '' : esc(q.u)}</span></div>${q.n ? `<div class="result-note">${esc(q.n)}</div>` : ''}</div>`; }).join(''); };
+    $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="result-item"><div class="result-label">${esc(q.l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${q.u === 'text' || typeof r === 'string' ? '' : esc(q.u)}</span></div>${q.n ? `<div class="result-note">${esc(q.n)}</div>` : ''}</div>`; }).join(''); };
   main.oninput = calc; calc();
 }
 function open() {
