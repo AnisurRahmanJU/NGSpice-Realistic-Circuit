@@ -40,9 +40,9 @@ function match(net) {
   const on = (n) => E.filter((e) => e.p.includes(n)), oth = (e, n) => e.a === n ? e.b : e.a;
   const across = (a, b) => { const s = Vs.find((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)); return Math.abs(s ? s.v : V(a) - V(b)) || NaN; };
   /* Wheatstone bridge: four resistors in a diamond. Two midpoints B and D each join exactly two resistors, and both go to the same two
-     supply nodes A (higher voltage) and C. A meter between B and D is not needed. If there is one, its red (+) pin is the LEFT midpoint so
-     the calculator's Vab = Va - Vb is what that meter reads; without a meter the midpoint of the first-listed resistor is the left one.
-     R1/R2 = top/bottom left, R3/R4 = top/bottom right. Uses the 'wheat' calculator of calc-data.js. */
+     supply nodes A (higher voltage) and C. A meter between B and D is not needed. If there is one, its red (+) pin is the RIGHT midpoint D so
+     the calculator's Vg = VD - VB is what that meter reads; without a meter the midpoint of the first-listed resistor is the left one.
+     R1/R2 = top/bottom left, R3/R4 = top/bottom right. The calculator itself is WHEAT below (defined here, not in calc-data.js). */
   {
     const mids = {};
     new Set(R.flatMap((r) => r.p)).forEach((n) => { const l = on(n);
@@ -53,12 +53,13 @@ function match(net) {
     Object.values(mids).forEach((g) => { if (g.length < 2) return;
       let pair = g.slice(0, 2);
       const m = metersOf.find((m) => { const a = f(m.pins[0]), b = f(m.pins[1]); return g.some((x) => x.n === a) && g.some((x) => x.n === b); });
-      if (m) pair = [g.find((x) => x.n === f(m.pins[0])), g.find((x) => x.n === f(m.pins[1]))];
+      if (m) pair = [g.find((x) => x.n === f(m.pins[1])), g.find((x) => x.n === f(m.pins[0]))];
       else pair.sort((x, y) => Math.min(...x.l.map((q) => E.indexOf(q))) - Math.min(...y.l.map((q) => E.indexOf(q))));
       const [L, Rt] = pair, A = V(L.ends[0]) >= V(L.ends[1]) ? L.ends[0] : L.ends[1], Cn = A === L.ends[0] ? L.ends[1] : L.ends[0];
       const at = (x, node) => x.l.find((q) => oth(q, x.n) === node);
       const r1 = at(L, A), r2 = at(L, Cn), r3 = at(Rt, A), r4 = at(Rt, Cn);
-      if (r1 && r2 && r3 && r4) add('wheat', { Vs: Math.abs(V(A) - V(Cn)) || undefined, R1: r1.v, R2: r2.v, R3: r3.v, R4: r4.v }, [r1, r2, r3, r4], 4);
+      if (r1 && r2 && r3 && r4) { const vl = V(L.n), vr = V(Rt.n), dg = vr - vl, big = Math.max(Math.abs(vl), Math.abs(vr));
+        add('wheat', { Vs: Math.abs(V(A) - V(Cn)) || undefined, R1: r1.v, R2: r2.v, R3: r3.v, R4: r4.v, Vg: Vs.some((q) => q.f) ? undefined : Math.abs(dg) <= big * 1e-9 + 1e-15 ? 0 : dg }, [r1, r2, r3, r4], 4); }
     });
   }
   /* series and parallel groups */
@@ -191,7 +192,27 @@ const CSS = `#cw{--accent-t:color-mix(in srgb,var(--accent) 14%,transparent);col
 #cw .cw-link .cw-ext{font-size:12px;opacity:.85}
 #cw table{width:100%;border-collapse:collapse;font-size:12px}#cw td,#cw th{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left}#cw th{color:var(--mut)}`;
 let win, M, cur = -1;
-function spec(o) { const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
+/* Wheatstone bridge calculator (used instead of the 'wheat' entry of calc-data.js).
+   R1 top left, R2 bottom left, R3 top right, R4 bottom right; VB = left midpoint, VD = right midpoint, Vg = VD - VB (what a meter with + on D reads). */
+const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
+  d: 'Two voltage dividers side by side. Balanced when R1×R4 = R2×R3 (Vg = 0). Enter the four resistors to get Vg, or enter the measured Vg to find an unknown / unbalanced resistor.',
+  ins: [{ k: 'Vs', l: 'Supply voltage V', u: 'V', d: '10' }, { k: 'R1', l: 'R1 (top left)', u: 'Ω', d: '1k' }, { k: 'R2', l: 'R2 (bottom left)', u: 'Ω', d: '1k' },
+    { k: 'R3', l: 'R3 (top right)', u: 'Ω', d: '1k' }, { k: 'R4', l: 'R4 (bottom right)', u: 'Ω', d: '1.1k' }, { k: 'Vg', l: 'Measured output voltage Vg = VD − VB', u: 'V', d: '0' }],
+  outs: [
+    { k: 'VB', l: 'Left midpoint VB', u: 'V', e: 'Vs*R2/(R1+R2)', s: 'V × R2/(R1+R2)', n: '' },
+    { k: 'VD', l: 'Right midpoint VD', u: 'V', e: 'Vs*R4/(R3+R4)', s: 'V × R4/(R3+R4)', n: '' },
+    { k: 'Vgc', l: 'Bridge output Vg = VD − VB', u: 'V', e: 'VD-VB', s: 'V × [ R4/(R3+R4) − R2/(R1+R2) ]', n: 'Positive when the right midpoint D is higher. Swap the meter probes to flip the sign.' },
+    { k: 'st', l: 'Bridge state', u: '', e: "(abs(VD-VB)<=1e-9*max(abs(VD),abs(VB))+1e-15?'Balanced':'Unbalanced')", s: 'Balanced when Vg = 0', n: '' },
+    { k: 'bal', l: 'Balance check R1×R4 − R2×R3', u: 'Ω²', e: 'R1*R4-R2*R3', s: 'R1×R4 − R2×R3', n: 'Zero means the bridge is balanced (R1/R2 = R3/R4).' },
+    { k: 'b1', l: 'R1 or Rx for balance', u: 'Ω', e: 'R2*R3/R4', s: 'R1 = R2 × R3 / R4', n: 'Value this resistor must have for Vg = 0, the other three as entered.' },
+    { k: 'b2', l: 'R2 or Rx for balance', u: 'Ω', e: 'R1*R4/R3', s: 'R2 = R1 × R4 / R3', n: '' },
+    { k: 'b3', l: 'R3 or Rx for balance', u: 'Ω', e: 'R1*R4/R2', s: 'R3 = R1 × R4 / R2', n: '' },
+    { k: 'b4', l: 'R4 or Rx for balance', u: 'Ω', e: 'R2*R3/R1', s: 'R4 = R2 × R3 / R1', n: '' },
+    { k: 'u4', l: 'R4 from measured Vg (unbalanced)', u: 'Ω', e: 'R3*(R2/(R1+R2)+Vg/Vs)/(1-(R2/(R1+R2)+Vg/Vs))', s: 'k = R2/(R1+R2) + Vg/V ; R4 = R3 × k / (1 − k)', n: 'Unknown R4 from the measured Vg and the other three resistors.' },
+    { k: 'u3', l: 'R3 from measured Vg (unbalanced)', u: 'Ω', e: 'R4*(1-(R2/(R1+R2)+Vg/Vs))/(R2/(R1+R2)+Vg/Vs)', s: 'k = R2/(R1+R2) + Vg/V ; R3 = R4 × (1 − k) / k', n: 'Unknown R3 from Vg, R1, R2, R4.' },
+    { k: 'u2', l: 'R2 from measured Vg (unbalanced)', u: 'Ω', e: 'R1*(R4/(R3+R4)-Vg/Vs)/(1-(R4/(R3+R4)-Vg/Vs))', s: 'k = R4/(R3+R4) − Vg/V ; R2 = R1 × k / (1 − k)', n: 'Unknown R2 from Vg, R1, R3, R4.' },
+    { k: 'u1', l: 'R1 from measured Vg (unbalanced)', u: 'Ω', e: 'R2*(1-(R4/(R3+R4)-Vg/Vs))/(R4/(R3+R4)-Vg/Vs)', s: 'k = R4/(R3+R4) − Vg/V ; R1 = R2 × (1 − k) / k', n: 'Unknown R1 from Vg, R2, R3, R4.' }] };
+function spec(o) { if (o.id === 'wheat') return JSON.parse(JSON.stringify(WHEAT)); const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
 /* adds "Voltage across ..." as the first result and makes the other formulas use it */
 function adapt(o, it) {
   if (o.part) it.ins = it.ins.map((q) => q.k === o.part ? { ...q, l: 'Voltage across ' + o.names } : q);
