@@ -207,6 +207,20 @@ const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
 const WH_BAL_TXT = { R1: 'R1 = R2 × R3 / R4', R2: 'R2 = R1 × R4 / R3', R3: 'R3 = R1 × R4 / R2', R4: 'R4 = R2 × R3 / R1' };
 const WH_BAL = { R1: (v) => v.R2 * v.R3 / v.R4, R2: (v) => v.R1 * v.R4 / v.R3, R3: (v) => v.R1 * v.R4 / v.R2, R4: (v) => v.R2 * v.R3 / v.R1 };
 const wheatVg = (v) => v.Vs * (v.R4 / (v.R3 + v.R4) - v.R2 / (v.R1 + v.R2));
+/* A balanced value like 10 x 40 / 30 = 13.3333... cannot be typed exactly, so the real circuit never gets Vg = 0.
+   whole(x): x has at most 2 decimals (typeable exactly).  whSuggest: for the unknown u, find the smallest change of one of the other three
+   resistors (same 2-significant-digit steps) after which u is an exact number, e.g. R4 40 -> 39 gives R2 = 13 Ω. */
+const whole = (x) => isFinite(x) && x > 0 && Math.abs(x * 100 - Math.round(x * 100)) <= 1e-7 * Math.max(1, x * 100);
+function whSuggest(u, v) {
+  const out = [];
+  ['R1', 'R2', 'R3', 'R4'].filter((k) => k !== u).forEach((k) => {
+    const step = Math.pow(10, Math.floor(Math.log10(v[k])) - 1); let best = null;
+    for (let j = 1; j <= 40 && !best; j++) [-1, 1].forEach((sg) => { if (best) return;
+      const c = +(v[k] + sg * j * step).toPrecision(8); if (!(c > 0)) return;
+      const rx = WH_BAL[u]({ ...v, [k]: c }); if (whole(c) && whole(rx)) best = { k, c, rx: +rx.toFixed(2) }; });
+    if (best) out.push(best); });
+  return out.sort((x, y) => Math.abs(x.c / v[x.k] - 1) - Math.abs(y.c / v[y.k] - 1)).slice(0, 3);
+}
 function spec(o) { if (o.id === 'wheat') return JSON.parse(JSON.stringify(WHEAT)); const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
 /* adds "Voltage across ..." as the first result and makes the other formulas use it */
 function adapt(o, it) {
@@ -293,7 +307,11 @@ function showWheat(o, main, head) {
       if (!hasV) html += item('Vg', '—', 'V', 'Enter the supply voltage V to see Vg.');
       else if (isFinite(vgNow)) {
         html += item('Vg now (' + u + ' = ' + si(cur) + 'Ω)', vgNow, 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) ) with the locked circuit values.');
-        if (okx) html += item('Vg with Rx = ' + si(rx) + 'Ω', wheatVg({ ...v, [u]: rx }), 'V', 'Balanced bridge: Vg = 0.'); }
+        if (okx) html += item('Vg with Rx = ' + si(rx) + 'Ω', wheatVg({ ...v, [u]: rx }), 'V', 'Balanced bridge: Vg = 0.');
+        if (okx && !whole(rx)) {
+          html += item('Not exact: Rx = ' + fmt(rx) + '… Ω', wheatVg({ ...v, [u]: +rx.toFixed(3) }), 'V', 'This value has endless decimals. If you type ' + fmt(+rx.toFixed(3)) + ' Ω into the circuit, Vg is this small number, not exactly 0. Use one of the exact options below.');
+          whSuggest(u, v).forEach((g, n) => { const w2 = { ...v, [g.k]: g.c };
+            html += item('Exact balance option ' + (n + 1), g.k + ' = ' + fmt(g.c) + ' Ω  →  ' + u + ' = ' + fmt(g.rx) + ' Ω', '', 'Change ' + g.k + ' from ' + fmt(v[g.k]) + ' to ' + fmt(g.c) + ' Ω and set ' + u + ' = ' + fmt(g.rx) + ' Ω in the circuit: Vg = ' + si(wheatVg({ ...w2, [u]: g.rx })) + ' V (exactly balanced).'); }); } }
     } else {
       const g = K.every((k) => v[k] > 0) && (isFinite(v.Vs) && v.Vs !== 0) ? wheatVg(v) : NaN, ok = isFinite(g);
       inp('Vg').value = ok ? fmt(g) : '';
