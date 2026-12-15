@@ -40,26 +40,24 @@ function match(net) {
   const on = (n) => E.filter((e) => e.p.includes(n)), oth = (e, n) => e.a === n ? e.b : e.a;
   const across = (a, b) => { const s = Vs.find((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)); return Math.abs(s ? s.v : V(a) - V(b)) || NaN; };
   /* Wheatstone bridge: four resistors in a diamond. Two midpoints B and D each join exactly two resistors, and both go to the same two
-     supply nodes A (higher voltage) and C. A meter between B and D is not needed. If there is one, its red (+) pin is the RIGHT midpoint D so
-     the calculator's Vg = VD - VB is what that meter reads; without a meter the midpoint of the first-listed resistor is the left one.
-     R1/R2 = top/bottom left, R3/R4 = top/bottom right. The calculator itself is WHEAT below (defined here, not in calc-data.js). */
+     supply nodes. Layout follows the resistor NAMES: R1/R2 = top/bottom left, R3/R4 = top/bottom right (left midpoint = the one with R1,
+     top node = where R1 goes). Vs = V(top) - V(bottom) and may be negative; Vg = VD - VB (right midpoint - left midpoint). */
   {
     const mids = {};
     new Set(R.flatMap((r) => r.p)).forEach((n) => { const l = on(n);
       if (n === '0' || l.length !== 2 || !l.every((q) => q.k === 'R')) return;
       const ends = l.map((q) => oth(q, n)); if (ends[0] === ends[1] || ends.includes(n)) return;
       (mids[[...ends].sort()] ||= []).push({ n, l, ends }); });
-    const metersOf = P.els.filter((e) => /^(RVM|VDMM|RDMM)/i.test(e.n));
     Object.values(mids).forEach((g) => { if (g.length < 2) return;
-      let pair = g.slice(0, 2);
-      const m = metersOf.find((m) => { const a = f(m.pins[0]), b = f(m.pins[1]); return g.some((x) => x.n === a) && g.some((x) => x.n === b); });
-      if (m) pair = [g.find((x) => x.n === f(m.pins[1])), g.find((x) => x.n === f(m.pins[0]))];
-      else { const nk = (x) => Math.min(...x.l.map((q) => { const d = /\d+/.exec(q.n); return d ? +d[0] : 1e6 + E.indexOf(q); })); pair.sort((x, y) => nk(x) - nk(y)); }
-      const [L, Rt] = pair, A = V(L.ends[0]) >= V(L.ends[1]) ? L.ends[0] : L.ends[1], Cn = A === L.ends[0] ? L.ends[1] : L.ends[0];
+      /* Names decide the layout (R1 top left, R2 bottom left, R3 top right, R4 bottom right), not the meter or the battery side:
+         the left midpoint is the one holding the lowest-numbered resistor, and "top" is the node that resistor goes to. */
+      const rk = (q) => { const d = /\d+/.exec(q.n); return d ? +d[0] : 1e6 + E.indexOf(q); }, nk = (x) => Math.min(...x.l.map(rk));
+      const pair = g.slice(0, 2).sort((x, y) => nk(x) - nk(y));
+      const [L, Rt] = pair, first = L.l.slice().sort((x, y) => rk(x) - rk(y))[0], A = oth(first, L.n), Cn = A === L.ends[0] ? L.ends[1] : L.ends[0];
       const at = (x, node) => x.l.find((q) => oth(q, x.n) === node);
       const r1 = at(L, A), r2 = at(L, Cn), r3 = at(Rt, A), r4 = at(Rt, Cn);
       if (r1 && r2 && r3 && r4) { const vl = V(L.n), vr = V(Rt.n), dg = vr - vl, big = Math.max(Math.abs(vl), Math.abs(vr));
-        add('wheat', { Vs: Math.abs(V(A) - V(Cn)) || undefined, R1: r1.v, R2: r2.v, R3: r3.v, R4: r4.v, Vg: Vs.some((q) => q.f) ? undefined : Math.abs(dg) <= big * 1e-9 + 1e-15 ? 0 : dg }, [r1, r2, r3, r4], 4); }
+        add('wheat', { Vs: (V(A) - V(Cn)) || undefined, R1: r1.v, R2: r2.v, R3: r3.v, R4: r4.v, Vg: Vs.some((q) => q.f) ? undefined : Math.abs(dg) <= big * 1e-9 + 1e-15 ? 0 : dg }, [r1, r2, r3, r4], 4); }
     });
   }
   /* series and parallel groups */
@@ -200,7 +198,7 @@ let win, M, cur = -1;
    R1 top left, R2 bottom left, R3 top right, R4 bottom right; VB = left midpoint, VD = right midpoint, Vg = VD - VB (what a meter with + on D reads). */
 const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
   d: 'Click the box of R1, R2, R3 or R4 to make it the unknown Rx. Enter the other three resistors and the voltage, and Rx is calculated.',
-  ins: [{ k: 'Vs', l: 'Supply voltage V', u: 'V', d: '10' }, { k: 'R1', l: 'R1 (top left)', u: 'Ω', d: '1k' }, { k: 'R2', l: 'R2 (bottom left)', u: 'Ω', d: '1k' },
+  ins: [{ k: 'Vs', l: 'Supply voltage V (top − bottom)', u: 'V', d: '10' }, { k: 'R1', l: 'R1 (top left)', u: 'Ω', d: '1k' }, { k: 'R2', l: 'R2 (bottom left)', u: 'Ω', d: '1k' },
     { k: 'R3', l: 'R3 (top right)', u: 'Ω', d: '1k' }, { k: 'R4', l: 'R4 (bottom right)', u: 'Ω', d: '1.1k' }, { k: 'Vg', l: 'Output voltage Vg = VD − VB', u: 'V', d: '0' }],
   outs: [] };
 /* Wheatstone: exactly two formulas.
@@ -282,10 +280,10 @@ function showWheat(o, main, head) {
         if (miss.length) note = 'Enter a valid value for ' + miss.join(', ') + '.'; else rx = WH_BAL[u](w);
         use = u; html += item(u + ' (Rx) for a balanced bridge', isFinite(rx) && rx > 0 ? rx : 'No valid value', 'Ω', note);
         inp(u).value = isFinite(rx) && rx > 0 ? fmt(rx) : '';
-        if (isFinite(rx) && rx > 0 && v.Vs > 0) html += item('Check: Vg with ' + c + ' = ' + si(w[c]) + 'Ω and ' + u + ' = ' + si(rx) + 'Ω', wheatVg({ ...w, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )'); }
+        if (isFinite(rx) && rx > 0 && (isFinite(v.Vs) && v.Vs !== 0)) html += item('Check: Vg with ' + c + ' = ' + si(w[c]) + 'Ω and ' + u + ' = ' + si(rx) + 'Ω', wheatVg({ ...w, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )'); }
     } else if (W.unk) {
       /* R1..R4 locked, the clicked one is Rx: Rx = value that balances the bridge, Vg shows the voltage with the circuit values */
-      const u = W.unk, miss = K.filter((k) => k !== u && !(v[k] > 0)), cur = v[u] > 0 ? v[u] : NaN, hasV = v.Vs > 0;
+      const u = W.unk, miss = K.filter((k) => k !== u && !(v[k] > 0)), cur = v[u] > 0 ? v[u] : NaN, hasV = (isFinite(v.Vs) && v.Vs !== 0);
       const vgNow = !isNaN(cur) && !miss.length && hasV ? wheatVg(v) : NaN;
       const rx = miss.length ? NaN : WH_BAL[u](v), okx = isFinite(rx) && rx > 0;
       use = u; use2 = 'Vg';
@@ -297,7 +295,7 @@ function showWheat(o, main, head) {
         html += item('Vg now (' + u + ' = ' + si(cur) + 'Ω)', vgNow, 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) ) with the locked circuit values.');
         if (okx) html += item('Vg with Rx = ' + si(rx) + 'Ω', wheatVg({ ...v, [u]: rx }), 'V', 'Balanced bridge: Vg = 0.'); }
     } else {
-      const g = K.every((k) => v[k] > 0) && v.Vs > 0 ? wheatVg(v) : NaN, ok = isFinite(g);
+      const g = K.every((k) => v[k] > 0) && (isFinite(v.Vs) && v.Vs !== 0) ? wheatVg(v) : NaN, ok = isFinite(g);
       inp('Vg').value = ok ? fmt(g) : '';
       html += item('Bridge output Vg = VD − VB', ok ? g : '—', 'V', 'Click R1, R2, R3 or R4 to make it Rx and get the value for a balanced bridge.');
       if (ok) html += item('Bridge state', Math.abs(g) <= 1e-9 * Math.max(Math.abs(v.Vs), 1e-12) ? 'Balanced' : 'Unbalanced', '', 'Balanced when Vg = 0.');
