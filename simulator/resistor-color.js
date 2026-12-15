@@ -106,7 +106,10 @@
       }
     }
     const d = derive(v, nd);
-    if (d) { o.dg = d.dg; o.me = d.me; o.ok = true; o.val = value(d.dg, d.me); o.exact = Math.abs(o.val - v) / v < 1e-6; }
+    if (d) { o.dg = d.dg; o.me = d.me; o.ok = true; o.val = value(d.dg, d.me); o.exact = Math.abs(o.val - v) / v < 1e-6;
+      /* any number of decimals is allowed (13.333, 10.123, 4.7071 ...): the bands show the nearest colour-code value, and the tolerance shown
+         becomes the real deviation of the typed value from it (13.333 vs 13 -> ±2.56 %), so the value always sits inside the shown range */
+      if (!o.exact) o.ctol = +(Math.abs(v / o.val - 1) * 100).toPrecision(3); }
     return o;
   }
 
@@ -216,8 +219,9 @@
   function inner(p) {
     const s = state(p), b = bands(s);
     const names = b ? b.map((q) => COL[q.i].k.toLowerCase()).join(' · ') : '';
-    const tolPart = s.nb === 3 ? '±20%' : tolText(s.tol);
-    const lo = s.ok ? format(s.val * (1 - s.tol / 100)) : '', hi = s.ok ? format(s.val * (1 + s.tol / 100)) : '';
+    const te = s.ctol !== undefined ? s.ctol : s.tol;
+    const tolPart = s.ctol !== undefined ? tolText(te) : s.nb === 3 ? '±20%' : tolText(s.tol);
+    const lo = s.ok ? format(s.val * (1 - te / 100)) : '', hi = s.ok ? format(s.val * (1 + te / 100)) : '';
     let h = preview(p);
     h += `<div class="rcc-res"><span class="rcc-big">${s.ok ? esc(format(s.val)) : '—'}</span><span class="rcc-tol">${s.ok ? tolPart : ''}</span></div>`;
     if (s.ok) h += `<div class="rcc-sub">${esc(names)}${s.nb === 6 ? ' · ' + s.tc + ' ppm/K' : ''}<br>${esc(lo)} … ${esc(hi)}</div>`;
@@ -228,7 +232,7 @@
     if (s.rt) h += `<div class="rcc-act">Actual resistance <b>${esc(format(s.act))}</b> <span class="${s.dev < 0 ? 'neg' : 'pos'}">${s.dev >= 0 ? '+' : ''}${+s.dev.toFixed(2)}%</span> <small>(nominal ${esc(format(s.val))}, allowed ±${s.tol}%)</small></div>`;
     if (note) { h += `<p class="hint rcc-warn">${esc(note)}</p>`; note = ''; }
     else if (!s.ok) h += '<p class="hint rcc-warn">This value is outside the color code (0.01 Ω … 99 GΩ) or is not a plain number. Click a color to set a new value.</p>';
-    else if (!s.exact) h += `<p class="hint rcc-warn">${s.nd} digits: the bands show the nearest value, ${esc(format(s.val))}. Click a color box to set your own bands.</p>`;
+    else if (!s.exact) h += `<p class="hint rcc-warn">Resistance ${esc(String(+s.v.toPrecision(7)))} Ω is not a ${s.nd}-digit color-code value. The bands show the nearest value, ${esc(format(s.val))}, so the tolerance is shown as ±${s.ctol}% (the difference from it). Click a color box to set your own bands.</p>`;
     else h += `<p class="hint">Pick each band yourself: the bands stay exactly as clicked and the resistance above follows. ${s.rt ? 'The netlist uses the actual (random tolerance) value.' : 'Turn on Random tolerance to simulate a real part inside its ±% tolerance.'}</p>`;
     return h;
   }
