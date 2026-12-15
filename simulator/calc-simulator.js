@@ -265,7 +265,7 @@ function showWheat(o, main, head) {
     `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas</summary><div class="formula-list">` +
     F('R1', 'R1 = R2 × R3 / R4', 'Balanced bridge (Vg = 0)') + F('R2', 'R2 = R1 × R4 / R3', 'Balanced bridge (Vg = 0)') +
     F('R3', 'R3 = R1 × R4 / R2', 'Balanced bridge (Vg = 0)') + F('R4', 'R4 = R2 × R3 / R1', 'Balanced bridge (Vg = 0)') +
-    F('Vg', 'Vg = Va − Vb = V × ( R4/(R3+R4) − R2/(R1+R2) )', 'Output voltage (used when Vg ≠ 0)') +
+    F('Vg', 'Vg = VD − VB = V × ( R4/(R3+R4) − R2/(R1+R2) )', 'Output voltage (used when Vg ≠ 0)') +
     `</div></details><a class="cw-link" href="../calc" target="_blank" rel="noopener"><i class="fa-solid fa-calculator"></i><span>Calculator to Circuit</span><i class="fa-solid fa-arrow-up-right-from-square cw-ext"></i></a></div>`;
   const inp = (k) => main.querySelector('input[data-k="' + k + '"]'), fmt = (x) => si(x).replace(' ', '').replace('µ', 'u');
   const calc = () => {
