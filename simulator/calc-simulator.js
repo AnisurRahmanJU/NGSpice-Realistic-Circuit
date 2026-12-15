@@ -190,32 +190,31 @@ const CSS = `#cw{--accent-t:color-mix(in srgb,var(--accent) 14%,transparent);col
 #cw .cw-link:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 10px 22px color-mix(in srgb,var(--accent) 45%,transparent)}
 #cw .cw-link:active{transform:translateY(0)}#cw .cw-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #cw .cw-link .cw-ext{font-size:12px;opacity:.85}
+#cw .field.wk{cursor:pointer}#cw .field.wk input{cursor:pointer}
+#cw .field.rx label{color:var(--accent)}#cw .field.rx .field-control{border-color:var(--accent);background:var(--accent-t)}#cw .field.rx input{color:var(--accent);font-weight:800;cursor:default}
+#cw .formula-row.used{border-left:3px solid var(--accent);padding-left:8px}#cw .formula-row.used code{font-weight:800}
 #cw table{width:100%;border-collapse:collapse;font-size:12px}#cw td,#cw th{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left}#cw th{color:var(--mut)}`;
 let win, M, cur = -1;
 /* Wheatstone bridge calculator (used instead of the 'wheat' entry of calc-data.js).
    R1 top left, R2 bottom left, R3 top right, R4 bottom right; VB = left midpoint, VD = right midpoint, Vg = VD - VB (what a meter with + on D reads). */
 const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
-  d: 'Two voltage dividers side by side. Balanced when R1×R4 = R2×R3 (Vg = 0). Enter the four resistors to get Vg, or enter the measured Vg to find an unknown / unbalanced resistor.',
+  d: 'Click the box of R1, R2, R3 or R4 to make it the unknown Rx. Enter the other three resistors and the voltage, and Rx is calculated.',
   ins: [{ k: 'Vs', l: 'Supply voltage V', u: 'V', d: '10' }, { k: 'R1', l: 'R1 (top left)', u: 'Ω', d: '1k' }, { k: 'R2', l: 'R2 (bottom left)', u: 'Ω', d: '1k' },
-    { k: 'R3', l: 'R3 (top right)', u: 'Ω', d: '1k' }, { k: 'R4', l: 'R4 (bottom right)', u: 'Ω', d: '1.1k' }, { k: 'Vg', l: 'Measured output voltage Vg = VD − VB', u: 'V', d: '0' }],
-  outs: [
-    { k: 'VB', l: 'Left midpoint VB', u: 'V', e: 'Vs*R2/(R1+R2)', s: 'V × R2/(R1+R2)', n: '' },
-    { k: 'VD', l: 'Right midpoint VD', u: 'V', e: 'Vs*R4/(R3+R4)', s: 'V × R4/(R3+R4)', n: '' },
-    { k: 'Vgc', l: 'Bridge output Vg = VD − VB', u: 'V', e: 'VD-VB', s: 'V × [ R4/(R3+R4) − R2/(R1+R2) ]', n: 'Positive when the right midpoint D is higher. Swap the meter probes to flip the sign.' },
-    { k: 'st', l: 'Bridge state', u: '', e: "(abs(VD-VB)<=1e-9*max(abs(VD),abs(VB))+1e-15?'Bridge is balanced':'Bridge is unbalanced')", s: 'Balanced when Vg = 0, that is R1×R4 = R2×R3', n: '' },
-    { k: 'bal', l: 'Balance check R1×R4 − R2×R3', u: 'Ω²', e: 'R1*R4-R2*R3', s: 'R1×R4 − R2×R3', n: 'Zero means the bridge is balanced (R1/R2 = R3/R4).' },
-    { k: 'b1', l: 'To balance: R1 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R4)", s: 'R1 = R2 × R3 / R4', n: 'Change only this one resistor to this value, the other three stay as entered. Shown only when the bridge is unbalanced.' },
-    { k: 'b2', l: 'To balance: R2 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R3)", s: 'R2 = R1 × R4 / R3', n: '' },
-    { k: 'b3', l: 'To balance: R3 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R2)", s: 'R3 = R1 × R4 / R2', n: '' },
-    { k: 'b4', l: 'To balance: R4 must be', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R1)", s: 'R4 = R2 × R3 / R1', n: '' },
-    { k: 'd1', l: 'Change needed in R1', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R4-R1)", s: 'R2×R3/R4 − R1', n: 'Plus means increase the resistor, minus means decrease it.' },
-    { k: 'd2', l: 'Change needed in R2', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R3-R2)", s: 'R1×R4/R3 − R2', n: '' },
-    { k: 'd3', l: 'Change needed in R3', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R1*R4/R2-R3)", s: 'R1×R4/R2 − R3', n: '' },
-    { k: 'd4', l: 'Change needed in R4', u: 'Ω', e: "(st=='Bridge is balanced'?'Not needed':R2*R3/R1-R4)", s: 'R2×R3/R1 − R4', n: '' },
-    { k: 'u4', l: 'R4 from measured Vg', u: 'Ω', e: 'R3*(R2/(R1+R2)+Vg/Vs)/(1-(R2/(R1+R2)+Vg/Vs))', s: 'k = R2/(R1+R2) + Vg/V ; R4 = R3 × k / (1 − k)', n: 'Unknown R4 from the measured Vg and the other three resistors.' },
-    { k: 'u3', l: 'R3 from measured Vg', u: 'Ω', e: 'R4*(1-(R2/(R1+R2)+Vg/Vs))/(R2/(R1+R2)+Vg/Vs)', s: 'k = R2/(R1+R2) + Vg/V ; R3 = R4 × (1 − k) / k', n: 'Unknown R3 from Vg, R1, R2, R4.' },
-    { k: 'u2', l: 'R2 from measured Vg', u: 'Ω', e: 'R1*(R4/(R3+R4)-Vg/Vs)/(1-(R4/(R3+R4)-Vg/Vs))', s: 'k = R4/(R3+R4) − Vg/V ; R2 = R1 × k / (1 − k)', n: 'Unknown R2 from Vg, R1, R3, R4.' },
-    { k: 'u1', l: 'R1 from measured Vg', u: 'Ω', e: 'R2*(1-(R4/(R3+R4)-Vg/Vs))/(R4/(R3+R4)-Vg/Vs)', s: 'k = R4/(R3+R4) − Vg/V ; R1 = R2 × (1 − k) / k', n: 'Unknown R1 from Vg, R2, R3, R4.' }] };
+    { k: 'R3', l: 'R3 (top right)', u: 'Ω', d: '1k' }, { k: 'R4', l: 'R4 (bottom right)', u: 'Ω', d: '1.1k' }, { k: 'Vg', l: 'Output voltage Vg = VD − VB', u: 'V', d: '0' }],
+  outs: [] };
+/* Wheatstone: exactly two formulas.
+   1) balance (Vg = 0):  R1 = R2×R3/R4,  R2 = R1×R4/R3,  R3 = R1×R4/R2,  R4 = R2×R3/R1
+   2) output voltage:    Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )  (solved for the unknown when Vg is not 0) */
+const WH_BAL = { R1: (v) => v.R2 * v.R3 / v.R4, R2: (v) => v.R1 * v.R4 / v.R3, R3: (v) => v.R1 * v.R4 / v.R2, R4: (v) => v.R2 * v.R3 / v.R1 };
+const wheatVg = (v) => v.Vs * (v.R4 / (v.R3 + v.R4) - v.R2 / (v.R1 + v.R2));
+function wheatSolve(unk, v) {
+  const bal = Math.abs(v.Vg) <= 1e-12;
+  if (bal) return { x: WH_BAL[unk](v), f: unk, how: 'Vg = 0, balance formula' };
+  const g = v.Vg / v.Vs; let x;
+  if (unk === 'R4' || unk === 'R3') { const a = v.R2 / (v.R1 + v.R2), k = a + g; x = unk === 'R4' ? v.R3 * k / (1 - k) : v.R4 * (1 - k) / k; }
+  else { const b = v.R4 / (v.R3 + v.R4), k = b - g; x = unk === 'R2' ? v.R1 * k / (1 - k) : v.R2 * (1 - k) / k; }
+  return { x, f: 'Vg', how: 'Vg is not 0, Vg formula solved for ' + unk };
+}
 function spec(o) { if (o.id === 'wheat') return JSON.parse(JSON.stringify(WHEAT)); const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
 /* adds "Voltage across ..." as the first result and makes the other formulas use it */
 function adapt(o, it) {
@@ -258,8 +257,68 @@ function addRms(o, it, sine) {
   }
   return it;
 }
+/* Wheatstone bridge workspace: click R1..R4 to make it the unknown Rx */
+function showWheat(o, main, head) {
+  const it = o.sp, W = o.wst || (o.wst = { unk: null, prev: null, txt: {} }), K = ['R1', 'R2', 'R3', 'R4'];
+  let assumed = false;
+  it.ins.forEach((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); if (!has) assumed = true;
+    if (!(q.k in W.txt)) W.txt[q.k] = has ? si(v).replace(' ', '').replace('µ', 'u') : q.d; });
+  const fields = it.ins.map((q) => { const r = K.includes(q.k);
+    return `<div class="field${r ? ' wk' : ''}" ${r ? `data-r="${q.k}"` : ''}><label for="cw_${esc(q.k)}">${esc(q.l)}</label><div class="field-control"><input id="cw_${esc(q.k)}" data-k="${esc(q.k)}" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value=""><span>${esc(q.u || '—')}</span></div></div>`; }).join('');
+  const F = (k, c, t) => `<div class="formula-row" data-f="${k}"><code>${c}</code><span>${t}</span></div>`;
+  main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
+    `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values <button type="button" class="calc-btn" data-clr="1" style="margin-left:auto;padding:5px 10px;font-size:12px" title="Make all four resistors known again">No Rx</button></div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>` +
+    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> Click R1, R2, R3 or R4 box: it becomes the unknown <b>Rx</b>. Double-click a box to edit its value.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
+    `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
+    `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas</summary><div class="formula-list">` +
+    F('R1', 'R1 = R2 × R3 / R4', 'Balanced bridge (Vg = 0)') + F('R2', 'R2 = R1 × R4 / R3', 'Balanced bridge (Vg = 0)') +
+    F('R3', 'R3 = R1 × R4 / R2', 'Balanced bridge (Vg = 0)') + F('R4', 'R4 = R2 × R3 / R1', 'Balanced bridge (Vg = 0)') +
+    F('Vg', 'Vg = Va − Vb = V × ( R4/(R3+R4) − R2/(R1+R2) )', 'Output voltage (used when Vg ≠ 0)') +
+    `</div></details><a class="cw-link" href="../calc" target="_blank" rel="noopener"><i class="fa-solid fa-calculator"></i><span>Calculator to Circuit</span><i class="fa-solid fa-arrow-up-right-from-square cw-ext"></i></a></div>`;
+  const inp = (k) => main.querySelector('input[data-k="' + k + '"]'), fmt = (x) => si(x).replace(' ', '').replace('µ', 'u');
+  const calc = () => {
+    const v = {}; it.ins.forEach((q) => { v[q.k] = val(W.txt[q.k]); });
+    const box = $('#cwr', main), item = (l, r, u, n) => `<div class="result-item"><div class="result-label">${esc(l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${typeof r === 'string' ? '' : esc(u)}</span></div>${n ? `<div class="result-note">${esc(n)}</div>` : ''}</div>`;
+    let use = 'Vg', html = '';
+    if (W.unk) {
+      const u = W.unk, w = { ...v }; delete w[u]; const need = K.filter((k) => k !== u);
+      const miss = need.filter((k) => !(w[k] > 0)).concat(isFinite(v.Vg) ? [] : ['Vg']);
+      let rx = NaN, note = '';
+      if (miss.length) note = 'Enter a valid value for ' + miss.join(', ') + '.';
+      else { const r = wheatSolve(u, v); use = r.f; note = r.how + '.';
+        if (r.f === 'Vg' && !(v.Vs > 0)) note = 'Enter the supply voltage V (needed when Vg is not 0).';
+        else if (isFinite(r.x) && r.x > 0) rx = r.x; else note = r.how + ': no valid resistor value for these numbers (check Vg and the other resistors).'; }
+      html += item('Unknown ' + u + ' (Rx)', isFinite(rx) ? rx : 'No valid value', 'Ω', note);
+      inp(u).value = isFinite(rx) ? fmt(rx) : '';
+      if (isFinite(rx) && v.Vs > 0) html += item('Check: Vg with this ' + u, wheatVg({ ...v, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )');
+    } else {
+      const g = wheatVg(v), ok = isFinite(g);
+      html += item('Bridge output Vg = VD − VB', ok ? g : '—', 'V', 'Click R1, R2, R3 or R4 to make it the unknown Rx.');
+      if (ok) html += item('Bridge state', Math.abs(g) <= 1e-9 * Math.max(Math.abs(v.Vs), 1e-12) ? 'Balanced' : 'Unbalanced', '', 'Balanced when Vg = 0.');
+    }
+    box.innerHTML = html;
+    main.querySelectorAll('.formula-row').forEach((r) => r.classList.toggle('used', r.dataset.f === use));
+  };
+  const paint = () => {
+    it.ins.forEach((q) => { const i = inp(q.k), rx = q.k === W.unk, f = i.closest('.field'); f.classList.toggle('rx', rx); i.readOnly = rx;
+      const lb = f.querySelector('label'); lb.textContent = rx ? q.l + ' — Rx (unknown)' : q.l; if (!rx) i.value = W.txt[q.k]; });
+    calc();
+  };
+  main.oninput = (e) => { const t = e.target.closest('input[data-k]'); if (t && !t.readOnly) { W.txt[t.dataset.k] = t.value; calc(); } };
+  main.onclick = (e) => {
+    if (e.target.closest('[data-clr]')) { W.unk = W.prev = null; paint(); return; }
+    const f = e.target.closest('.field[data-r]'); if (!f || W.unk === f.dataset.r) return;
+    W.prev = W.unk; W.unk = f.dataset.r; paint();
+  };
+  main.ondblclick = (e) => {
+    const f = e.target.closest('.field[data-r]'); if (!f) return; const k = f.dataset.r;
+    if (W.unk === k) { W.unk = W.prev === k ? null : W.prev; W.prev = null; paint(); }
+    const i = inp(k); i.focus(); i.select();
+  };
+  paint();
+}
 function show(i) {
-  cur = i; const main = $('main', win);
+  cur = i; const main = $('main', win); main.onclick = main.ondblclick = null;
   win.querySelectorAll('.cw-opt').forEach((b) => { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} });
   const head = (t, d) => `<div class="workspace-head"><div><div class="eyebrow">Circuit Calculator</div><h2>${esc(t)}</h2><p>${esc(d)}</p></div></div>`;
   if (i < 0) {
@@ -269,6 +328,7 @@ function show(i) {
     main.oninput = null; return;
   }
   const o = M.out[i], it = o.sp; let assumed = false;
+  if (o.id === 'wheat') return showWheat(o, main, head);
   const fields = it.ins.map((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); if (!has) assumed = true;
     return `<div class="field"><label for="cw_${esc(q.k)}">${esc(q.l)}</label><div class="field-control"><input id="cw_${esc(q.k)}" data-k="${esc(q.k)}" type="text" inputmode="decimal" spellcheck="false" title="${has ? 'from circuit' : 'assumed, edit if needed'}" value="${esc(has ? si(v).replace(' ', '').replace('µ', 'u') : q.d)}"><span>${esc(q.u || '—')}</span></div></div>`; }).join('');
   main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
