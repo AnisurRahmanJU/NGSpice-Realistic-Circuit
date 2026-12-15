@@ -27,7 +27,7 @@ function match(net) {
       if (m && /sin/i.test(m[1])) { o.amp = q[1]; o.f = q[2]; o.v = q[1]; } else if (m) { o.v = q[1]; o.f = q[6] ? 1 / q[6] : 0; } else o.v = num(o.s.replace(/^\s*dc\s*/i, '')); }
     return o; });
   const of = (k) => E.filter((e) => e.k === k), R = of('R'), C = of('C'), L = of('L'), D = of('D'), Q = of('Q'), Vs = of('V');
-  const out = [], add = (id, vals, els, n) => { const key = id + els.map((e) => e.n); if (out.length < 60 && !out.some((o) => o.key === key)) {
+  const out = [], add = (id, vals, els, n, more) => { const key = id + els.map((e) => e.n); if (out.length < 60 && !out.some((o) => o.key === key)) {
     /* "Source voltage" always means the real source; a part that gets less shows its own voltage in the results */
     let drop, part; const k = { ohm: 'V', series: 'V', parallel: 'V', capser: 'V', cappar: 'V', divider: 'Vin', capdiv: 'Vin' }[id];
     const src = Vs.filter((s) => s.v);
@@ -36,7 +36,7 @@ function match(net) {
       if (S && Math.abs(g - S) > S * 1e-3) { drop = { k, g, S, lin: !E.some((e) => 'DQM'.includes(e.k)) }; vals[k] = S; }
       else if (!S && !src.some((s) => Math.abs(Math.abs(s.v) - g) <= g * 1e-3)) part = k;
     }
-    out.push({ key, id, vals, n, drop, part, names: els.map((e) => e.n).join(', ') }); } };
+    out.push({ key, id, vals, n, drop, part, link: more && Object.fromEntries(Object.entries(more).filter(([, e]) => e).map(([k, e]) => [k, e.n])), names: els.map((e) => e.n).join(', ') }); } };
   const on = (n) => E.filter((e) => e.p.includes(n)), oth = (e, n) => e.a === n ? e.b : e.a;
   const across = (a, b) => { const s = Vs.find((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a)); return Math.abs(s ? s.v : V(a) - V(b)) || NaN; };
   /* Wheatstone bridge: four resistors in a diamond. Two midpoints B and D each join exactly two resistors, and both go to the same two
@@ -86,17 +86,17 @@ function match(net) {
     if (K === 'C' && low && !s.amp) { add('rcchg', { ...base, Vs: amp }, [r, x]); add('rcdelay', { ...base, Vs: amp }, [r, x]); }
     if (s.f) add(K === 'C' ? 'zrc' : 'zrl', { ...base, f: s.f, V: s.amp ? amp / Math.SQRT2 : amp }, [r, x]);
   }));
-  L.forEach((l) => C.forEach((c) => { add('lclp', { L: l.v, C: c.v, RL: R[0] && R[0].v }, [l, c]); R.forEach((r) => { const s = Vs.find((s) => s.f), q = { R: r.v, L: l.v, C: c.v }; if (s) add('zrlc', { ...q, f: s.f, V: s.amp ? s.amp / Math.SQRT2 : s.v }, [r, l, c]); add('rlcbp', q, [r, l, c]); }); }));
+  L.forEach((l) => C.forEach((c) => { add('lclp', { L: l.v, C: c.v, RL: R[0] && R[0].v }, [l, c], 0, { RL: R[0] }); R.forEach((r) => { const s = Vs.find((s) => s.f), q = { R: r.v, L: l.v, C: c.v }; if (s) add('zrlc', { ...q, f: s.f, V: s.amp ? s.amp / Math.SQRT2 : s.v }, [r, l, c]); add('rlcbp', q, [r, l, c]); }); }));
   /* diodes */
   const dc = Vs[0], load = R[0];
   D.forEach((d) => {
     const zen = new RegExp('\\.model\\s+' + d.s.trim().split(/\s+/)[0] + '\\b.*\\bbv\\s*=\\s*([\\d.]+)', 'i').exec(net);
     const r = R.find((r) => [r.a, r.b].some((n) => n !== '0' && d.p.includes(n)));
-    if (zen && dc) add('zener', { Vin: Math.abs(dc.v), Vz: +zen[1], Rs: r && r.v }, [d]);
+    if (zen && dc) add('zener', { Vin: Math.abs(dc.v), Vz: +zen[1], Rs: r && r.v }, [d], 0, { Rs: r });
     else if (/led|red|green|blue|white|yellow/i.test(d.s) && dc) add('led', { Vs: Math.abs(dc.v), Vf: Math.abs(V(d.a) - V(d.b)) || undefined }, [d]);
   });
   const ac = Vs.find((s) => s.amp);
-  if (ac && D.length && load) { const full = D.length >= 4; add(full ? 'fwr' : 'hwr', { Vrms: ac.amp / Math.SQRT2, RL: load.v, f: ac.f }, D); C.forEach((c) => add('fwrc', { Vp: ac.amp - (full ? 1.4 : .7), RL: load.v, C: c.v, f: ac.f }, [c, load])); }
+  if (ac && D.length && load) { const full = D.length >= 4; add(full ? 'fwr' : 'hwr', { Vrms: ac.amp / Math.SQRT2, RL: load.v, f: ac.f }, D, 0, { RL: load }); C.forEach((c) => add('fwrc', { Vp: ac.amp - (full ? 1.4 : .7), RL: load.v, C: c.v, f: ac.f }, [c, load])); }
   /* transistors */
   const rAt = (n, m) => R.find((r) => r.p.includes(n) && (m === undefined || r.p.includes(m)));
   const vcc = Vs.find((s) => !s.f && s.b === '0'), Vc = vcc && vcc.v, top = vcc && vcc.a;
@@ -266,37 +266,68 @@ function addRms(o, it, sine) {
 /* ---- calculator -> circuit: a value changed here is also written into the schematic (and so into the netlist; Undo works) ---- */
 const spv = (x) => { const s = si(x).replace(' ', '').replace('µ', 'u').replace(/M$/, 'Meg'); return Math.abs(val(s) - x) <= 1e-9 * Math.abs(x) ? s : String(+x.toPrecision(12)); };
 const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(Math.abs(a), Math.abs(b));
-/* the circuit part behind input k of calculator o, or null. It must hold the same value the calculator read, so nothing else is ever overwritten. */
-function partFor(o, k) {
+/* which part (position in the calculator's part list) holds each input; extra links (parts not in that list) come with add() */
+const RC = { R: 0, C: 1 }, RL = { R: 0, L: 1 }, RN = { R1: 0, R2: 1, R3: 2, R4: 3, R5: 4, R6: 5, R7: 6, R8: 7, R9: 8, R10: 9 };
+const seq = (X) => Object.fromEntries([...Array(10)].map((_, i) => [X + (i + 1), i]));
+const LINK = { series: RN, parallel: RN, wheat: RN, divider: RN, capser: seq('C'), cappar: seq('C'), capdiv: seq('C'), indser: seq('L'), indpar: seq('L'),
+  ohm: { R: 0 }, xc: { C: 1 }, rclp: RC, rchp: RC, rcchg: RC, rcdelay: RC, zrc: RC, rllp: RL, rlhp: RL, zrl: RL, lclp: { L: 0, C: 1 },
+  zrlc: { R: 0, L: 1, C: 2 }, rlcbp: { R: 0, L: 1, C: 2 }, fwrc: { C: 0, RL: 1 }, bjtvd: { R1: 1, R2: 2, Rc: 3, Re: 4 }, bjtfix: { Rb: 1, Rc: 2 },
+  ef: { Re: 1 }, ce: { Rc: 1 }, nmos: { Rd: 1 }, inv: { Rin: 0, Rf: 1 }, noninv: { R1: 0, Rf: 1 }, t555a: { R1: 0, R2: 1, C: 2 }, t555m: { R: 0, C: 1 } };
+const NUM = /^(\s*(?:dc\s+)?)([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?(?:(?:meg|[a-zµ])[a-zµΩ]*)?)/i, SIN = /(\b(?:sin|pulse)\s*\()([^)]*)(\))/i;
+const args = (v) => { const m = SIN.exec(v); return m ? m[2].trim().split(/[\s,]+/) : []; };
+const setArg = (v, i, x) => v.replace(SIN, (all, a, body, z) => { const q = body.trim().split(/[\s,]+/); q[i] = x; return a + q.join(' ') + z; });
+/* How input k of calculator o is written into the circuit: { name, set(x) }, or null when the value is a result of the circuit (a node voltage,
+   a current ...) or only exists in the calculator (beta, time ...). The part must hold the value the calculator read, so nothing else is overwritten. */
+function linkFor(o, k) {
   const old = o.vals[k]; if (old == null || !isFinite(old) || typeof S === 'undefined') return null;
-  if (/^(V|Vs|Vin)$/.test(k)) {
-    const l = S.M.parts.filter((p) => p.t === 'V'), m = l.length === 1 && /^\s*(?:dc\s+)?([-+]?[\d.]+[a-z]*)\s*$/i.exec(l[0].v);
-    return m && near(Math.abs(val(m[1])), Math.abs(old)) ? { p: l[0], sign: Math.sign(val(m[1])) * Math.sign(old) || 1 } : null;
+  const parts = S.M.parts, byName = (n) => n && parts.find((p) => String(p.n).toLowerCase() === String(n).toLowerCase());
+  const only = (l) => l.length === 1 ? l[0] : null;
+  if (/^(V|Vs|Vin|Vp|Vrms|Vcc|Vdd|Vgs|Vb)$/.test(k)) {
+    /* a voltage source: DC value or sine / pulse amplitude. The calculator may show it as peak, RMS, or peak minus the rectifier drop. */
+    const found = [];
+    parts.filter((p) => p.t === 'V').forEach((p) => {
+      const v = String(p.v), w = SIN.exec(v), m = !w && NUM.exec(v), amp = w ? val(args(v)[1] || '') : m ? val(m[2]) : NaN; if (!amp) return;
+      const A = Math.abs(amp), drop = o.id === 'fwrc' ? [0.7, 1.4] : [];
+      const map = [[A, (x) => x], ...(w ? [[A / Math.SQRT2, (x) => x * Math.SQRT2]] : []), ...drop.map((d) => [A - d, (x) => x + d])].find((c) => near(c[0], Math.abs(old)));
+      if (map) found.push({ name: p.n, set: (x) => { const y = spv(map[1](Math.abs(x)) * Math.sign(amp) * (Math.sign(x * old) || 1)); p.v = w ? setArg(v, 1, y) : v.replace(NUM, '$1' + y); } });
+    });
+    return only(found);
   }
-  const m = /^([RCL])(\d*)$/.exec(k); if (!m) return null;
-  const l = String(o.names || '').split(', ').filter((n) => n[0].toUpperCase() === m[1]), n = m[2] ? l[m[2] - 1] : l.length === 1 ? l[0] : null;
-  const p = n && S.M.parts.find((q) => String(q.n).toLowerCase() === n.toLowerCase());
-  return p && near(val(String(p.v)), old) ? { p, sign: 1 } : null;
+  if (k === 'f') return only(parts.filter((p) => p.t === 'V' && /\bsin\s*\(/i.test(p.v) && near(val(args(p.v)[2] || ''), old))
+    .map((p) => ({ name: p.n, set: (x) => { if (x > 0) p.v = setArg(String(p.v), 2, spv(x)); } })));
+  const names = String(o.names || '').split(', ');
+  if (o.id === 'zener' && k === 'Vz') {
+    const d = byName(names[0]), m = d && String(d.v).trim().split(/\s+/)[0].replace(/[^\w.-]/g, ''), dirs = S.M.dirs;
+    const i = m ? dirs.findIndex((t) => new RegExp('^\\s*\\.model\\s+' + m + '\\b[^]*\\bbv\\s*=', 'i').test(t)) : -1;
+    return i < 0 ? null : { name: 'model ' + m, set: (x) => { if (x > 0) dirs[i] = dirs[i].replace(/(\bbv\s*=\s*)[\d.]+[a-z]*/i, '$1' + spv(x)); } };
+  }
+  if (o.id === 'xfmr' && (k === 'Np' || k === 'Ns')) {
+    const p = byName(names[0]), re = /(XFMR_(?:CT_)?)(\d+)TO(\d+)/i; if (!p || !re.test(p.v)) return null;
+    const next = (x) => String(p.v).replace(re, (a, h, np, ns) => h + (k === 'Np' ? x : np) + 'TO' + (k === 'Ns' ? x : ns));
+    return { name: p.n, ok: (x) => typeof CELLS !== 'undefined' && !!CELLS[next(x).trim().split(/\s+/)[0].toUpperCase()], set: (x) => { p.v = next(x); } };
+  }
+  const idx = LINK[o.id] && LINK[o.id][k], p = byName(o.link && o.link[k] ? o.link[k] : idx != null ? names[idx] : null);
+  return p && near(val(String(p.v)), old) ? { name: p.n, set: (x) => { p.v = String(p.v).replace(NUM, '$1' + spv(x)); } } : null;
 }
 /* changes = { input key: number }; returns true when the circuit was changed */
 function toCircuit(o, changes, main) {
   const done = [], skip = [], list = [];
   Object.entries(changes).forEach(([k, x]) => {
-    if (!isFinite(x) || near(x, o.vals[k])) return;
-    const t = partFor(o, k);
-    if (!t || (!/^V/.test(k) && !(x > 0))) skip.push(k); else list.push({ k, x, ...t });
+    if (!isFinite(x) || (o.vals[k] != null && Math.abs(x - o.vals[k]) <= 1e-9 * Math.abs(x))) return;
+    const t = linkFor(o, k), signed = /^(V|Vs|Vin|Vp|Vrms|Vcc|Vdd|Vgs|Vb)$/.test(k);
+    if (!t || (!signed && !(x > 0)) || (t.ok && !t.ok(x))) skip.push(k); else list.push({ k, x, ...t });
   });
   if (list.length) {
-    mutate(() => list.forEach((c) => { c.p.v = spv(c.x * c.sign); }));
-    list.forEach((c) => { o.vals[c.k] = c.x; done.push(c.p.n + ' = ' + spv(c.x * c.sign)); });
+    mutate(() => list.forEach((c) => c.set(c.x)));
+    list.forEach((c) => { o.vals[c.k] = c.x; done.push(c.name + ': ' + c.k + ' = ' + spv(c.x)); });
     /* read the changed circuit again, but keep the open calculator as it is */
-    if (read() && M.out.some((q) => q.key === o.key)) { const j = M.out.findIndex((q) => q.key === o.key); o.vals = M.out[j].vals; M.out[j] = o; cur = j; }
+    if (read() && M.out.some((q) => q.key === o.key)) { const j = M.out.findIndex((q) => q.key === o.key); o.vals = M.out[j].vals; o.link = M.out[j].link; M.out[j] = o; cur = j; }
     mark();
   }
   if (done.length || skip.length) {
     let box = main.querySelector('.cw-msg');
     if (!box) { box = document.createElement('p'); box.className = 'input-tip cw-msg'; box.setAttribute('role', 'status'); const at = main.querySelector('.input-panel'); if (at) at.appendChild(box); }
-    box.textContent = (done.length ? '✓ Circuit updated: ' + done.join(', ') + '. ' : '') + (skip.length ? 'Not sent to the circuit: ' + skip.join(', ') + '.' : '');
+    box.textContent = (done.length ? '✓ Circuit updated: ' + done.join(', ') + '. ' : '') + (skip.length ? skip.join(', ') + ': used in the calculator only (it is not a part value in this circuit).' : '');
   }
   return !!list.length;
 }
@@ -312,7 +343,7 @@ function showWheat(o, main, head) {
   const F = (k, c, t) => `<div class="formula-row" data-f="${k}"><code>${c}</code><span>${t}</span></div>`;
   main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
     `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values <button type="button" class="calc-btn" data-clr="1" style="margin-left:auto;padding:5px 10px;font-size:12px" title="Lock all four resistors again, no Rx">No Rx</button><button type="button" class="calc-btn" data-two="1" style="padding:5px 10px;font-size:12px" title="Change two resistors for a balanced bridge (Vg = 0)">Change 2</button></div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>` +
-    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> R1–R4 are <b>locked</b> (taken from the circuit) and Vg is calculated from them. Click R1, R2, R3 or R4 box: it becomes <b>Rx</b> and shows the value that makes the bridge balanced (Vg = 0). Rx is always a <b>whole number</b>; if needed, one other resistor is changed too. Double-click a box to unlock and edit its value. A value you type goes into the circuit when you leave the box; a calculated one with <b>Apply to circuit</b>. <b>Change 2</b>: Vg is set to 0, click two resistors — the first one you choose a new value for, the last one clicked is Rx.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
+    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> R1–R4 are <b>locked</b> (taken from the circuit) and Vg is calculated from them. Click R1, R2, R3 or R4 box: it becomes <b>Rx</b> and shows the value that makes the bridge balanced (Vg = 0). Rx is always a <b>whole number</b>; if needed, one other resistor is changed too. Double-click a box to unlock and edit its value. A typed value goes into the circuit when you leave the box; a calculated one with <b>Apply to circuit</b>. <b>Change 2</b>: Vg is set to 0, click two resistors — the first one you choose a new value for, the last one clicked is Rx.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
     `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
     `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas</summary><div class="formula-list">` +
     F('R1', 'R1 = R2 × R3 / R4', 'Balanced bridge (Vg = 0)') + F('R2', 'R2 = R1 × R4 / R3', 'Balanced bridge (Vg = 0)') +
@@ -326,7 +357,7 @@ function showWheat(o, main, head) {
     const box = $('#cwr', main), item = (l, r, u, n) => `<div class="result-item"><div class="result-label">${esc(l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${typeof r === 'string' ? '' : esc(u)}</span></div>${n ? `<div class="result-note">${esc(n)}</div>` : ''}</div>`;
     let use = 'Vg', use2 = '', html = '';
     W.plan = {};
-    const send = () => { if (Object.keys(W.plan).some((k) => !near(W.plan[k], o.vals[k]) && partFor(o, k))) html += '<button type="button" class="calc-btn on" data-apply="1">Apply to circuit: ' + esc(Object.keys(W.plan).filter((k) => !near(W.plan[k], o.vals[k])).map((k) => k + ' = ' + num(W.plan[k]) + ' Ω').join(', ')) + '</button>'; };
+    const send = () => { if (Object.keys(W.plan).some((k) => !near(W.plan[k], o.vals[k]) && linkFor(o, k))) html += '<button type="button" class="calc-btn on" data-apply="1">Apply to circuit: ' + esc(Object.keys(W.plan).filter((k) => !near(W.plan[k], o.vals[k])).map((k) => k + ' = ' + num(W.plan[k]) + ' Ω').join(', ')) + '</button>'; };
     /* undo an earlier automatic change: every other box shows its own value again */
     K.forEach((k) => { if (k === W.unk) return; const i = inp(k), f = i.closest('.field'), own = !(W.two && k === W.ch);
       if (document.activeElement !== i) i.value = W.txt[k];
@@ -436,7 +467,14 @@ function show(i) {
   const calc = () => { const v = {}; main.querySelectorAll('input[data-k]').forEach((n) => v[n.dataset.k] = val(n.value));
     $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="result-item"><div class="result-label">${esc(q.l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${q.u === 'text' || typeof r === 'string' ? '' : esc(q.u)}</span></div>${q.n ? `<div class="result-note">${esc(q.n)}</div>` : ''}</div>`; }).join(''); };
   main.oninput = calc; calc();
-  main.onchange = (e) => { const t = e.target.closest('input[data-k]'); if (t) toCircuit(o, { [t.dataset.k]: val(t.value) }, main); };
+  const marks = () => { main.querySelectorAll('input[data-k]').forEach((n) => { const lb = n.closest('.field').querySelector('label'), on = !!linkFor(o, n.dataset.k);
+    lb.textContent = lb.textContent.replace(/ ⇄$/, '') + (on ? ' ⇄' : ''); n.title = on ? 'changes the circuit too' : 'calculator only'; }); };
+  main.onchange = (e) => { const t = e.target.closest('input[data-k]'); if (!t) return; const before = { ...o.vals };
+    if (!toCircuit(o, { [t.dataset.k]: val(t.value) }, main)) return;
+    /* values the circuit worked out again (node voltages, currents ...) */
+    main.querySelectorAll('input[data-k]').forEach((n) => { const x = o.vals[n.dataset.k]; if (n !== t && n !== document.activeElement && isFinite(x) && x !== before[n.dataset.k]) n.value = si(x).replace(' ', '').replace('µ', 'u'); });
+    calc(); marks(); };
+  marks();
 }
 function read() {
   try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return false; }
