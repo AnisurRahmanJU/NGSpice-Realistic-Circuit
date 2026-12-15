@@ -192,6 +192,7 @@ const CSS = `#cw{--accent-t:color-mix(in srgb,var(--accent) 14%,transparent);col
 #cw .cw-link .cw-ext{font-size:12px;opacity:.85}
 #cw .field.wk{cursor:pointer}#cw .field.wk input{cursor:pointer}
 #cw .field.rx label{color:var(--accent)}#cw .field.rx .field-control{border-color:var(--accent);background:var(--accent-t)}#cw .field.rx input{color:var(--accent);font-weight:800;cursor:default}
+#cw .calc-btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-t)}#cw .field.ch .field-control{border-color:var(--accent)}
 #cw .formula-row.used{border-left:3px solid var(--accent);padding-left:8px}#cw .formula-row.used code{font-weight:800}
 #cw table{width:100%;border-collapse:collapse;font-size:12px}#cw td,#cw th{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left}#cw th{color:var(--mut)}`;
 let win, M, cur = -1;
@@ -205,6 +206,7 @@ const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
 /* Wheatstone: exactly two formulas.
    1) balance (Vg = 0):  R1 = R2×R3/R4,  R2 = R1×R4/R3,  R3 = R1×R4/R2,  R4 = R2×R3/R1
    2) output voltage:    Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )  (solved for the unknown when Vg is not 0) */
+const WH_BAL_TXT = { R1: 'R1 = R2 × R3 / R4', R2: 'R2 = R1 × R4 / R3', R3: 'R3 = R1 × R4 / R2', R4: 'R4 = R2 × R3 / R1' };
 const WH_BAL = { R1: (v) => v.R2 * v.R3 / v.R4, R2: (v) => v.R1 * v.R4 / v.R3, R3: (v) => v.R1 * v.R4 / v.R2, R4: (v) => v.R2 * v.R3 / v.R1 };
 const wheatVg = (v) => v.Vs * (v.R4 / (v.R3 + v.R4) - v.R2 / (v.R1 + v.R2));
 function wheatSolve(unk, v) {
@@ -259,7 +261,7 @@ function addRms(o, it, sine) {
 }
 /* Wheatstone bridge workspace: click R1..R4 to make it the unknown Rx */
 function showWheat(o, main, head) {
-  const it = o.sp, W = o.wst || (o.wst = { unk: null, prev: null, txt: {} }), K = ['R1', 'R2', 'R3', 'R4'];
+  const it = o.sp, W = o.wst || (o.wst = { unk: null, prev: null, ch: null, two: false, txt: {} }), K = ['R1', 'R2', 'R3', 'R4'];
   let assumed = false;
   it.ins.forEach((q) => { const v = o.vals[q.k], has = v != null && isFinite(v); if (!has) assumed = true;
     if (!(q.k in W.txt)) W.txt[q.k] = has ? si(v).replace(' ', '').replace('µ', 'u') : q.d; });
@@ -267,8 +269,8 @@ function showWheat(o, main, head) {
     return `<div class="field${r ? ' wk' : ''}" ${r ? `data-r="${q.k}"` : ''}><label for="cw_${esc(q.k)}">${esc(q.l)}</label><div class="field-control"><input id="cw_${esc(q.k)}" data-k="${esc(q.k)}" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value=""><span>${esc(q.u || '—')}</span></div></div>`; }).join('');
   const F = (k, c, t) => `<div class="formula-row" data-f="${k}"><code>${c}</code><span>${t}</span></div>`;
   main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
-    `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values <button type="button" class="calc-btn" data-clr="1" style="margin-left:auto;padding:5px 10px;font-size:12px" title="Make all four resistors known again">No Rx</button></div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>` +
-    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> Click R1, R2, R3 or R4 box: it becomes the unknown <b>Rx</b>. Double-click a box to edit its value.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
+    `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values <button type="button" class="calc-btn" data-clr="1" style="margin-left:auto;padding:5px 10px;font-size:12px" title="Make all four resistors known again">No Rx</button><button type="button" class="calc-btn" data-two="1" style="padding:5px 10px;font-size:12px" title="Change two resistors for a balanced bridge (Vg = 0)">Change 2</button></div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>` +
+    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> Click R1, R2, R3 or R4 box: it becomes the unknown <b>Rx</b>. Double-click a box to edit its value. <b>Change 2</b>: Vg is set to 0, click two resistors — the first one you choose a new value for, the last one clicked is Rx.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
     `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
     `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas</summary><div class="formula-list">` +
     F('R1', 'R1 = R2 × R3 / R4', 'Balanced bridge (Vg = 0)') + F('R2', 'R2 = R1 × R4 / R3', 'Balanced bridge (Vg = 0)') +
@@ -279,8 +281,17 @@ function showWheat(o, main, head) {
   const calc = () => {
     const v = {}; it.ins.forEach((q) => { v[q.k] = val(W.txt[q.k]); });
     const box = $('#cwr', main), item = (l, r, u, n) => `<div class="result-item"><div class="result-label">${esc(l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${typeof r === 'string' ? '' : esc(u)}</span></div>${n ? `<div class="result-note">${esc(n)}</div>` : ''}</div>`;
-    let use = 'Vg', html = '';
-    if (W.unk) {
+    let use = 'Vg', use2 = '', html = '';
+    if (W.two) {
+      const u = W.unk, c = W.ch, w = { ...v, Vg: 0 };
+      if (!u || !c) html += item('Change 2 (Vg = 0)', 'Click two resistors', '', 'First click the resistor you want to change by choice, then click the one that is Rx.');
+      else { const fixed = K.filter((k) => k !== u && k !== c), miss = fixed.concat(c).filter((k) => !(w[k] > 0));
+        let rx = NaN, note = 'Vg = 0, balance formula. ' + c + ' is your chosen value, the other two resistors stay as entered. Many pairs balance the bridge: change ' + c + ' and ' + u + ' follows.';
+        if (miss.length) note = 'Enter a valid value for ' + miss.join(', ') + '.'; else rx = WH_BAL[u](w);
+        use = u; html += item(u + ' (Rx) for a balanced bridge', isFinite(rx) && rx > 0 ? rx : 'No valid value', 'Ω', note);
+        inp(u).value = isFinite(rx) && rx > 0 ? fmt(rx) : '';
+        if (isFinite(rx) && rx > 0 && v.Vs > 0) html += item('Check: Vg with ' + c + ' = ' + si(w[c]) + 'Ω and ' + u + ' = ' + si(rx) + 'Ω', wheatVg({ ...w, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )'); }
+    } else if (W.unk) {
       const u = W.unk, w = { ...v }; delete w[u]; const need = K.filter((k) => k !== u);
       const miss = need.filter((k) => !(w[k] > 0)).concat(isFinite(v.Vg) ? [] : ['Vg']);
       let rx = NaN, note = '';
@@ -291,28 +302,37 @@ function showWheat(o, main, head) {
       html += item('Unknown ' + u + ' (Rx)', isFinite(rx) ? rx : 'No valid value', 'Ω', note);
       inp(u).value = isFinite(rx) ? fmt(rx) : '';
       if (isFinite(rx) && v.Vs > 0) html += item('Check: Vg with this ' + u, wheatVg({ ...v, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )');
+      /* value this resistor must have for a balanced bridge (the other three stay the same) */
+      if (!miss.filter((m) => m !== 'Vg').length) { const bv = WH_BAL[u](v);
+        if (isFinite(bv) && bv > 0) { html += item('For a balanced bridge ' + u + ' must be', bv, 'Ω', WH_BAL_TXT[u] + ' (Vg = 0)' + (isFinite(rx) ? '. Change needed: ' + (bv - rx >= 0 ? '+' : '−') + si(Math.abs(bv - rx)) + 'Ω from the Rx above.' : '')); use2 = u; } }
+      /* the sign of Vg depends on the meter probes: show the answer for the opposite polarity too */
+      if (v.Vs > 0 && Math.abs(v.Vg) > 1e-12 && !miss.length) { const r2 = wheatSolve(u, { ...v, Vg: -v.Vg });
+        if (isFinite(r2.x) && r2.x > 0) html += item(u + ' if the meter polarity is reversed (Vg = ' + si(-v.Vg) + 'V)', r2.x, 'Ω', 'Vg is entered as VD − VB. If your meter reads the other way round, this is the value.'); }
     } else {
       const g = wheatVg(v), ok = isFinite(g);
       html += item('Bridge output Vg = VD − VB', ok ? g : '—', 'V', 'Click R1, R2, R3 or R4 to make it the unknown Rx.');
       if (ok) html += item('Bridge state', Math.abs(g) <= 1e-9 * Math.max(Math.abs(v.Vs), 1e-12) ? 'Balanced' : 'Unbalanced', '', 'Balanced when Vg = 0.');
     }
     box.innerHTML = html;
-    main.querySelectorAll('.formula-row').forEach((r) => r.classList.toggle('used', r.dataset.f === use));
+    main.querySelectorAll('.formula-row').forEach((r) => r.classList.toggle('used', r.dataset.f === use || r.dataset.f === use2));
   };
   const paint = () => {
-    it.ins.forEach((q) => { const i = inp(q.k), rx = q.k === W.unk, f = i.closest('.field'); f.classList.toggle('rx', rx); i.readOnly = rx;
-      const lb = f.querySelector('label'); lb.textContent = rx ? q.l + ' — Rx (unknown)' : q.l; if (!rx) i.value = W.txt[q.k]; });
+    main.querySelector('[data-two]').classList.toggle('on', W.two);
+    it.ins.forEach((q) => { const i = inp(q.k), rx = q.k === W.unk, ch = W.two && q.k === W.ch, vg = W.two && q.k === 'Vg', f = i.closest('.field'); f.classList.toggle('rx', rx); f.classList.toggle('ch', ch); i.readOnly = rx || vg;
+      const lb = f.querySelector('label'); lb.textContent = rx ? q.l + ' — Rx (unknown)' : ch ? q.l + ' — new value (you choose)' : vg ? q.l + ' — set to 0' : q.l; if (!rx) i.value = vg ? '0' : W.txt[q.k]; });
     calc();
   };
   main.oninput = (e) => { const t = e.target.closest('input[data-k]'); if (t && !t.readOnly) { W.txt[t.dataset.k] = t.value; calc(); } };
   main.onclick = (e) => {
-    if (e.target.closest('[data-clr]')) { W.unk = W.prev = null; paint(); return; }
-    const f = e.target.closest('.field[data-r]'); if (!f || W.unk === f.dataset.r) return;
+    if (e.target.closest('[data-clr]')) { W.unk = W.prev = W.ch = null; paint(); return; }
+    if (e.target.closest('[data-two]')) { W.two = !W.two; W.ch = null; W.prev = null; paint(); return; }
+    const f = e.target.closest('.field[data-r]'); if (!f || W.unk === f.dataset.r || (W.two && W.ch === f.dataset.r)) return;
+    if (W.two) { W.ch = W.unk; W.unk = f.dataset.r; paint(); return; }
     W.prev = W.unk; W.unk = f.dataset.r; paint();
   };
   main.ondblclick = (e) => {
     const f = e.target.closest('.field[data-r]'); if (!f) return; const k = f.dataset.r;
-    if (W.unk === k) { W.unk = W.prev === k ? null : W.prev; W.prev = null; paint(); }
+    if (!W.two && W.unk === k) { W.unk = W.prev === k ? null : W.prev; W.prev = null; paint(); }
     const i = inp(k); i.focus(); i.select();
   };
   paint();
