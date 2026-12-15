@@ -207,19 +207,19 @@ const WHEAT = { id: 'wheat', t: 'Wheatstone Bridge',
 const WH_BAL_TXT = { R1: 'R1 = R2 × R3 / R4', R2: 'R2 = R1 × R4 / R3', R3: 'R3 = R1 × R4 / R2', R4: 'R4 = R2 × R3 / R1' };
 const WH_BAL = { R1: (v) => v.R2 * v.R3 / v.R4, R2: (v) => v.R1 * v.R4 / v.R3, R3: (v) => v.R1 * v.R4 / v.R2, R4: (v) => v.R2 * v.R3 / v.R1 };
 const wheatVg = (v) => v.Vs * (v.R4 / (v.R3 + v.R4) - v.R2 / (v.R1 + v.R2));
-/* A balanced value like 10 x 40 / 30 = 13.3333... cannot be typed exactly, so the real circuit never gets Vg = 0.
-   whole(x): x has at most 2 decimals (typeable exactly).  whSuggest: for the unknown u, find the smallest change of one of the other three
-   resistors (same 2-significant-digit steps) after which u is an exact number, e.g. R4 40 -> 39 gives R2 = 13 Ω. */
-const whole = (x) => isFinite(x) && x > 0 && Math.abs(x * 100 - Math.round(x * 100)) <= 1e-7 * Math.max(1, x * 100);
-function whSuggest(u, v) {
+/* A balanced value like 10 x 40 / 30 = 13.333... can never be set exactly, so Rx is always a whole number.
+   If the balance formula does not give a whole number, one of the other resistors is moved to the nearest whole value that does,
+   e.g. R4 40 -> 39 gives R2 = 13 Ω.  whSuggest returns these choices (smallest relative change first); keys = resistors allowed to move. */
+const whole = (x) => x >= 0.5 && isFinite(x) && Math.abs(x - Math.round(x)) <= 1e-9 * x;
+function whSuggest(u, v, keys) {
   const out = [];
-  ['R1', 'R2', 'R3', 'R4'].filter((k) => k !== u).forEach((k) => {
-    const step = Math.pow(10, Math.floor(Math.log10(v[k])) - 1); let best = null;
-    for (let j = 1; j <= 40 && !best; j++) [-1, 1].forEach((sg) => { if (best) return;
-      const c = +(v[k] + sg * j * step).toPrecision(8); if (!(c > 0)) return;
-      const rx = WH_BAL[u]({ ...v, [k]: c }); if (whole(c) && whole(rx)) best = { k, c, rx: +rx.toFixed(2) }; });
-    if (best) out.push(best); });
-  return out.sort((x, y) => Math.abs(x.c / v[x.k] - 1) - Math.abs(y.c / v[y.k] - 1)).slice(0, 3);
+  keys.forEach((k) => {
+    const base = Math.round(v[k]);
+    search: for (let j = 0; j <= 100000; j++) for (const c of j ? [base - j, base + j] : [base]) {
+      if (c < 1) continue;
+      const rx = WH_BAL[u]({ ...v, [k]: c }); if (whole(rx)) { out.push({ k, c, rx: Math.round(rx) }); break search; } }
+  });
+  return out.sort((x, y) => Math.abs(x.c / v[x.k] - 1) - Math.abs(y.c / v[y.k] - 1));
 }
 function spec(o) { if (o.id === 'wheat') return JSON.parse(JSON.stringify(WHEAT)); const it = window.CALC_DATA.find((d) => d.id === o.id); if (!it) return null; const dy = window.CALC_DYN && window.CALC_DYN[o.id]; return { ...it, ...(dy && o.n ? dy.build(o.n) : {}) }; }
 /* adds "Voltage across ..." as the first result and makes the other formulas use it */
@@ -263,6 +263,44 @@ function addRms(o, it, sine) {
   }
   return it;
 }
+/* ---- calculator -> circuit: a value changed here is also written into the schematic (and so into the netlist; Undo works) ---- */
+const spv = (x) => { const s = si(x).replace(' ', '').replace('µ', 'u').replace(/M$/, 'Meg'); return Math.abs(val(s) - x) <= 1e-9 * Math.abs(x) ? s : String(+x.toPrecision(12)); };
+const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(Math.abs(a), Math.abs(b));
+/* the circuit part behind input k of calculator o, or null. It must hold the same value the calculator read, so nothing else is ever overwritten. */
+function partFor(o, k) {
+  const old = o.vals[k]; if (old == null || !isFinite(old) || typeof S === 'undefined') return null;
+  if (/^(V|Vs|Vin)$/.test(k)) {
+    const l = S.M.parts.filter((p) => p.t === 'V'), m = l.length === 1 && /^\s*(?:dc\s+)?([-+]?[\d.]+[a-z]*)\s*$/i.exec(l[0].v);
+    return m && near(Math.abs(val(m[1])), Math.abs(old)) ? { p: l[0], sign: Math.sign(val(m[1])) * Math.sign(old) || 1 } : null;
+  }
+  const m = /^([RCL])(\d*)$/.exec(k); if (!m) return null;
+  const l = String(o.names || '').split(', ').filter((n) => n[0].toUpperCase() === m[1]), n = m[2] ? l[m[2] - 1] : l.length === 1 ? l[0] : null;
+  const p = n && S.M.parts.find((q) => String(q.n).toLowerCase() === n.toLowerCase());
+  return p && near(val(String(p.v)), old) ? { p, sign: 1 } : null;
+}
+/* changes = { input key: number }; returns true when the circuit was changed */
+function toCircuit(o, changes, main) {
+  const done = [], skip = [], list = [];
+  Object.entries(changes).forEach(([k, x]) => {
+    if (!isFinite(x) || near(x, o.vals[k])) return;
+    const t = partFor(o, k);
+    if (!t || (!/^V/.test(k) && !(x > 0))) skip.push(k); else list.push({ k, x, ...t });
+  });
+  if (list.length) {
+    mutate(() => list.forEach((c) => { c.p.v = spv(c.x * c.sign); }));
+    list.forEach((c) => { o.vals[c.k] = c.x; done.push(c.p.n + ' = ' + spv(c.x * c.sign)); });
+    /* read the changed circuit again, but keep the open calculator as it is */
+    if (read() && M.out.some((q) => q.key === o.key)) { const j = M.out.findIndex((q) => q.key === o.key); o.vals = M.out[j].vals; M.out[j] = o; cur = j; }
+    mark();
+  }
+  if (done.length || skip.length) {
+    let box = main.querySelector('.cw-msg');
+    if (!box) { box = document.createElement('p'); box.className = 'input-tip cw-msg'; box.setAttribute('role', 'status'); const at = main.querySelector('.input-panel'); if (at) at.appendChild(box); }
+    box.textContent = (done.length ? '✓ Circuit updated: ' + done.join(', ') + '. ' : '') + (skip.length ? 'Not sent to the circuit: ' + skip.join(', ') + '.' : '');
+  }
+  return !!list.length;
+}
+const mark = () => win.querySelectorAll('.cw-opt').forEach((b) => { const on = +b.dataset.i === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 /* Wheatstone bridge workspace: click R1..R4 to make it the unknown Rx */
 function showWheat(o, main, head) {
   const it = o.sp, W = o.wst || (o.wst = { unk: null, prev: null, ch: null, two: false, edit: {}, txt: {} }), K = ['R1', 'R2', 'R3', 'R4'];
@@ -274,7 +312,7 @@ function showWheat(o, main, head) {
   const F = (k, c, t) => `<div class="formula-row" data-f="${k}"><code>${c}</code><span>${t}</span></div>`;
   main.innerHTML = head(it.t, it.d + (o.names ? ' (' + o.names + ')' : '')) +
     `<div class="calc-pane"><div class="input-panel"><div class="panel-title"><i class="fa-solid fa-sliders"></i> Input values <button type="button" class="calc-btn" data-clr="1" style="margin-left:auto;padding:5px 10px;font-size:12px" title="Lock all four resistors again, no Rx">No Rx</button><button type="button" class="calc-btn" data-two="1" style="padding:5px 10px;font-size:12px" title="Change two resistors for a balanced bridge (Vg = 0)">Change 2</button></div><form class="input-grid" autocomplete="off" onsubmit="return false">${fields}</form>` +
-    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> R1–R4 are <b>locked</b> (taken from the circuit) and Vg is calculated from them. Click R1, R2, R3 or R4 box: it becomes <b>Rx</b> and shows the value that makes the bridge balanced (Vg = 0). Double-click a box to unlock and edit its value. <b>Change 2</b>: Vg is set to 0, click two resistors — the first one you choose a new value for, the last one clicked is Rx.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
+    `<p class="input-tip"><i class="fa-solid fa-circle-info"></i> R1–R4 are <b>locked</b> (taken from the circuit) and Vg is calculated from them. Click R1, R2, R3 or R4 box: it becomes <b>Rx</b> and shows the value that makes the bridge balanced (Vg = 0). Rx is always a <b>whole number</b>; if needed, one other resistor is changed too. Double-click a box to unlock and edit its value. A value you type goes into the circuit when you leave the box; a calculated one with <b>Apply to circuit</b>. <b>Change 2</b>: Vg is set to 0, click two resistors — the first one you choose a new value for, the last one clicked is Rx.${assumed ? ' Values not found in the circuit are assumed — edit them if needed.' : ''}</p></div>` +
     `<div class="result-panel"><div class="panel-title"><i class="fa-solid fa-square-root-variable"></i> Results</div><div id="cwr" class="result-list" aria-live="polite"></div></div>` +
     `<details class="formula-details" open><summary><i class="fa-solid fa-function"></i> Formulas</summary><div class="formula-list">` +
     F('R1', 'R1 = R2 × R3 / R4', 'Balanced bridge (Vg = 0)') + F('R2', 'R2 = R1 × R4 / R3', 'Balanced bridge (Vg = 0)') +
@@ -282,36 +320,63 @@ function showWheat(o, main, head) {
     F('Vg', 'Vg = VD − VB = V × ( R4/(R3+R4) − R2/(R1+R2) )', 'Output voltage (used when Vg ≠ 0)') +
     `</div></details><a class="cw-link" href="../calc" target="_blank" rel="noopener"><i class="fa-solid fa-calculator"></i><span>Calculator to Circuit</span><i class="fa-solid fa-arrow-up-right-from-square cw-ext"></i></a></div>`;
   const inp = (k) => main.querySelector('input[data-k="' + k + '"]'), fmt = (x) => si(x).replace(' ', '').replace('µ', 'u');
+  const num = (x) => whole(x) && Math.abs(val(fmt(x)) - x) > 1e-9 * x ? String(Math.round(x)) : fmt(x);
   const calc = () => {
     const v = {}; it.ins.forEach((q) => { v[q.k] = val(W.txt[q.k]); });
     const box = $('#cwr', main), item = (l, r, u, n) => `<div class="result-item"><div class="result-label">${esc(l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${typeof r === 'string' ? '' : esc(u)}</span></div>${n ? `<div class="result-note">${esc(n)}</div>` : ''}</div>`;
     let use = 'Vg', use2 = '', html = '';
+    W.plan = {};
+    const send = () => { if (Object.keys(W.plan).some((k) => !near(W.plan[k], o.vals[k]) && partFor(o, k))) html += '<button type="button" class="calc-btn on" data-apply="1">Apply to circuit: ' + esc(Object.keys(W.plan).filter((k) => !near(W.plan[k], o.vals[k])).map((k) => k + ' = ' + num(W.plan[k]) + ' Ω').join(', ')) + '</button>'; };
+    /* undo an earlier automatic change: every other box shows its own value again */
+    K.forEach((k) => { if (k === W.unk) return; const i = inp(k), f = i.closest('.field'), own = !(W.two && k === W.ch);
+      if (document.activeElement !== i) i.value = W.txt[k];
+      if (own) { f.classList.remove('ch'); f.querySelector('label').textContent = it.ins.find((q) => q.k === k).l + (W.edit[k] ? '' : ' 🔒'); } });
+    /* show the changed resistor in its box, so the four boxes on screen are a balanced set */
+    const move = (g) => { const i = inp(g.k), f = i.closest('.field'); i.value = num(g.c); f.classList.add('ch');
+      f.querySelector('label').textContent = it.ins.find((q) => q.k === g.k).l + ' — changed to balance'; };
     if (W.two) {
       const u = W.unk, c = W.ch, w = { ...v, Vg: 0 };
       if (!u || !c) html += item('Change 2 (Vg = 0)', 'Click two resistors', '', 'First click the resistor you want to change by choice, then click the one that is Rx.');
       else { const fixed = K.filter((k) => k !== u && k !== c), miss = fixed.concat(c).filter((k) => !(w[k] > 0));
-        let rx = NaN, note = 'Vg = 0, balance formula. ' + c + ' is your chosen value, the other two resistors stay as entered. Many pairs balance the bridge: change ' + c + ' and ' + u + ' follows.';
-        if (miss.length) note = 'Enter a valid value for ' + miss.join(', ') + '.'; else rx = WH_BAL[u](w);
-        use = u; html += item(u + ' (Rx) for a balanced bridge', isFinite(rx) && rx > 0 ? rx : 'No valid value', 'Ω', note);
-        inp(u).value = isFinite(rx) && rx > 0 ? fmt(rx) : '';
-        if (isFinite(rx) && rx > 0 && (isFinite(v.Vs) && v.Vs !== 0)) html += item('Check: Vg with ' + c + ' = ' + si(w[c]) + 'Ω and ' + u + ' = ' + si(rx) + 'Ω', wheatVg({ ...w, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )'); }
+        let rx = NaN, cv = w[c], note = 'Vg = 0, balance formula. ' + c + ' is your chosen value, the other two resistors stay as entered.';
+        if (miss.length) note = 'Enter a valid value for ' + miss.join(', ') + '.';
+        else {
+          const g = whSuggest(u, w, [c])[0];
+          if (g) { rx = g.rx; cv = g.c;
+            if (Math.abs(cv - w[c]) > 1e-9 * w[c]) { note = c + ' = ' + num(w[c]) + ' Ω does not give a whole number, so the nearest value that does is used: ' + c + ' = ' + num(cv) + ' Ω.';
+              if (document.activeElement !== inp(c)) inp(c).value = num(cv); } } }
+        const ok = isFinite(rx);
+        if (ok) { W.plan = { [c]: cv, [u]: rx }; send(); }
+        use = u; html += item(u + ' (Rx) for a balanced bridge', ok ? num(rx) + ' Ω' : 'No whole value', '', note);
+        inp(u).value = ok ? num(rx) : '';
+        if (ok && isFinite(v.Vs) && v.Vs !== 0) html += item('Check: Vg with ' + c + ' = ' + num(cv) + 'Ω and ' + u + ' = ' + num(rx) + 'Ω', wheatVg({ ...w, [c]: cv, [u]: rx }), 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) )'); }
     } else if (W.unk) {
       /* R1..R4 locked, the clicked one is Rx: Rx = value that balances the bridge, Vg shows the voltage with the circuit values */
       const u = W.unk, miss = K.filter((k) => k !== u && !(v[k] > 0)), cur = v[u] > 0 ? v[u] : NaN, hasV = (isFinite(v.Vs) && v.Vs !== 0);
       const vgNow = !isNaN(cur) && !miss.length && hasV ? wheatVg(v) : NaN;
-      const rx = miss.length ? NaN : WH_BAL[u](v), okx = isFinite(rx) && rx > 0;
-      use = u; use2 = 'Vg';
-      html += item(u + ' (Rx) for a balanced bridge', okx ? rx : 'No valid value', 'Ω', miss.length ? 'Enter a valid value for ' + miss.join(', ') + '.' : okx ? WH_BAL_TXT[u] + ' (Vg = 0).' + (isNaN(cur) ? '' : ' Change needed: ' + (rx - cur >= 0 ? '+' : '−') + si(Math.abs(rx - cur)) + 'Ω from ' + u + ' = ' + si(cur) + 'Ω.') : WH_BAL_TXT[u] + ': no valid resistor value for these numbers.');
-      inp(u).value = okx ? fmt(rx) : '';
-      inp('Vg').value = isFinite(vgNow) ? fmt(vgNow) : '';
+      const exact = miss.length ? NaN : WH_BAL[u](v);
+      let rx = NaN, moved = null, others = [];
+      if (whole(exact)) rx = Math.round(exact);
+      else if (isFinite(exact) && exact > 0) {
+        /* a box the user unlocked and typed in is left alone */
+        others = whSuggest(u, v, K.filter((k) => k !== u && !W.edit[k]));
+        if (!others.length) others = whSuggest(u, v, K.filter((k) => k !== u));
+        if (others.length) { moved = others[0]; rx = moved.rx; }
+      }
+      const okx = isFinite(rx), bal = moved ? { ...v, [moved.k]: moved.c } : v;
+      if (moved) move(moved);
+      if (okx) { W.plan = moved ? { [moved.k]: moved.c, [u]: rx } : { [u]: rx }; send(); }
+      html += item(u + ' (Rx) for a balanced bridge', okx ? num(rx) + ' Ω' : 'No whole value', '', miss.length ? 'Enter a valid value for ' + miss.join(', ') + '.' : !okx ? WH_BAL_TXT[u] + ': no valid resistor value for these numbers.' : WH_BAL_TXT[u] + ' (Vg = 0).' + (moved ? ' With the circuit values this is ' + fmt(exact) + ' Ω, not a whole number, so ' + moved.k + ' is changed too.' : ''));
+      if (moved) html += item('Set in the circuit', moved.k + ' = ' + num(moved.c) + ' Ω, ' + u + ' = ' + num(rx) + ' Ω', '', moved.k + ' changes from ' + fmt(v[moved.k]) + ' Ω' + (isNaN(cur) ? '.' : ', ' + u + ' from ' + fmt(cur) + ' Ω.'));
+      inp(u).value = okx ? num(rx) : '';
+      const vgBal = okx && hasV ? wheatVg({ ...bal, [u]: rx }) : NaN;
+      inp('Vg').value = isFinite(vgBal) ? fmt(vgBal) : isFinite(vgNow) ? fmt(vgNow) : '';
       if (!hasV) html += item('Vg', '—', 'V', 'Enter the supply voltage V to see Vg.');
-      else if (isFinite(vgNow)) {
-        html += item('Vg now (' + u + ' = ' + si(cur) + 'Ω)', vgNow, 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) ) with the locked circuit values.');
-        if (okx) html += item('Vg with Rx = ' + si(rx) + 'Ω', wheatVg({ ...v, [u]: rx }), 'V', 'Balanced bridge: Vg = 0.');
-        if (okx && !whole(rx)) {
-          html += item('Not exact: Rx = ' + fmt(rx) + '… Ω', wheatVg({ ...v, [u]: +rx.toFixed(3) }), 'V', 'This value has endless decimals. If you type ' + fmt(+rx.toFixed(3)) + ' Ω into the circuit, Vg is this small number, not exactly 0. Use one of the exact options below.');
-          whSuggest(u, v).forEach((g, n) => { const w2 = { ...v, [g.k]: g.c };
-            html += item('Exact balance option ' + (n + 1), g.k + ' = ' + fmt(g.c) + ' Ω  →  ' + u + ' = ' + fmt(g.rx) + ' Ω', '', 'Change ' + g.k + ' from ' + fmt(v[g.k]) + ' to ' + fmt(g.c) + ' Ω and set ' + u + ' = ' + fmt(g.rx) + ' Ω in the circuit: Vg = ' + si(wheatVg({ ...w2, [u]: g.rx })) + ' V (exactly balanced).'); }); } }
+      else {
+        if (isFinite(vgNow)) html += item('Vg now (' + u + ' = ' + si(cur) + 'Ω)', vgNow, 'V', 'Vg = V × ( R4/(R3+R4) − R2/(R1+R2) ) with the present circuit values.');
+        if (isFinite(vgBal)) html += item('Vg after the change', vgBal, 'V', 'Balanced bridge: Vg = 0.');
+      }
+      others.slice(1, 3).forEach((g, n) => { html += item('Other choice ' + (n + 1), g.k + ' = ' + num(g.c) + ' Ω, ' + u + ' = ' + num(g.rx) + ' Ω', '', 'Also balanced (Vg = 0).'); });
     } else {
       const g = K.every((k) => v[k] > 0) && (isFinite(v.Vs) && v.Vs !== 0) ? wheatVg(v) : NaN, ok = isFinite(g);
       inp('Vg').value = ok ? fmt(g) : '';
@@ -331,12 +396,18 @@ function showWheat(o, main, head) {
   };
   main.oninput = (e) => { const t = e.target.closest('input[data-k]'); if (t && !t.readOnly) { W.txt[t.dataset.k] = t.value; calc(); } };
   main.onclick = (e) => {
+    if (e.target.closest('[data-apply]')) {
+      const plan = { ...W.plan };
+      if (toCircuit(o, plan, main)) { Object.keys(plan).forEach((k) => { W.txt[k] = num(o.vals[k]); }); paint(); }
+      return; }
     if (e.target.closest('[data-clr]')) { W.unk = W.prev = W.ch = null; W.edit = {}; paint(); return; }
     if (e.target.closest('[data-two]')) { W.two = !W.two; W.ch = null; W.prev = null; paint(); return; }
     const f = e.target.closest('.field[data-r]'); if (!f || W.unk === f.dataset.r || (W.two && W.ch === f.dataset.r)) return;
     if (W.two) { W.ch = W.unk; W.unk = f.dataset.r; paint(); return; }
     W.prev = W.unk; W.unk = f.dataset.r; paint();
   };
+  /* a typed value goes into the circuit when you press Enter or leave the box */
+  main.onchange = (e) => { const t = e.target.closest('input[data-k]'); if (t && !t.readOnly) toCircuit(o, { [t.dataset.k]: val(t.value) }, main); };
   main.ondblclick = (e) => {
     const f = e.target.closest('.field[data-r]'); if (!f) return; const k = f.dataset.r;
     if (!W.two && W.unk === k) { W.unk = W.prev === k ? null : W.prev; W.prev = null; }
@@ -345,7 +416,7 @@ function showWheat(o, main, head) {
   paint();
 }
 function show(i) {
-  cur = i; const main = $('main', win); main.onclick = main.ondblclick = null;
+  cur = i; const main = $('main', win); main.onclick = main.ondblclick = main.onchange = null;
   win.querySelectorAll('.cw-opt').forEach((b) => { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} });
   const head = (t, d) => `<div class="workspace-head"><div><div class="eyebrow">Circuit Calculator</div><h2>${esc(t)}</h2><p>${esc(d)}</p></div></div>`;
   if (i < 0) {
@@ -365,6 +436,15 @@ function show(i) {
   const calc = () => { const v = {}; main.querySelectorAll('input[data-k]').forEach((n) => v[n.dataset.k] = val(n.value));
     $('#cwr', main).innerHTML = it.outs.map((q) => { const r = run(q.e, v); v[q.k] = r; return `<div class="result-item"><div class="result-label">${esc(q.l)}</div><div class="result-value">${esc(si(r))}<span class="result-unit">${q.u === 'text' || typeof r === 'string' ? '' : esc(q.u)}</span></div>${q.n ? `<div class="result-note">${esc(q.n)}</div>` : ''}</div>`; }).join(''); };
   main.oninput = calc; calc();
+  main.onchange = (e) => { const t = e.target.closest('input[data-k]'); if (t) toCircuit(o, { [t.dataset.k]: val(t.value) }, main); };
+}
+function read() {
+  try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return false; }
+  M.out = M.out.filter((o) => (o.sp = spec(o)));
+  M.out.forEach((o) => { if (M.sine && o.drop) o.drop = { ...o.drop, g: o.drop.g / Math.SQRT2, S: o.drop.S / Math.SQRT2 }; o.sp = addRms(o, adapt(o, o.sp), M.sine); });
+  $('nav', win).innerHTML = `<button type="button" class="cw-opt" data-i="-1"><b>Circuit values</b><small>All parts</small></button>` + M.out.map((o, i) => `<button type="button" class="cw-opt" data-i="${i}" title="${esc(o.sp.t)}"><b>${esc(o.sp.t)}</b><small>${esc(o.names)}</small></button>`).join('');
+  { const c = $('#cwCount', win); if (c) c.textContent = M.out.length; }
+  return true;
 }
 function open() {
   const host = $('#pCalc');
@@ -376,11 +456,7 @@ function open() {
     win.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 're') open(); else if (b.classList.contains('cw-opt')) show(+b.dataset.i); };
   }
   { const tb = $('#tabCalc'); if (tb && host.hidden) tb.click(); }
-  try { M = match($('#src').value); } catch (e) { $('nav', win).innerHTML = ''; $('main', win).textContent = 'Could not read this circuit: ' + e.message; return; }
-  M.out = M.out.filter((o) => (o.sp = spec(o)));
-  M.out.forEach((o) => { if (M.sine && o.drop) o.drop = { ...o.drop, g: o.drop.g / Math.SQRT2, S: o.drop.S / Math.SQRT2 }; o.sp = addRms(o, adapt(o, o.sp), M.sine); });
-  $('nav', win).innerHTML = `<button type="button" class="cw-opt" data-i="-1"><b>Circuit values</b><small>All parts</small></button>` + M.out.map((o, i) => `<button type="button" class="cw-opt" data-i="${i}" title="${esc(o.sp.t)}"><b>${esc(o.sp.t)}</b><small>${esc(o.names)}</small></button>`).join('');
-  { const c = $('#cwCount', win); if (c) c.textContent = M.out.length; }
+  if (!read()) return;
   show(M.out.length ? 0 : -1);
 }
 window.CALC_SIM = { open, match };
