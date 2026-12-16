@@ -6,6 +6,6 @@
   </a>
 </div>
 
-> - Design a realistic circuit to make a NGSpice code
+> - Design a realistic circuit to generate a NGSpice code
 > - NGSpice code to design a realistic circuit
 
