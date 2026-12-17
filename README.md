@@ -12,10 +12,10 @@ https://ngspice-realistic-circuit.vercel.app
 
 ## How to work
 
-- Design a `realistic circuit` to generate a `NGSpice code`
-- `NGSpice code` to design a `realistic circuit`
-- `Calculate` values directly from your `circuit`
-- Use the our built-in `calculator` to generate a circuit and verify results with a `Digital Multimeter (DMM)`.
-- Watch parts `glow`, `spin`, `measure`, and `burn out` just like a real lab.
+- Design a `Realistic Circuit` to generate a `NGSpice Code`
+- Edit or Write new `NGSpice Code` to design a `Realistic Circuit`
+- `Calculate` values directly from your `Circuit`
+- Use the our built-in `Calculator` to generate a circuit and verify results with a `Digital Multimeter (DMM)`.
+- Watch parts `Glow`, `Spin`, `Measure`, and `Burn Out` 🔥 just like a real lab.
 
 
