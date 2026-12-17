@@ -138,6 +138,11 @@ header.site{box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
 @media(max-width:900px){.cm-groups{grid-template-columns:1fr 1fr}.cm-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.cm-groups{grid-template-columns:1fr}.cm-two{grid-template-columns:1fr}}
 </style>
+<style>
+/* logo: always show "Circuit Simulator" under "NGSpice Realistic" (same as index.html); on phones it sits on two lines */
+header.site .brand span{display:inline!important}
+@media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
+</style>
 </head>
 <body data-page="community">
 <div id="site-header"></div>

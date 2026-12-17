@@ -34,6 +34,11 @@
 .calc-hero p{color:#b3c5d6;max-width:640px}
 @media(max-width:560px){.calc-hero{padding:40px 0 34px}}
 </style>
+<style>
+/* logo: always show "Circuit Simulator" under "NGSpice Realistic" (same as index.html); on phones it sits on two lines */
+header.site .brand span{display:inline!important}
+@media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
+</style>
 </head>
 <body data-page="calc">
 <div id="site-header"></div>

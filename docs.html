@@ -35,7 +35,12 @@
 .pdfcard .pf.nofb iframe{display:none}.pdfcard .pf.nofb .pfb{display:block}
 @media(max-width:1000px){.pdfgrid{grid-template-columns:1fr}}
 @media(max-width:600px){.pdfcard .pf iframe{height:560px}.pdfcard .pb .btn{flex:1 1 100%;justify-content:center}}
-</style></head>
+</style><style>
+/* logo: always show "Circuit Simulator" under "NGSpice Realistic" (same as index.html); on phones it sits on two lines */
+header.site .brand span{display:inline!important}
+@media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
+</style>
+</head>
 <body data-page="docs"><div id="site-header"></div>
 <div class="page-head"><div class="wrap"><div class="eyebrow">Documentation</div><h1>20 Topics, Live Circuits and Docs Pdf</h1><p>Each topic shows the real circuit window with the VirtuScope, plus its definition, build steps, importance and real-life applications.</p></div></div>
 <div class="wide"><div class="toc"><label for="tsel">Select Topic</label><select id="tsel"></select></div><article class="tp" id="t1" data-i="0">
