@@ -5,6 +5,40 @@
 header.site .brand span{display:inline!important}
 @media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
 </style>
+<style>
+/* ---- Header: same single-line layout as the simulator page (Launch Simulator never drops under the line) ---- */
+header.site .wrap{width:100%;max-width:none;margin:0 auto;padding:0 20px}
+header.site .nav{display:flex;align-items:center;flex-wrap:nowrap;gap:14px;height:68px}
+header.site .brand{white-space:nowrap;flex-shrink:0}
+header.site nav.links{margin-left:auto;display:flex;align-items:center;gap:2px;white-space:nowrap;flex-wrap:nowrap}
+header.site nav.links a{white-space:nowrap}
+header.site nav.links a.cta{padding:9px 16px;margin-left:10px;border-radius:7px;white-space:nowrap;flex-shrink:0}
+header.site #auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:6px}
+header.site .ib{flex-shrink:0}
+header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
+/* 1450-1699px: the menu stays on one line, only gaps / paddings shrink smoothly */
+@media(min-width:1450px) and (max-width:1699px){
+ header.site .wrap{padding:0 clamp(8px,calc(8px + (100vw - 1300px) * 0.03000),20px)}
+ header.site .nav{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.02500),14px)}
+ header.site .brand{font-size:clamp(15px,calc(15px + (100vw - 1300px) * 0.00375),16.5px);gap:clamp(7px,calc(7px + (100vw - 1300px) * 0.01000),11px)}
+ header.site nav.links a{font-size:clamp(13.5px,calc(13.5px + (100vw - 1300px) * 0.00125),14px);padding:8px clamp(3px,calc(3px + (100vw - 1300px) * 0.02000),11px)}
+ header.site nav.links a.cta{padding:9px clamp(7px,calc(7px + (100vw - 1300px) * 0.02250),16px);margin-left:clamp(3px,calc(3px + (100vw - 1300px) * 0.01750),10px)}
+ header.site #auth-area{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.01000),8px);margin-left:clamp(0px,calc(0px + (100vw - 1300px) * 0.01500),6px)}
+ header.site #user-chip{gap:clamp(3px,calc(3px + (100vw - 1300px) * 0.00750),6px)}
+ header.site #user-name{font-size:clamp(12.5px,calc(12.5px + (100vw - 1300px) * 0.00125),13px)}
+}
+/* below 1450px: collapse into the menu button instead of wrapping */
+@media(max-width:1449px){
+ header.site #burger{display:block;margin-left:0}
+ header.site #auth-area{margin-left:auto}
+ header.site nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+ header.site nav.links.open{display:flex}
+ header.site nav.links a{padding:11px 12px;font-size:15px}
+ header.site nav.links a.cta{margin:8px 0 0;text-align:center}
+}
+@media(max-width:700px){header.site #user-name{display:none!important}}
+@media(max-width:380px){header.site #login-btn span{display:none}}
+</style>
 </head>
 <body data-page="manual"><div id="site-header"></div>
 <div class="page-head"><div class="wrap"><div class="eyebrow">User Manual</div><h1>User Manual - Getting Started</h1><p>Open the simulator in any modern browser and follow these steps. No installation is needed.</p></div></div>
