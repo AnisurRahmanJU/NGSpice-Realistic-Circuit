@@ -269,6 +269,14 @@ html:root header.top .exsearch input{background:var(--code);color:var(--ink)}
 html:root header.top .grp,html:root header.top .grp button,html:root header.top #bSound{background:var(--code);color:var(--ink)}
 html:root header.top .grp button:hover,html:root header.top #bSound:hover{background:var(--symf)}
 html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rgba(255,255,255,.18)}
+/* ---- Mobile / tablet: keep the site header fixed at the top while the page scrolls ----
+   The page scrolls as a normal document at <=1100px, but html,body{height:100%} limited the sticky header to the first screen,
+   so it scrolled away. Letting html/body grow with the content keeps it stuck to the top the whole way down. */
+@media(max-width:1100px){
+ html{height:auto;min-height:100%}
+ body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:visible}
+ header.site{position:-webkit-sticky;position:sticky;top:0;z-index:50}
+}
 </style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
