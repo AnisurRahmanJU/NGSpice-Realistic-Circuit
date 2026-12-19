@@ -1303,10 +1303,12 @@ svg.addEventListener('pointerdown',e=>{svg.focus();const[wx,wy]=toWorld(e),gx=Ma
   /* empty space: mouse = drag a selection box (left -> right: parts fully inside, right -> left: parts touched; Shift adds);
      touch / pen keep dragging the canvas. Pan with the middle / right button, Alt+drag, the wheel zooms. */
   const keep=e.shiftKey?new Set(S.sel):new Set(),keepW=e.shiftKey?new Set(selWires()):new Set();if(!e.shiftKey){S.sel.clear();S.selWs=new Set()}S.selW=null;S.selNet=null;
-  if(e.pointerType==='mouse'){S.box={x0:wx,y0:wy,x1:wx,y1:wy,keep,keepW,moved:false,sig:''}}else pan(e,true);
+  if(e.pointerType==='mouse'){S.box={x0:wx,y0:wy,x1:wx,y1:wy,keep,keepW,moved:false,sig:'',cx:e.clientX,cy:e.clientY};
+    /* press and hold (no move) = hand tool: drag moves the whole view / circuit around */
+    S.box.t=setTimeout(()=>{const b=S.box;if(!b||b.moved)return;S.box=null;pan({clientX:b.cx,clientY:b.cy},true);hint('Hand - drag to move the circuit view')},320)}else pan(e,true);
   draw();inspect()});
 addEventListener('pointermove',e=>{
-  if(S.box){const[wx,wy]=toWorld(e),b=S.box;b.x1=wx;b.y1=wy;if(Math.abs(wx-b.x0)+Math.abs(wy-b.y0)>5)b.moved=true;
+  if(S.box){const[wx,wy]=toWorld(e),b=S.box;b.x1=wx;b.y1=wy;b.cx=e.clientX;b.cy=e.clientY;if(Math.abs(wx-b.x0)+Math.abs(wy-b.y0)>5){b.moved=true;clearTimeout(b.t)}
     if(b.moved){boxSel();const sg=[...S.sel].join()+'|'+S.selWs.size;if(sg!==b.sig){b.sig=sg;draw()}drawOver()}return}
   if(S.pan){const r=svg.getBoundingClientRect(),dx=e.clientX-S.pan.x,dy=e.clientY-S.pan.y;if(Math.abs(dx)+Math.abs(dy)>3)S.pan.moved=true;
     if(S.pan.moved){S.vb.x=S.pan.vx-dx*S.vb.w/r.width;S.vb.y=S.pan.vy-dy*S.vb.w/r.width;S.touched=true;setVB()}return}
@@ -1314,7 +1316,7 @@ addEventListener('pointermove',e=>{
   if(!inside&&!S.drag){if(S.mouse.in){S.mouse.in=false;drawOver()}return}
   const[wx,wy]=toWorld(e),gx=Math.round(wx/U),gy=Math.round(wy/U);S.mouse={x:wx,y:wy,gx,gy,in:true};$('#sCoord').textContent=`x ${gx} · y ${gy}`;
   if(S.drag)doDrag(gx,gy);else if(S.wire||S.tool==='place')drawOver()});
-addEventListener('pointerup',()=>{if(S.box){const m=S.box.moved;S.box=null;drawOver();if(m){draw();inspect();hint(selMsg())}}if(S.pan){svg.classList.remove('pan');S.pan=null}if(S.drag)endDrag()});
+addEventListener('pointerup',()=>{if(S.box){clearTimeout(S.box.t);const m=S.box.moved;S.box=null;drawOver();if(m){draw();inspect();hint(selMsg())}}if(S.pan){svg.classList.remove('pan');S.pan=null}if(S.drag)endDrag()});
 svg.addEventListener('dblclick',e=>{if(S.wire){finishWire(S.wire.pts.length>1?S.wire.pts:wirePath());return}const[wx,wy]=toWorld(e),p=partAt(wx,wy);if(p){selTab('prop');const f=$('#fV')||$('#fN');if(f){f.focus();f.select()}}});
 svg.addEventListener('contextmenu',e=>{e.preventDefault();if(S.tool!=='select'||S.wire)setTool('select')});
 svg.addEventListener('wheel',e=>{e.preventDefault();const[wx,wy]=toWorld(e);zoom(e.deltaY<0?.87:1.15,wx,wy)},{passive:false});
