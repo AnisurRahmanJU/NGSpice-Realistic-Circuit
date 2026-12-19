@@ -976,3 +976,5 @@ html.realistic .dock.live .dockbar b::after{font-size:14px}
 html.realistic .center.big #out{min-height:260px !important}
 html.realistic .center.big>.dock{min-height:320px}
 @media(max-width:700px){html.realistic .center.big #out{min-height:240px !important}html.realistic .center.big>.dock{min-height:300px}}
+
+.tools button:disabled{opacity:.35;pointer-events:none}
