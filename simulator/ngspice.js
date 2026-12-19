@@ -895,7 +895,7 @@ g3(120,'3-input OR gate','`y` is low only for 000.','OR3'),
 /* ---------- results UI ---------- */
 const ANIM={on:false,k:'',t0:0,spd:1,idx:null,f:0,raf:0},ZOOM={zx:1,wx:0,zy:1,wy:0},CUR={i:null};
 const simSig=t=>String(t||'').split('\n').filter(l=>!/^\s*(plot|print|run|\.control|\.endc)\b/i.test(l)).join('\n').trim();
-let RES=null,RUNSIG=null,PLOTSIG=null,TAB='op',simT,SIMLIVE=false;const PL={},SEL={dc:new Set(),ac:new Set(),tran:new Set()};
+let OPFORCE=false,RES=null,RUNSIG=null,PLOTSIG=null,TAB='op',simT,SIMLIVE=false;const PL={},SEL={dc:new Set(),ac:new Set(),tran:new Set()};
 const T=tx,COL=['#2b8fd6','#e8590c','#2f9e44','#ae3ec9','#f08c00','#1098ad','#d6336c','#5c7cfa'];
 const col=(tr,arr)=>Array.from(arr,x=>tr.f(i=>x[i]));
 function ticks(lo,hi,n){const r=hi-lo||1,s0=r/n,p=Math.pow(10,Math.floor(Math.log10(s0))),f=s0/p,st=(f<1.5?1:f<3?2:f<7?5:10)*p,o=[];for(let v=Math.ceil(lo/st-1e-9)*st;v<=hi+st*1e-9;v+=st)o.push(+v.toPrecision(12));return o}
@@ -977,7 +977,7 @@ const CTL_MSG='Please use plot/print using + Analysis in Editable NGSpice Tab';
 const hasCtl=t=>ctlLines(t).length>0;
 function runSimUI(){stopAnim(true);hideTip();
   if(window.SWUI&&SWUI.offGuard())return;   /* power switch OFF: nothing runs */
-  if(!hasCtl(($('#src')||{}).value)){RES=null;RUNSIG=null;showTab();$('#simst').innerHTML=`<span class="er">${esc(CTL_MSG)}</span>`;$('#out').innerHTML=`<p class="empty">${esc(CTL_MSG)}</p>`;toast(CTL_MSG);return}
+  if(!OPFORCE&&!hasCtl(($('#src')||{}).value)){RES=null;RUNSIG=null;showTab();$('#simst').innerHTML=`<span class="er">${esc(CTL_MSG)}</span>`;$('#out').innerHTML=`<p class="empty">${esc(CTL_MSG)}</p>`;toast(CTL_MSG);return}
   const t0=performance.now();let R;
   if(S.P.errs.length)R={errs:['Fix the netlist errors first (see Netlist tab)'],warn:[]};
   else try{R=runSim(S.P)}catch(err){R={errs:['Simulator error: '+err.message],warn:[]}}
@@ -1545,7 +1545,17 @@ function onText(auto){SIMLIVE=false;stopAnim(true);if(auto){const t2=autoIC(auto
   const sg=sigOf(P);
   if(sg===S.sig&&S.M.parts.length){P.els.forEach(e=>{const p=S.M.parts.find(q=>q.n===e.n);if(p)p.v=e.k==='V'||e.k==='I'?e.val:e.tail});S.M.dirs=P.dirs.slice();S.M.notes=P.notes;S.M.title=P.title}
   else{S.M=buildFromNetlist(P);S.sig=sg;S.sel.clear();S.selW=null;S.selNet=null;S.hist=[];S.fut=[];if(!S.touched)fit()}
-  draw();updUndo();inspect();schedSim()}
+  draw();updUndo();inspect();if(!autoOpRun())schedSim()}
+/* Code typed / pasted into the editor: a plain .op circuit (no .dc / .tran / .ac, no .control plot / print) starts AT ONCE, exactly like a circuit that is
+   designed on the canvas - the LED glows, the voltmeter reads, no Run click needed. Circuits with .dc / .tran / .ac or a .control plot / print block still
+   wait for the Run button (they draw graphs). A power switch that is OFF keeps the simulation stopped, as before. */
+function autoOpRun(){
+  try{const P=S.P,t=src.value;
+    if(!P||P.errs.length||!P.els.length||hasCtl(t)||P.dirs.some(d=>/^\.(dc|ac|tran)(\s|$)/i.test(d)))return false;
+    clearTimeout(simT);const old=RES;OPFORCE=true;try{runSimUI()}finally{OPFORCE=false}
+    SIMLIVE=RES!==old&&!!(RES&&RES.op&&!(RES.errs&&RES.errs.length));animBtns();
+    if(SIMLIVE)startAnim(animPick());
+    return true}catch(e){OPFORCE=false;return false}}
 let txT;src.addEventListener('input',()=>{clearTimeout(txT);gutter();txT=setTimeout(()=>onText(false),200)});
 /* + Analysis -> ".control plot / print": inserts the run / plot / print block. The traces are the ones ticked in the
    simulation window (or v(in) v(out) / the first nodes before any run), so the checkboxes keep driving these lines. */
