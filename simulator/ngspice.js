@@ -707,23 +707,35 @@ function layout(P,opt){opt=opt||{};
   parts.forEach(p=>{const b=partBox(p);bx0=Math.min(bx0,b[0]);by0=Math.min(by0,b[1]);bx1=Math.max(bx1,b[2]);by1=Math.max(by1,b[3]);
     for(let x=b[0];x<=b[2];x++)for(let y=b[1];y<=b[3];y++)claim(x,y,'#',3,2)});
   bx0-=14;by0-=14;bx1+=18;by1+=24;
-  const pinList=[];parts.forEach(p=>{const pp=partPins(p);pp.forEach(q=>{const n=p.pn[q.name];pinList.push({p,q,n});claim(q.x,q.y,n==='0'?'#':n,0,2)})});
-  pinList.forEach(o=>{if(o.n!=='0'&&!occ.has(key(o.q.x+o.q.ox,o.q.y+o.q.oy)))claim(o.q.x+o.q.ox,o.q.y+o.q.oy,o.n,o.q.ox?1:2,1)});
+  const pinList=[];parts.forEach(p=>{const pp=partPins(p);pp.forEach(q=>{const n=p.pn[q.name];pinList.push({p,q,n});claim(q.x,q.y,n==='0'&&opt.multiGnd?'#':n,0,2)})});
+  pinList.forEach(o=>{if((o.n!=='0'||!opt.multiGnd)&&!occ.has(key(o.q.x+o.q.ox,o.q.y+o.q.oy)))claim(o.q.x+o.q.ox,o.q.y+o.q.oy,o.n,o.q.ox?1:2,1)});
   const out=[];let gi=0;const nextId=()=>'g'+(gi++);
   const addGnd=(q)=>{const gx=q.x+q.ox,gy=q.y+q.oy;out.push({id:nextId(),t:'GND',n:'',v:'',x:gx,y:gy,r:dirIdx(-q.ox,-q.oy)===0?0:[0,0,2,0][0],m:0});
     const g=out[out.length-1];g.r=(q.oy===1?0:q.ox===-1?1:q.oy===-1?2:3);
     for(let i=0;i<=3;i++)claim(q.x+q.ox*(i+1),q.y+q.oy*(i+1),'#',3,2);M.wires.push({pts:[[q.x,q.y],[gx,gy]],net:'0'})};
   const addLbl=(q,name)=>{const lx=q.x+q.ox,ly=q.y+q.oy;out.push({id:nextId(),t:'LBL',n:'',v:name,x:lx,y:ly,r:q.ox===-1?2:0,m:0});M.wires.push({pts:[[q.x,q.y],[lx,ly]],net:name})};
   const byNet=new Map();pinList.forEach(o=>{if(!byNet.has(o.n))byNet.set(o.n,[]);byNet.get(o.n).push(o)});
-  byNet.forEach((L,n)=>{if(n==='0')L.forEach(o=>addGnd(o.q))});
+  /* ONE ground symbol per circuit: all ground pins are wired together like any other net and a single GND hangs on the wire network.
+     Only when that cannot be wired (opt.multiGnd, set by buildFromNetlist after a failed check, or no free place for the symbol) every ground pin gets its own GND. */
+  const gndL=byNet.get('0');let gndPin=null,gndCand=[];
+  const gFree=o=>[1,2,3].every(i=>!occ.get(key(o.q.x+o.q.ox*(i+1),o.q.y+o.q.oy*(i+1)))),
+    gClaim=o=>{for(let i=1;i<=3;i++)claim(o.q.x+o.q.ox*(i+1),o.q.y+o.q.oy*(i+1),'#',3,2)};
+  if(gndL){
+    if(opt.multiGnd)gndL.forEach(o=>addGnd(o.q));
+    else{
+      const cand=gndL.filter(gFree).sort((a,b)=>((b.q.oy===1)-(a.q.oy===1))||(b.q.y-a.q.y)||(a.q.x-b.q.x));
+      if(!cand.length)gndL.forEach(o=>addGnd(o.q));
+      else{gndCand=cand;gndPin=cand[0];gClaim(gndPin)}}}   /* the place of the symbol is reserved BEFORE the other nets are routed */
   /* route one net: returns polylines or null */
-  const route=(name,L)=>{log=[];const own=new Set(),polys=[];
+  const route=(name,L,partial)=>{log=[];const own=new Set(),polys=[],failed=[];
     /* Pins of the SAME net that sit on exactly the same grid point (the corners of a 45 deg bridge) are already one connection point:
        route only one stub for them, so no duplicate / looping wire is drawn between a corner and itself. */
     const seenPt=new Set(),ps=L.filter(o=>{const k=K(o.q.x,o.q.y);if(seenPt.has(k))return false;seenPt.add(k);return true})
-      .map(o=>({x:o.q.x,y:o.q.y,ox:o.q.ox,oy:o.q.oy,sx:o.q.x+o.q.ox,sy:o.q.y+o.q.oy,d:dirIdx(o.q.ox,o.q.oy)}));
+      .map(o=>({o,x:o.q.x,y:o.q.y,ox:o.q.ox,oy:o.q.oy,sx:o.q.x+o.q.ox,sy:o.q.y+o.q.oy,d:dirIdx(o.q.ox,o.q.oy)}));
     if(ps.length<2){rollback();return[]}
-    for(const q of ps){const c=occ.get(key(q.sx,q.sy));if(!c||c.o!==name){rollback();return null}claim(q.sx,q.sy,name,q.d%2?2:1,1)}
+    for(const q of ps){const c=occ.get(key(q.sx,q.sy));if(!c||c.o!==name){if(partial){q.skip=1;failed.push(q.o);continue}rollback();return null}claim(q.sx,q.sy,name,q.d%2?2:1,1)}
+    if(partial)for(let i=ps.length-1;i>=0;i--)if(ps[i].skip)ps.splice(i,1);
+    if(!ps.length){rollback();return null}
     const first=ps[0];own.add(key(first.sx,first.sy));polys.push([[first.x,first.y],[first.sx,first.sy]]);
     const rest=ps.slice(1).sort((a,b)=>(Math.abs(a.sx-first.sx)+Math.abs(a.sy-first.sy))-(Math.abs(b.sx-first.sx)+Math.abs(b.sy-first.sy)));
     for(const q of rest){
@@ -738,7 +750,7 @@ function layout(P,opt){opt=opt||{};
             if(o.o===name){if(o.s===2)continue}
             else{if(o.s||o.m!==3-am)continue;nx=x+dx;ny=y+dy;if(nx<bx0||nx>bx1||ny<by0||ny>by1)continue;const o2=occ.get(key(nx,ny));if(o2&&!(o2.o===name&&!o2.s))continue;cost+=6;via=[x,y]}}
           const g=n.g+cost,k=sk(nx,ny,nd);if(dist.has(k)&&dist.get(k)<=g)continue;dist.set(k,g);H.push(g,{x:nx,y:ny,d:nd,g,prev:n,via})}}
-      if(!goal){rollback();return null}
+      if(!goal){if(partial){failed.push(q.o);continue}rollback();return null}
       const cells=[];const vias=new Set();for(let n=goal;n;n=n.prev){cells.push([n.x,n.y]);if(n.via){cells.push(n.via);vias.add(K(n.via[0],n.via[1]))}}cells.reverse();
       const all=[[q.x,q.y],...cells],vtx=[all[0]];
       for(let i=1;i<all.length-1;i++){const a=all[i-1],b=all[i],c=all[i+1];if((b[0]-a[0])!==(c[0]-b[0])||(b[1]-a[1])!==(c[1]-b[1]))vtx.push(b)}vtx.push(all[all.length-1]);polys.push(vtx);
@@ -747,7 +759,7 @@ function layout(P,opt){opt=opt||{};
         const horiz=y===pv[1],bend=nx&&((nx[0]-x)!==(x-pv[0])||(nx[1]-y)!==(y-pv[1]));
         claim(x,y,name,horiz?1:2,(bend||isEnd)?1:0);own.add(key(x,y))}
       own.add(key(q.sx,q.sy))}
-    return polys};
+    polys.failed=failed;return polys};
   const nets=[...byNet.entries()].filter(([n,L])=>n!=='0');
   nets.sort((a,b)=>a[1].length-b[1].length);
   const labelNets=[];
@@ -756,6 +768,17 @@ function layout(P,opt){opt=opt||{};
     if(L.length===1){labelNets.push([n,L]);continue}
     if(opt.labelOnly||L.length>4||(opt.label&&opt.label.has(n))){labelNets.push([n,L]);continue}
     const polys=route(n,L);if(!polys){labelNets.push([n,L]);continue}log=[];polys.forEach(pts=>M.wires.push({pts,net:n}))}
+  if(gndPin){const uniq=new Set(gndL.map(o=>K(o.q.x,o.q.y))).size;
+    const place=o=>{const q=o.q,gx=q.x+q.ox,gy=q.y+q.oy;out.push({id:nextId(),t:'GND',n:'',v:'',x:gx,y:gy,r:(q.oy===1?0:q.ox===-1?1:q.oy===-1?2:3),m:0})};
+    if(uniq===1){const q=gndPin.q;place(gndPin);M.wires.push({pts:[[q.x,q.y],[q.x+q.ox,q.y+q.oy]],net:'0'})}   /* all ground pins touch on one point: just hang the symbol */
+    else{let done=false;
+      /* wire every ground pin that can be reached; the symbol hangs on a pin that really got wired. A pin that cannot be reached gets its own GND. */
+      for(let ci=0;ci<Math.min(gndCand.length,5)&&!done;ci++){const c=gndCand[ci],snap=[];
+        if(ci>0){if(!gFree(c))continue;for(let k=1;k<=3;k++){const kk=key(c.q.x+c.q.ox*(k+1),c.q.y+c.q.oy*(k+1));snap.push([kk,occ.get(kk)])}gClaim(c)}
+        const polys=route('0',gndL,true);
+        if(polys&&!polys.failed.includes(c)){log=[];polys.forEach(pts=>M.wires.push({pts,net:'0'}));place(c);polys.failed.forEach(o=>{if(!(o.q.x===c.q.x&&o.q.y===c.q.y))addGnd(o.q)});done=true}
+        else{if(polys)rollback();snap.forEach(([kk,pv])=>pv?occ.set(kk,pv):occ.delete(kk))}}
+      if(!done)gndL.forEach(o=>addGnd(o.q))}}   /* cannot be wired at all: one GND per pin, as before */
   labelNets.forEach(([n,L])=>L.forEach(o=>addLbl(o.q,n)));
   M.parts=parts.concat(out);
   return M}
@@ -774,8 +797,9 @@ function rotLine(M,s){const m=ROT_RE.exec(s);if(!m)return false;
 function rotCmt(p){const a=((Math.round(pAng(p))%360)+360)%360;return`*${p.n} Rotation is ${a}\u00B0(position ${p.x},${p.y})${p.m?' flip':''}`}
 const rotSig=P=>P.rot?'#'+Object.keys(P.rot).sort().map(k=>{const r=P.rot[k];return k+':'+r.a+','+r.x+','+r.y+','+r.m}).join(';'):'';
 function buildFromNetlist(P){const lab=new Set();let M;
-  for(let i=0;i<8;i++){M=layout(P,{label:lab,fixed:P.rot});const off=checkLayout(M);if(!off.length)break;if(off.includes('*')){M=null;break}off.forEach(n=>lab.add(n));M=null}
-  if(!M){M=layout(P,{labelOnly:true,fixed:P.rot});M.fallback=true}
+  let multi=false;
+  for(let i=0;i<10;i++){M=layout(P,{label:lab,fixed:P.rot,multiGnd:multi});const off=checkLayout(M);if(!off.length)break;if(off.includes('*')){M=null;if(!multi){multi=true;continue}break}off.forEach(n=>lab.add(n));M=null}
+  if(!M){M=layout(P,{labelOnly:true,fixed:P.rot,multiGnd:true});M.fallback=true}
   M.parts.forEach(p=>delete p.pn);return M}
 
 /* Short-circuit detection: a loop made only of ideal voltage sources / ammeters (0 V sources) and wires has no resistance at all
