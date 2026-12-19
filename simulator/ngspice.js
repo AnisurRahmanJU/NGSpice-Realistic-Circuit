@@ -27,6 +27,7 @@ function parse(text){
   const M={title:'Circuit',els:[],dirs:[],errs:[],warn:[],notes:[]};let sub=0,blk=null,first=true,ctl=0,pend=[],seen=false;const fl=k=>{pend.forEach(t=>M.notes.push({t,at:seen?k:'head'}));pend=[];seen=true};
   for(const l of L){
     let s=l.t;if(!s)continue;
+    if(s[0]==='*'&&s[1]==='@'){layLine(M,s);continue}
     if(/^\.control/i.test(s)){ctl=1;continue}if(/^\.endc/i.test(s)){ctl=0;continue}
     if(ctl){const m=/^(tran|ac|dc|op)\b/i.exec(s);if(m&&!M.dirs.some(d=>new RegExp('^\\.'+m[1]+'(\\s|$)','i').test(d)))M.dirs.push('.'+s.replace(/\s+/g,' '));continue}
     if(first){first=false;
@@ -756,7 +757,35 @@ function checkLayout(M){const X=extract(M),f=new Map(),r=new Map(),off=new Set()
     if(!f.has(exp))f.set(exp,new Set());f.get(exp).add(got);if(!r.has(got))r.set(got,new Set());r.get(got).add(exp)})});
   f.forEach((st,e)=>{if(st.size>1)off.add(e)});r.forEach(st=>{if(st.size>1)st.forEach(e=>off.add(e))});
   if(f.has('0')&&(f.get('0').size>1||!f.get('0').has('0')))off.add('*');off.delete('0');return[...off]}
+/* ---- schematic layout kept INSIDE the netlist (so the same code gives the same drawing) ----
+   Lines after ".end" start with "*@" (a comment for ngspice):
+     *@ p <type> <name|-> <x> <y> <rot> <q45> <flip> [value]    one per part (value only for GND / net labels)
+     *@ w <net|-> x,y x,y ...                                   one per wire
+   x, y are grid units, rot = quarter turns, q45 = +45 deg, flip = mirrored. */
+function layLine(M,s){const a=s.slice(2).trim().split(/\s+/),L=M.lay||(M.lay={p:[],w:[]}),f=Number;
+  try{
+    if(a[0]==='p'&&a.length>=8){const o={t:a[1],n:a[2]==='-'?'':a[2],x:f(a[3]),y:f(a[4]),r:f(a[5])|0,q:f(a[6])?1:0,m:f(a[7])?1:0,v:a[8]!=null?decodeURIComponent(a[8]):''};
+      if(isFinite(o.x)&&isFinite(o.y)&&SYMS[o.t])L.p.push(o)}
+    else if(a[0]==='w'&&a.length>=3){const pts=a.slice(2).map(z=>z.split(',').map(f));
+      if(pts.length>1&&pts.every(z=>z.length===2&&isFinite(z[0])&&isFinite(z[1])))L.w.push({net:a[1]==='-'?'':a[1],pts})}
+  }catch(_){}}
+function layText(M){if(!M.parts.length)return'';const e=encodeURIComponent,L=['*@ schematic layout (position, rotation, wires): ignored by the simulator - keep these lines to get the same drawing back'];
+  M.parts.forEach(p=>{if(!SYMS[p.t])return;L.push(`*@ p ${p.t} ${p.n||'-'} ${p.x} ${p.y} ${p.r|0} ${p.q?1:0} ${p.m?1:0}`+(!SYMS[p.t].pre&&p.v?' '+e(p.v):''))});
+  M.wires.forEach(w=>{if(w.pts&&w.pts.length>1)L.push('*@ w '+(w.net||'-')+' '+w.pts.map(q=>q[0]+','+q[1]).join(' '))});
+  return'\n'+L.join('\n')}
+function layoutFromSaved(P){
+  try{
+    const lay=P.lay;if(!lay||!lay.p.length)return null;
+    const M=layout(P,{labelOnly:true}),els=M.parts.filter(p=>p.pn),by=new Map(lay.p.filter(q=>q.n).map(q=>[q.n.toLowerCase(),q]));
+    if(!els.length||!els.every(p=>by.has(String(p.n).toLowerCase())))return null;
+    els.forEach(p=>{const q=by.get(String(p.n).toLowerCase());p.x=q.x;p.y=q.y;p.r=q.r;p.q=q.q;p.m=q.m});
+    const extra=lay.p.filter(q=>!SYMS[q.t].pre).map((q,i)=>({id:'l'+i,t:q.t,n:'',v:q.v,x:q.x,y:q.y,r:q.r,q:q.q,m:q.m}));
+    M.parts=els.concat(extra);M.wires=lay.w.map(w=>({pts:w.pts.map(z=>z.slice()),net:w.net}));
+    if(checkLayout(M).length)return null;
+    M.parts.forEach(p=>delete p.pn);return M
+  }catch(_){return null}}
 function buildFromNetlist(P){const lab=new Set();let M;
+  {const sv=layoutFromSaved(P);if(sv)return sv}
   for(let i=0;i<8;i++){M=layout(P,{label:lab});const off=checkLayout(M);if(!off.length)break;if(off.includes('*')){M=null;break}off.forEach(n=>lab.add(n));M=null}
   if(!M){M=layout(P,{labelOnly:true});M.fallback=true}
   M.parts.forEach(p=>delete p.pn);return M}
@@ -1082,6 +1111,7 @@ function wirePath(){const w=S.wire,last=w.pts[w.pts.length-1],cur=[S.mouse.gx,S.
 function drawOver(){let s='';
   if(S.tool==='place'&&S.armed&&S.mouse.in)s+=`<g opacity=".6" pointer-events="none">${drawPart({id:'g',t:S.armed,n:'',v:S.armV!=null?S.armV:(SYMS[S.armed].def||''),x:S.mouse.gx,y:S.mouse.gy,r:S.gr,q:S.gq,m:S.gm})}</g>`;
   if(S.wire){const p=wirePath();s+=`<path d="M${p.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 3" stroke-linecap="round"/><circle cx="${S.mouse.gx*U}" cy="${S.mouse.gy*U}" r="4" fill="var(--accent)"/>`}
+  if(S.box&&S.box.moved){const b=S.box,x=Math.min(b.x0,b.x1),y=Math.min(b.y0,b.y1);s+=`<rect x="${x}" y="${y}" width="${Math.abs(b.x1-b.x0)}" height="${Math.abs(b.y1-b.y0)}" fill="var(--accent)" fill-opacity=".10" stroke="var(--accent)" stroke-width="1.3" ${b.x1<b.x0?'stroke-dasharray="6 4"':''} pointer-events="none"/>`}
   over.innerHTML=s}
 function hint(t){$('#sHint').textContent=t}
 function setTool(t,k,v){S.tool=t;S.armed=k||null;S.armV=v==null?null:v;S.wire=null;svg.setAttribute('class',t==='place'?'place':t==='wire'?'wire':'');
@@ -1173,7 +1203,7 @@ function writeText(t,fresh){t=autoIC(autoAnalyses(t));
   if(!fresh&&!ctlLines(t).length){const keep=ctlBlockOf(src.value);if(keep){const ls=t.replace(/\s+$/,'').split('\n'),end=ls.findIndex(l=>/^\s*\.end\s*$/i.test(l));end>=0?ls.splice(end,0,...keep):ls.push(...keep);t=ls.join('\n')}}
   src.value=t;S.P=parse(t);S.sig=sigOf(S.P);gutter();showErrs(S.P)}
 function afterEdit(keep){SIMLIVE=false;stopAnim(true);const X=extract(S.M);S.M.wires.forEach(w=>{const g=X.segs.find(s=>s.w===w);if(g&&g.net)w.net=g.net});
-  writeText(genNetlist(S.M));draw();updUndo();if(keep)codePreview();else inspect();schedSim()}
+  writeText(genNetlist(S.M)+layText(S.M));draw();updUndo();if(keep)codePreview();else inspect();schedSim()}
 function normPts(pts){const o=[];pts.forEach(q=>{if(!o.length||o[o.length-1][0]!==q[0]||o[o.length-1][1]!==q[1])o.push([q[0],q[1]])});
   for(let i=o.length-2;i>0;i--){const a=o[i-1],b=o[i],c=o[i+1];if((a[0]===b[0]&&b[0]===c[0])||(a[1]===b[1]&&b[1]===c[1]))o.splice(i,1)}return o.length>1?o:null}
 function addPart(k,gx,gy,v){mutate(()=>{const D=SYMS[k];let val=v!=null?v:D.def;
@@ -1181,6 +1211,22 @@ function addPart(k,gx,gy,v){mutate(()=>{const D=SYMS[k];let val=v!=null?v:D.def;
     const p={id:uid(S.M),t:k,n,v:val==null?'':val,x:gx,y:gy,r:S.gr,q:S.gq,m:S.gm};S.M.parts.push(p);snapPartToPins(p);ensureModel(S.M,p);S.sel=new Set([p.id]);S.selW=null});needRun()}
 function delSel(){if(S.selW){mutate(()=>{S.M.wires=S.M.wires.filter(w=>w!==S.selW);S.selW=null;S.selNet=null});return}
   if(!S.sel.size)return;mutate(()=>{S.M.parts=S.M.parts.filter(p=>!S.sel.has(p.id));S.sel.clear()})}
+function selAll(){S.sel=new Set(S.M.parts.map(p=>p.id));S.selW=null;S.selNet=null;draw();inspect();hint(S.sel.size+' part(s) selected')}
+function copySel(){if(!S.sel.size){hint('Select one or more parts first (click, Shift+click or drag a box)');return false}
+  const parts=S.M.parts.filter(p=>S.sel.has(p.id)).map(p=>JSON.parse(JSON.stringify(p))),pk=new Set();
+  parts.forEach(p=>partPins(p).forEach(q=>pk.add(K(q.x,q.y))));
+  const wires=S.M.wires.filter(w=>{const a=w.pts[0],b=w.pts[w.pts.length-1];return pk.has(K(a[0],a[1]))&&pk.has(K(b[0],b[1]))}).map(w=>({pts:w.pts.map(q=>q.slice())}));
+  S.clip={parts,wires,n:0};hint('Copied '+parts.length+' part(s) - Ctrl+V to paste');return true}
+function pasteClip(){const c=S.clip;if(!c||!c.parts.length){hint('Nothing copied yet (select parts, then Ctrl+C)');return}
+  c.n++;const d=2*c.n+1;
+  mutate(()=>{const ns=new Set();
+    c.parts.forEach(o=>{const p=JSON.parse(JSON.stringify(o));p.id=uid(S.M);p.x=rd3(p.x+d);p.y=rd3(p.y+d);if(SYMS[p.t].pre)p.n=newName(SYMS[p.t].pre);S.M.parts.push(p);ns.add(p.id)});
+    c.wires.forEach(w=>S.M.wires.push({pts:w.pts.map(q=>[rd3(q[0]+d),rd3(q[1]+d)]),net:''}));
+    S.sel=ns;S.selW=null;S.selNet=null});
+  hint('Pasted '+c.parts.length+' part(s)');needRun()}
+function cutSel(){if(copySel())delSel()}
+function boxSel(){const b=S.box,x0=Math.min(b.x0,b.x1)/U,x1=Math.max(b.x0,b.x1)/U,y0=Math.min(b.y0,b.y1)/U,y1=Math.max(b.y0,b.y1)/U,cross=b.x1<b.x0,ns=new Set(b.keep);
+  S.M.parts.forEach(p=>{const q=partBox(p),inside=q[0]>=x0&&q[2]<=x1&&q[1]>=y0&&q[3]<=y1,hit=!(q[2]<x0||q[0]>x1||q[3]<y0||q[1]>y1);if(cross?hit:inside)ns.add(p.id)});S.sel=ns}
 function dupSel(){if(!S.sel.size)return;mutate(()=>{const ns=new Set();[...S.sel].forEach(id=>{const p=S.M.parts.find(q=>q.id===id);if(!p)return;const c=JSON.parse(JSON.stringify(p));c.id=uid(S.M);c.x+=3;c.y+=3;if(SYMS[c.t].pre)c.n=newName(SYMS[c.t].pre);S.M.parts.push(c);ns.add(c.id)});S.sel=ns});needRun()}
 function attach(ids){const pk=new Map();S.M.parts.filter(p=>ids.has(p.id)).forEach(p=>partPins(p).forEach(q=>pk.set(K(q.x,q.y),{p,name:q.name,ox:q.ox,oy:q.oy})));
   const att=[];S.M.wires.forEach(w=>{const a=w.pts[0],b=w.pts[w.pts.length-1],ka=pk.get(K(a[0],a[1])),kb=pk.get(K(b[0],b[1]));if(ka||kb)att.push({w,o:w.pts.map(q=>q.slice()),a:ka,b:kb})});return att}
@@ -1251,7 +1297,7 @@ function wireClick(gx,gy){const w=S.wire,last=w.pts[w.pts.length-1],path=wirePat
 /* ---------- pointer / keyboard ---------- */
 function pan(e,clr){S.pan={x:e.clientX,y:e.clientY,vx:S.vb.x,vy:S.vb.y,moved:false,clr};svg.classList.add('pan')}
 svg.addEventListener('pointerdown',e=>{svg.focus();const[wx,wy]=toWorld(e),gx=Math.round(wx/U),gy=Math.round(wy/U);S.mouse={x:wx,y:wy,gx,gy,in:true};
-  if(e.button===1||(e.button===0&&e.altKey)){pan(e);e.preventDefault();return}
+  if(e.button===1||e.button===2||(e.button===0&&e.altKey)){pan(e);e.preventDefault();return}
   if(e.button!==0)return;
   if(S.tool==='place'){addPart(S.armed,gx,gy,S.armV);return}
   if(S.wire){wireClick(gx,gy);return}
@@ -1262,15 +1308,21 @@ svg.addEventListener('pointerdown',e=>{svg.focus();const[wx,wy]=toWorld(e),gx=Ma
     S.selW=null;S.selNet=null;startDrag(new Set(S.sel),[gx,gy]);draw();inspect();return}
   const w=wireAt(wx,wy);
   if(w){S.selW=w;S.sel.clear();S.selNet=w.net||null;probe(w.net);draw();inspect();return}
-  S.sel.clear();S.selW=null;S.selNet=null;pan(e,true);draw();inspect()});
+  /* empty space: mouse = drag a selection box (left -> right: parts fully inside, right -> left: parts touched; Shift adds);
+     touch / pen keep dragging the canvas. Pan with the middle / right button, Alt+drag, the wheel zooms. */
+  const keep=e.shiftKey?new Set(S.sel):new Set();if(!e.shiftKey)S.sel.clear();S.selW=null;S.selNet=null;
+  if(e.pointerType==='mouse'){S.box={x0:wx,y0:wy,x1:wx,y1:wy,keep,moved:false,sig:''}}else pan(e,true);
+  draw();inspect()});
 addEventListener('pointermove',e=>{
+  if(S.box){const[wx,wy]=toWorld(e),b=S.box;b.x1=wx;b.y1=wy;if(Math.abs(wx-b.x0)+Math.abs(wy-b.y0)>5)b.moved=true;
+    if(b.moved){boxSel();const sg=[...S.sel].join();if(sg!==b.sig){b.sig=sg;draw()}drawOver()}return}
   if(S.pan){const r=svg.getBoundingClientRect(),dx=e.clientX-S.pan.x,dy=e.clientY-S.pan.y;if(Math.abs(dx)+Math.abs(dy)>3)S.pan.moved=true;
     if(S.pan.moved){S.vb.x=S.pan.vx-dx*S.vb.w/r.width;S.vb.y=S.pan.vy-dy*S.vb.w/r.width;S.touched=true;setVB()}return}
   const r=svg.getBoundingClientRect(),inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
   if(!inside&&!S.drag){if(S.mouse.in){S.mouse.in=false;drawOver()}return}
   const[wx,wy]=toWorld(e),gx=Math.round(wx/U),gy=Math.round(wy/U);S.mouse={x:wx,y:wy,gx,gy,in:true};$('#sCoord').textContent=`x ${gx} · y ${gy}`;
   if(S.drag)doDrag(gx,gy);else if(S.wire||S.tool==='place')drawOver()});
-addEventListener('pointerup',()=>{if(S.pan){svg.classList.remove('pan');S.pan=null}if(S.drag)endDrag()});
+addEventListener('pointerup',()=>{if(S.box){const m=S.box.moved;S.box=null;drawOver();if(m){draw();inspect();hint(S.sel.size+' part(s) selected')}}if(S.pan){svg.classList.remove('pan');S.pan=null}if(S.drag)endDrag()});
 svg.addEventListener('dblclick',e=>{if(S.wire){finishWire(S.wire.pts.length>1?S.wire.pts:wirePath());return}const[wx,wy]=toWorld(e),p=partAt(wx,wy);if(p){selTab('prop');const f=$('#fV')||$('#fN');if(f){f.focus();f.select()}}});
 svg.addEventListener('contextmenu',e=>{e.preventDefault();if(S.tool!=='select'||S.wire)setTool('select')});
 svg.addEventListener('wheel',e=>{e.preventDefault();const[wx,wy]=toWorld(e);zoom(e.deltaY<0?.87:1.15,wx,wy)},{passive:false});
@@ -1279,12 +1331,12 @@ svg.addEventListener('drop',e=>{e.preventDefault();const k=e.dataTransfer.getDat
 addEventListener('keydown',e=>{const t=e.target,typing=/INPUT|TEXTAREA|SELECT/.test(t.tagName);
   if(e.key==='Escape'){S.wire?(S.wire=null,drawOver()):setTool('select');S.sel.clear();S.selW=null;draw();inspect();return}
   if(typing)return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
-  if(c&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(c&&k==='y'){e.preventDefault();redo()}else if(c&&k==='d'){e.preventDefault();dupSel()}
+  if(c&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(c&&k==='y'){e.preventDefault();redo()}else if(c&&k==='d'){e.preventDefault();dupSel()}else if(c&&k==='c'){e.preventDefault();copySel()}else if(c&&k==='x'){e.preventDefault();cutSel()}else if(c&&k==='v'){e.preventDefault();pasteClip()}
   else if(k==='delete'||k==='backspace'){e.preventDefault();delSel()}else if(k==='r'&&!c)rotSel(e.shiftKey?-45:45);else if(k==='m')mirSel();else if(k==='w')setTool('wire');else if(k==='f'){S.touched=false;fit()}
   else if(k==='a'&&c){e.preventDefault();S.sel=new Set(S.M.parts.map(p=>p.id));draw();inspect()}});
 function undo(){if(!S.hist.length)return;S.fut.push(JSON.stringify(S.M));S.M=JSON.parse(S.hist.pop());S.sel.clear();S.selW=null;afterEdit()}
 function redo(){if(!S.fut.length)return;S.hist.push(JSON.stringify(S.M));S.M=JSON.parse(S.fut.pop());S.sel.clear();S.selW=null;afterEdit()}
-const updUndo=()=>{$('#bUndo').disabled=!S.hist.length;$('#bRedo').disabled=!S.fut.length};
+const updUndo=()=>{$('#bUndo').disabled=!S.hist.length;$('#bRedo').disabled=!S.fut.length;const a=$('#tUndo'),b=$('#tRedo');if(a)a.disabled=!S.hist.length;if(b)b.disabled=!S.fut.length};
 function probe(net){if(!net||!RES||!RES.tr||!RES.tr.some(t=>t.name==='v('+net+')'))return;const tab=RES[TAB]&&TAB!=='op'?TAB:['tran','ac','dc'].find(k=>RES[k]);if(tab){TAB=tab;chips(tab,RES);SEL[tab].add('v('+net+')');showTab()}}
 /* ---------- palette ---------- */
 function buildPalette(q){q=(q||'').toLowerCase();const groups={};PAL.forEach(p=>{const nm=p.n||SYMS[p.k].name;if(q&&!nm.toLowerCase().includes(q))return;(groups[p.g]=groups[p.g]||[]).push([p,nm])});
@@ -1921,7 +1973,7 @@ $('#bSvg').onclick=()=>{if(!exReady())return;const s=svgString();if(s)dl(fname()
 $('#bPng').onclick=()=>{if(!exReady())return;const s=svgString();if(!s)return;const m=/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(s),k=Math.min(2,8000/Math.max(+m[1],+m[2])),w=Math.round(+m[1]*k),h=Math.round(+m[2]*k),img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);c.toBlob(bl=>dl(fname()+'.png',bl))};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
 /* ---------- chrome ---------- */
-$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tRot').onclick=e=>rotSel(e&&e.shiftKey?-45:45);$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tUndo').onclick=undo;$('#tRedo').onclick=redo;$('#tCopy').onclick=copySel;$('#tPaste').onclick=pasteClip;$('#tAll').onclick=selAll;$('#tRot').onclick=e=>rotSel(e&&e.shiftKey?-45:45);$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
 $('#tFit').onclick=()=>{S.touched=false;fit()};$('#tZi').onclick=()=>zoom(.8);$('#tZo').onclick=()=>zoom(1.25);
 document.querySelectorAll('.tools [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 if($('#bTheme'))$('#bTheme').onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.dataset.theme=d?'light':'dark'};
