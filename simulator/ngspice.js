@@ -718,7 +718,11 @@ function layout(P,opt){opt=opt||{};
   byNet.forEach((L,n)=>{if(n==='0')L.forEach(o=>addGnd(o.q))});
   /* route one net: returns polylines or null */
   const route=(name,L)=>{log=[];const own=new Set(),polys=[];
-    const ps=L.map(o=>({x:o.q.x,y:o.q.y,ox:o.q.ox,oy:o.q.oy,sx:o.q.x+o.q.ox,sy:o.q.y+o.q.oy,d:dirIdx(o.q.ox,o.q.oy)}));
+    /* Pins of the SAME net that sit on exactly the same grid point (the corners of a 45 deg bridge) are already one connection point:
+       route only one stub for them, so no duplicate / looping wire is drawn between a corner and itself. */
+    const seenPt=new Set(),ps=L.filter(o=>{const k=K(o.q.x,o.q.y);if(seenPt.has(k))return false;seenPt.add(k);return true})
+      .map(o=>({x:o.q.x,y:o.q.y,ox:o.q.ox,oy:o.q.oy,sx:o.q.x+o.q.ox,sy:o.q.y+o.q.oy,d:dirIdx(o.q.ox,o.q.oy)}));
+    if(ps.length<2){rollback();return[]}
     for(const q of ps){const c=occ.get(key(q.sx,q.sy));if(!c||c.o!==name){rollback();return null}claim(q.sx,q.sy,name,q.d%2?2:1,1)}
     const first=ps[0];own.add(key(first.sx,first.sy));polys.push([[first.x,first.y],[first.sx,first.sy]]);
     const rest=ps.slice(1).sort((a,b)=>(Math.abs(a.sx-first.sx)+Math.abs(a.sy-first.sy))-(Math.abs(b.sx-first.sx)+Math.abs(b.sy-first.sy)));
@@ -748,6 +752,7 @@ function layout(P,opt){opt=opt||{};
   nets.sort((a,b)=>a[1].length-b[1].length);
   const labelNets=[];
   for(const[n,L]of nets){
+    if(L.length>1&&new Set(L.map(o=>K(o.q.x,o.q.y))).size===1)continue;   /* every pin of this net is on one point: connected by touching, no wire / label needed */
     if(L.length===1){labelNets.push([n,L]);continue}
     if(opt.labelOnly||L.length>4||(opt.label&&opt.label.has(n))){labelNets.push([n,L]);continue}
     const polys=route(n,L);if(!polys){labelNets.push([n,L]);continue}log=[];polys.forEach(pts=>M.wires.push({pts,net:n}))}
@@ -1255,7 +1260,8 @@ const rotSel=(d)=>{d=typeof d==='number'?d:45;
   if(transformSel(p=>{setAng(p,pAng(p)+d);snapPartToPins(p)})!==false){if(sel.length)hint('Rotation '+pAng(sel[0])+'\u00B0');needRun()}};
 const rotTo=(a)=>{if(transformSel(p=>{setAng(p,a);snapPartToPins(p)})!==false){hint('Rotation '+(((Math.round(a)%360)+360)%360)+'\u00B0');needRun()}};
 const mirSel=()=>{if(S.tool==='place'){S.gm^=1;drawOver();return}if(transformSel(p=>{if(!NOFLIP[p.t])p.m=p.m?0:1})!==false)needRun()};
-function startDrag(ids,g){const att=attach(ids);selWires().forEach(w=>{if(!att.some(t=>t.w===w))att.push({w,o:w.pts.map(q=>q.slice()),a:{},b:{}})});S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
+/* Drag moves ONLY the selected parts: wires stay where they are (nothing is attached to the pins). Wires that are themselves selected (box select) still move with the selection. */
+function startDrag(ids,g){const att=[];selWires().forEach(w=>{if(!att.some(t=>t.w===w))att.push({w,o:w.pts.map(q=>q.slice()),a:{},b:{}})});S.drag={ids,start:g,orig:S.M.parts.filter(p=>ids.has(p.id)).map(p=>[p.id,p.x,p.y]),att,moved:false,snap:JSON.stringify(S.M)}}
 /* 45 deg parts have pins between grid points, so two such parts can never meet on the integer grid. While a part is dragged or dropped,
    if one of its pins comes within 1.6 grid units of another part's pin (and one of the two is off-grid), the part is shifted by the small
    fractional amount that makes both pins land on exactly the same point -> they are connected. */
@@ -1811,6 +1817,15 @@ TOPICS.push((()=>{
       'A 24 V battery drives a buzzer made for 12 V (400 ohm, 800 Hz). The buzzer sees 24 V (limit 12 V, same as the fan), so it overheats, smokes, burns out, goes silent and stays an open circuit. Switch ON to hear it for a moment, then it burns. Fix: use a 12 V battery or add a series resistor. Plot v(1), v(2).',
       ['* Buzzer burn: 24 V on a 12 V buzzer','V1 1 0 DC 24','VAM1 1 2 DC 0','RBUZ1 2 0 400 f=800','RVM1 2 0 10meg','.op','.dc V1 0 24 1'])
   ]}})());
+/* ---- Example 13 (Wheatstone bridge): the exact netlist from the editor, with the rotation + position of every part in the comment lines above it.
+   Typed / pasted / loaded, it draws the same 45 deg diamond bridge (R1..R4 at 315/45/45/135 deg, V1 at 90 deg, voltmeter RVM1 flipped).
+   it.fixed = no power switch is inserted, so the code stays exactly as written here. ---- */
+{const wb=TOPICS.flatMap(t=>t.items).find(it=>it.title==='Wheatstone bridge');
+if(wb){wb.fixed=1;
+  wb.desc='Unbalanced bridge (R1/R2 ≠ R3/R4), drawn as a 45° diamond. The voltmeter RVM1 (flipped, + on `n4`, − on `n1`) reads v(n4) − v(n1) ≈ −11.4 V with the 120 V supply. Every part keeps the rotation and position written in the comment line above it, so typing or pasting this code gives the same circuit.';
+  wb.net=['.title Wheatstone Bridge','*Author Md. Anisur Rahman','*R1 Rotation is 315\u00B0(position 18,11)','R1 n1 n2 10','*R2 Rotation is 45\u00B0(position 18,15)','R2 n1 n3 20',
+  '*R3 Rotation is 45\u00B0(position 22,11)','R3 n2 n4 30','*R4 Rotation is 135\u00B0(position 22,15)','R4 n4 n3 40','*V1 Rotation is 90\u00B0(position 8,13)','V1 n2 n3 DC 120',
+  '*RVM1 Rotation is 0\u00B0(position 20,2) flip','RVM1 n4 n1 10Meg','.op','.control','run','  plot v(n1) v(n2)','  print v(n1) v(n2)','  * You can update simulation using checkbox','.endc','.end'].join('\n')+'\n'}}
 {let _n=0;TOPICS.forEach(t=>t.items.forEach(it=>{it.n=++_n}))}   /* one continuous 1..N numbering, no gaps */
 /* ---- every example 9-200 with an AC source gets two Digital Multimeters (examples 1-8 already have them):
      VDMMAA1 = DMM on A~ (RMS current, in series with the AC signal source)
@@ -1872,7 +1887,7 @@ TOPICS.forEach(t=>t.items.forEach(it=>{const ls=String(it.net).replace(/^\uFEFF/
 TOPICS.forEach(t=>t.items.forEach(it=>{const ls=ctlInsert(String(it.net).replace(/\s+$/,'').split('\n'),exVec(it));if(ls)it.net=ls.join('\n')+'\n'}));
 /* every example with a capacitor carries .ic (+ uic on .tran); an inductor that needs it carries IC=0 */
 /* every example gets a power switch (RSWM1) in series with its main supply: OFF = simulation stopped, ON = simulation runs */
-if(window.SWX)TOPICS.forEach(t=>t.items.forEach(it=>{it._orig=it.net;it.net=/^555 astable/i.test(it.title)||/^555 Amplitude Modulation \(AM\)/i.test(it.title)?it.net:SWX.addMaster(it.net)}));
+if(window.SWX)TOPICS.forEach(t=>t.items.forEach(it=>{it._orig=it.net;it.net=it.fixed||/^555 astable/i.test(it.title)||/^555 Amplitude Modulation \(AM\)/i.test(it.title)?it.net:SWX.addMaster(it.net)}));
 /* every example starts with its power switch OFF (RSWM... = 1G): the user turns it ON to run the simulation */
 TOPICS.forEach(t=>t.items.forEach(it=>{it.net=String(it.net).split('\n').map(l=>/^\s*RSWM\w*\s/i.test(l)?l.replace(/(\S+)(\s*)$/,(m,v,sp)=>/^1m$/i.test(v)?'1G'+sp:m):l).join('\n')}));
 TOPICS.forEach(t=>t.items.forEach(it=>{it.net=autoIC(it.net)}));
