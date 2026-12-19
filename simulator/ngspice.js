@@ -1852,14 +1852,14 @@ TOPICS.push((()=>{
       ['* Buzzer burn: 24 V on a 12 V buzzer','V1 1 0 DC 24','VAM1 1 2 DC 0','RBUZ1 2 0 400 f=800','RVM1 2 0 10meg','.op','.dc V1 0 24 1'])
   ]}})());
 /* ---- Example 13 (Wheatstone bridge): the exact netlist from the editor, with the rotation + position of every part in the comment lines above it.
-   Typed / pasted / loaded, it draws the same 45 deg diamond bridge (R1..R4 at 315/45/45/135 deg, V1 at 90 deg, DMM RDMMDV1 on V= above the bridge).
+   Typed / pasted / loaded, it draws the same 45 deg diamond bridge (R1..R4 at 315/45/45/135 deg, V1 at 90 deg, voltmeter RVM1 flipped).
    it.fixed = no power switch is inserted, so the code stays exactly as written here. ---- */
 {const wb=TOPICS.flatMap(t=>t.items).find(it=>it.title==='Wheatstone bridge');
 if(wb){wb.fixed=1;
-  wb.desc='Unbalanced bridge (R1/R2 ≠ R3/R4), drawn as a 45° diamond. The DMM RDMMDV1 (dial V=, DC volts) has its red probe on `n4` and its black (COM) probe on `n1`, so it reads v(n4) − v(n1) ≈ −11.43 V with the 120 V supply (the minus sign means `n1` is the higher node). Every part keeps the rotation and position written in the comment line above it, so typing or pasting this code gives the same circuit.';
+  wb.desc='Unbalanced bridge (R1/R2 ≠ R3/R4), drawn as a 45° diamond. The voltmeter RVM1 (flipped, + on `n4`, − on `n1`) reads v(n4) − v(n1) ≈ −11.4 V with the 120 V supply. Every part keeps the rotation and position written in the comment line above it, so typing or pasting this code gives the same circuit.';
   wb.net=['.title Wheatstone Bridge','*Author Md. Anisur Rahman','*R1 Rotation is 315\u00B0(position 18,11)','R1 n1 n2 10','*R2 Rotation is 45\u00B0(position 18,15)','R2 n1 n3 20',
   '*R3 Rotation is 45\u00B0(position 22,11)','R3 n2 n4 30','*R4 Rotation is 135\u00B0(position 22,15)','R4 n4 n3 40','*V1 Rotation is 90\u00B0(position 8,13)','V1 n2 n3 DC 120',
-  '*RDMMDV1 Rotation is 0\u00B0(position 20,-6)','RDMMDV1 n4 n1 10Meg','.op','.control','run','  plot v(n1) v(n2)','  print v(n1) v(n2)','  * You can update simulation using checkbox','.endc','.end'].join('\n')+'\n'}}
+  '*RVM1 Rotation is 0\u00B0(position 20,2) flip','RVM1 n4 n1 10Meg','.op','.control','run','  plot v(n1) v(n2)','  print v(n1) v(n2)','  * You can update simulation using checkbox','.endc','.end'].join('\n')+'\n'}}
 {let _n=0;TOPICS.forEach(t=>t.items.forEach(it=>{it.n=++_n}))}   /* one continuous 1..N numbering, no gaps */
 /* ---- every example 9-200 with an AC source gets two Digital Multimeters (examples 1-8 already have them):
      VDMMAA1 = DMM on A~ (RMS current, in series with the AC signal source)
