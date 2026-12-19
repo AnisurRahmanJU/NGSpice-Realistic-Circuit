@@ -1331,14 +1331,14 @@ svg.addEventListener('pointerdown',e=>{svg.focus();const[wx,wy]=toWorld(e),gx=Ma
   if(w&&!e.shiftKey&&S.selWs.has(w)&&selWires().length+S.sel.size>1){S.selW=null;S.selNet=null;startDrag(new Set(S.sel),[gx,gy]);draw();inspect();return}
   if(w){S.selWs=new Set();S.selW=w;S.sel.clear();S.selNet=w.net||null;probe(w.net);draw();inspect();return}
   /* empty space: mouse = drag a selection box (left -> right: parts fully inside, right -> left: parts touched; Shift adds);
-     touch / pen keep dragging the canvas. Pan with the middle / right button, Alt+drag, the wheel zooms. */
+     touch / pen work the same: drag = selection box, press and hold (~0.45 s) then drag = hand (moves the whole circuit view). Pan with the middle / right button, Alt+drag, the wheel zooms. */
   const keep=e.shiftKey?new Set(S.sel):new Set(),keepW=e.shiftKey?new Set(selWires()):new Set();if(!e.shiftKey){S.sel.clear();S.selWs=new Set()}S.selW=null;S.selNet=null;
-  if(e.pointerType==='mouse'){S.box={x0:wx,y0:wy,x1:wx,y1:wy,keep,keepW,moved:false,sig:'',cx:e.clientX,cy:e.clientY};
+  {const touch=e.pointerType!=='mouse';S.box={x0:wx,y0:wy,x1:wx,y1:wy,keep,keepW,moved:false,sig:'',cx:e.clientX,cy:e.clientY,sx:e.clientX,sy:e.clientY,touch};
     /* press and hold (no move) = hand tool: drag moves the whole view / circuit around */
-    S.box.t=setTimeout(()=>{const b=S.box;if(!b||b.moved)return;S.box=null;pan({clientX:b.cx,clientY:b.cy},true);hint('Hand - drag to move the circuit view')},320)}else pan(e,true);
+    S.box.t=setTimeout(()=>{const b=S.box;if(!b||b.moved)return;S.box=null;pan({clientX:b.cx,clientY:b.cy},true);hint('Hand - drag to move the circuit view')},touch?450:320)}
   draw();inspect()});
 addEventListener('pointermove',e=>{
-  if(S.box){const[wx,wy]=toWorld(e),b=S.box;b.x1=wx;b.y1=wy;b.cx=e.clientX;b.cy=e.clientY;if(Math.abs(wx-b.x0)+Math.abs(wy-b.y0)>5){b.moved=true;clearTimeout(b.t)}
+  if(S.box){const[wx,wy]=toWorld(e),b=S.box;b.x1=wx;b.y1=wy;b.cx=e.clientX;b.cy=e.clientY;if(b.touch?Math.hypot(e.clientX-b.sx,e.clientY-b.sy)>10:Math.abs(wx-b.x0)+Math.abs(wy-b.y0)>5){b.moved=true;clearTimeout(b.t)}
     if(b.moved){boxSel();const sg=[...S.sel].join()+'|'+S.selWs.size;if(sg!==b.sig){b.sig=sg;draw()}drawOver()}return}
   if(S.pan){const r=svg.getBoundingClientRect(),dx=e.clientX-S.pan.x,dy=e.clientY-S.pan.y;if(Math.abs(dx)+Math.abs(dy)>3)S.pan.moved=true;
     if(S.pan.moved){S.vb.x=S.pan.vx-dx*S.vb.w/r.width;S.vb.y=S.pan.vy-dy*S.vb.w/r.width;S.touched=true;setVB()}return}
