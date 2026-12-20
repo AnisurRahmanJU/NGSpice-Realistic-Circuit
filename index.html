@@ -103,7 +103,14 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
 .hero .stat:nth-child(2) .si{color:#6fc0f0;background:rgba(111,192,240,.12);border-color:rgba(111,192,240,.30)}
 .hero .stat b{display:block;font-size:28px;line-height:1.1;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .hero .stat span{display:block;font-size:13px;color:#9fb6cc;margin-top:3px;font-weight:600}
-@media(max-width:480px){.hero .stat{flex-basis:100%}.hero .stat b{font-size:24px}}
+@media(max-width:480px){
+ .hero .stats{flex-wrap:nowrap;gap:10px}
+ .hero .stat{flex:1 1 0;gap:9px;padding:10px 10px}
+ .hero .stat .si{width:36px;height:36px;font-size:16px;border-radius:10px}
+ .hero .stat b{font-size:20px}
+ .hero .stat span{font-size:11.5px;white-space:nowrap}
+}
+@media(max-width:340px){.hero .stat .si{display:none}.hero .stat{justify-content:center;text-align:center}}
 </style>
 <div class="hero"><div class="wrap">
  <div>
