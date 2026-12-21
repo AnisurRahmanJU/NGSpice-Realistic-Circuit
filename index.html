@@ -139,23 +139,26 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
  function dayStep(d){return CIRC_STEPS[Math.floor(rng(d*2654435761+97)()*CIRC_STEPS.length)]}
  function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}}
  function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
- /* shared Google Users total, read from the online counter (the last value is cached so the number shows at once and never drops) */
- function pullUsers(){
+ /* both numbers come from the shared online counter, so every browser shows the same value (cached locally so it shows at once and never drops) */
+ var API='https://abacus.jasoncameron.dev/get/ngspice-realistic-circuit-simulator/';
+ function getKey(k){return fetch(API+k,{cache:'no-store'}).then(function(r){return r.ok?r.json():{value:0}}).then(function(j){return Math.max(0,+j.value||0)}).catch(function(){return null})}
+ function pullStats(){
   if(!window.fetch)return;
-  fetch('https://abacus.jasoncameron.dev/get/ngspice-realistic-circuit-simulator/users',{cache:'no-store'})
-   .then(function(r){return r.ok?r.json():{value:0}}).then(function(j){
-    var v=Math.max(0,+j.value||0),s=load();
-    if(v>(+s.nu||0)){s.nu=v;save(s);update()}
-   }).catch(function(){});
+  Promise.all([getKey('users'),getKey('circuits')]).then(function(v){
+   var s=load(),ch=false;
+   if(v[0]!==null&&v[0]>(+s.nu||0)){s.nu=v[0];ch=true}
+   if(v[1]!==null&&v[1]>(+s.rc||0)){s.rc=v[1];ch=true}
+   if(ch){save(s);update()}
+  });
  }
  function fmt(n){return n.toLocaleString('en-US')}
  var shownU=0,shownC=0;
  function update(){
-  var s=load(),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),
+  var s=load(),now=new Date(),today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),
       days=Math.max(0,Math.round((today-START)/DAY)),
       circBase=CIRC0;
   for(var d=1;d<=days;d++)circBase+=dayStep(d);
-  var users=USERS0+(+s.nu||0),circ=circBase+(+s.ev||0);
+  var users=USERS0+(+s.nu||0),circ=circBase+(+s.rc||0);
   /* never show a smaller number than before */
   users=Math.max(users,shownU);circ=Math.max(circ,shownC);shownU=users;shownC=circ;
   var u=document.getElementById('statUsers'),c=document.getElementById('statCircuits');
