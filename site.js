@@ -53,6 +53,9 @@ function googleReady(){return window.google&&google.accounts&&google.accounts.id
 function handleCredentialResponse(resp){
   var p=parseJwt(resp.credential);if(!p)return;
   setUser({name:p.name,email:p.email,picture:p.picture});
+  /* Google Users counter: +1 only the first time a new account signs in */
+  try{var K="ngspice_stats_v1",st=JSON.parse(localStorage.getItem(K)||"{}"),seen=st.seen||[],id=String(p.sub||p.email||"");
+    if(id&&seen.indexOf(id)<0){seen.push(id);st.seen=seen;st.nu=(+st.nu||0)+1;localStorage.setItem(K,JSON.stringify(st))}}catch(e){}
   updateAuthUI();closeModal();
 }
 function initGoogle(retries){
