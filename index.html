@@ -138,12 +138,12 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
  var lastL=-1,lastC=-1;
  function pull(){
   if(!window.fetch)return;
-  fetch('/api/stats',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  fetch('/api/stats',{cache:'no-store'}).then(function(r){if(!r.ok){var er=new Error('HTTP '+r.status);er.st=r.status;throw er}return r.json()}).then(function(j){
    var l=BASE_LOGIN+(+j.logins||0),c=BASE_CIRCUITS+(+j.circuits||0);
    if(l<lastL)l=lastL;if(c<lastC)c=lastC;lastL=l;lastC=c;
    var u=document.getElementById('statUsers'),e=document.getElementById('statCircuits');
    if(u)u.textContent=fmt(l);if(e)e.textContent=fmt(c);
-  }).catch(function(){});
+  }).catch(function(er){try{console.warn('Counter server not answering ('+(er&&er.message||er)+'). Open /api/stats to see why: 404 = api/stats.js not deployed, 503 = Redis not connected, 500 = Redis keys wrong.')}catch(x){}});
  }
  pull();setInterval(pull,5000);
  window.addEventListener('ngspice-stats-changed',function(){setTimeout(pull,400)});
