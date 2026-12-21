@@ -162,22 +162,18 @@ updateAuthUI();initGoogle(40);
   [].forEach.call(document.querySelectorAll(sel),blank);
 })();
 
-/* ===== Simulated-circuit counter (shared by every page through localStorage; index.html shows it) =====
-   +1 when /simulator opens, when an example is loaded (topic / example list / search) or a new circuit is started,
-   when docs.html opens or an example is opened from it, and when a calculator is clicked in calc.html. */
+/* ===== Simulated-circuit counter (shared by the pages through localStorage; index.html shows it) =====
+   +1 only on the simulator: when /simulator (or /simulator/) opens, when an example (1-200) is loaded
+   (topic / example list / search) or when a new circuit is created. docs.html and calc.html are not counted by themselves.
+   The live demo on index.html is the simulator inside an iframe and is not counted either. */
 (function(){
   var KEY="ngspice_stats_v1";
-  /* the live demo on index.html (and the preview inside calc.html) is the simulator inside an iframe: that must not be counted */
   var framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
-  function bump(n){if(framed)return;try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");s.ev=(+s.ev||0)+(n||1);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+  var sim=!!document.body.getAttribute("data-root");
+  function bump(n){if(framed||!sim)return;try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");s.ev=(+s.ev||0)+(n||1);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   window.ngspiceCount=bump;
-  var page=document.body.getAttribute("data-page")||"",sim=!!document.body.getAttribute("data-root");
-  if(sim||page==="docs")bump();
-  document.addEventListener("click",function(e){
-    var t=e.target;if(!t||!t.closest)return;
-    if(sim){if(t.closest("#bNew"))bump();return}
-    if(page==="calc"&&t.closest(".calculator-card"))bump();
-    if(page==="docs"&&t.closest(".open"))bump();
-  },true);
-  if(sim)document.addEventListener("change",function(e){var i=e.target&&e.target.id;if(i==="topic"||i==="exsel")bump()},true);
+  if(!sim)return;
+  bump();
+  document.addEventListener("click",function(e){var t=e.target;if(t&&t.closest&&t.closest("#bNew"))bump()},true);
+  document.addEventListener("change",function(e){var i=e.target&&e.target.id;if(i==="topic"||i==="exsel")bump()},true);
 })();
