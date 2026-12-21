@@ -24,6 +24,24 @@ document.getElementById("burger").onclick=function(){menu.classList.toggle("open
 menu.addEventListener("click",function(e){if(e.target.tagName==="A")menu.classList.remove("open")});
 
 /* ===== Login logic ===== */
+/* ===== Shared Google Users counter (online, same number in every browser) =====
+   Uses the free Abacus counter API (https://abacus.jasoncameron.dev, no key). Each account gets its own anonymous key
+   (a SHA-256 hash of its Google id, never the email), so one account is counted once everywhere; the first hit of that key adds 1 to "users". */
+var STATS_API="https://abacus.jasoncameron.dev",STATS_NS="ngspice-realistic-circuit-simulator";
+function countNewGoogleUser(p){
+  var id=String(p.sub||p.email||"");if(!id||!window.fetch)return;
+  function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
+  function hit(key){return fetch(STATS_API+"/hit/"+STATS_NS+"/"+key).then(function(r){if(!r.ok)throw 0;return r.json()})}
+  var h=window.crypto&&crypto.subtle?crypto.subtle.digest("SHA-256",new TextEncoder().encode("ngspice|"+id)).then(hex):Promise.resolve(id.replace(/[^a-z0-9]/gi,"").slice(0,40));
+  h.then(function(k){
+    var seenK="ngspice_counted_"+k.slice(0,16);try{if(localStorage.getItem(seenK))return}catch(e){}
+    return hit("acct_"+k.slice(0,32)).then(function(r){
+      try{localStorage.setItem(seenK,"1")}catch(e){}
+      if(+r.value===1)return hit("users").then(function(){try{window.dispatchEvent(new Event("ngspice-users-changed"))}catch(e){}});
+    });
+  }).catch(function(){});
+}
+
 function getUser(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")}catch(e){return null}}
 function setUser(u){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(u))}catch(e){}}
 function clearUser(){try{localStorage.removeItem(STORAGE_KEY)}catch(e){}}
@@ -53,9 +71,8 @@ function googleReady(){return window.google&&google.accounts&&google.accounts.id
 function handleCredentialResponse(resp){
   var p=parseJwt(resp.credential);if(!p)return;
   setUser({name:p.name,email:p.email,picture:p.picture});
-  /* Google Users counter: +1 only the first time a new account signs in */
-  try{var K="ngspice_stats_v1",st=JSON.parse(localStorage.getItem(K)||"{}"),seen=st.seen||[],id=String(p.sub||p.email||"");
-    if(id&&seen.indexOf(id)<0){seen.push(id);st.seen=seen;st.nu=(+st.nu||0)+1;localStorage.setItem(K,JSON.stringify(st))}}catch(e){}
+  /* Google Users counter (shared by ALL browsers through a free online counter): +1 only the first time a new account signs in */
+  countNewGoogleUser(p);
   updateAuthUI();closeModal();
 }
 function initGoogle(retries){
@@ -150,7 +167,9 @@ updateAuthUI();initGoogle(40);
    when docs.html opens or an example is opened from it, and when a calculator is clicked in calc.html. */
 (function(){
   var KEY="ngspice_stats_v1";
-  function bump(n){try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");s.ev=(+s.ev||0)+(n||1);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+  /* the live demo on index.html (and the preview inside calc.html) is the simulator inside an iframe: that must not be counted */
+  var framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+  function bump(n){if(framed)return;try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");s.ev=(+s.ev||0)+(n||1);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   window.ngspiceCount=bump;
   var page=document.body.getAttribute("data-page")||"",sim=!!document.body.getAttribute("data-root");
   if(sim||page==="docs")bump();
