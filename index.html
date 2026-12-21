@@ -130,7 +130,7 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
 </div></div>
 <script>
 /* Google Login / Simulated Circuits: real global numbers, the same in every browser, tab and account.
-   They are counted on the server (api/stats.js): Google Login = every Google sign-in verified by the server (the same account signing in again counts again),
+   They are counted on the server (api/stats.js, Redis or a free online counter): Google Login = every Google sign-in (the same account signing in again counts again),
    Simulated Circuits = /simulator opens, example loads, new circuits and runs (sent by site.js). They start at 106 and 1,003 and the server count is added on top. Nothing is stored in the browser. */
 (function(){
  function fmt(n){return n.toLocaleString('en-US')}
@@ -143,9 +143,9 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
    if(l<lastL)l=lastL;if(c<lastC)c=lastC;lastL=l;lastC=c;
    var u=document.getElementById('statUsers'),e=document.getElementById('statCircuits');
    if(u)u.textContent=fmt(l);if(e)e.textContent=fmt(c);
-  }).catch(function(er){try{console.warn('Counter server not answering ('+(er&&er.message||er)+'). Open /api/stats to see why: 404 = api/stats.js not deployed, 503 = Redis not connected, 500 = Redis keys wrong.')}catch(x){}});
+  }).catch(function(er){try{console.warn('Counter server not answering ('+(er&&er.message||er)+'). Open /api/stats to see why: 404 = api/stats.js not deployed, 502 = the counter storage did not answer.')}catch(x){}});
  }
- pull();setInterval(function(){if(!document.hidden)pull()},10000); /* refresh every 10 s while the tab is visible */
+ pull();setInterval(pull,5000);
  window.addEventListener('ngspice-stats-changed',function(){setTimeout(pull,400)});
  document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
 })();
