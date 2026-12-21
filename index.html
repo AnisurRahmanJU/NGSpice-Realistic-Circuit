@@ -120,8 +120,8 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
   <div class="hbox">
   <div class="btns"><a class="btn p" href="/simulator" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Launch Simulator</a><a class="btn g" href="docs.html"><i class="fa-solid fa-file-lines"></i> Read the Docs</a><a class="btn g" href="manual.html"><i class="fa-solid fa-book-open"></i> User Manual</a></div>
   <div class="stats" id="siteStats" aria-label="Site statistics">
-   <div class="stat"><div class="si"><i class="fa-solid fa-users"></i></div><div><b id="statUsers">106</b><span>Google Users</span></div></div>
-   <div class="stat"><div class="si"><i class="fa-solid fa-microchip"></i></div><div><b id="statCircuits">1,000</b><span>Simulated Circuits</span></div></div>
+   <div class="stat"><div class="si"><i class="fa-solid fa-users"></i></div><div><b id="statUsers">…</b><span>Google Login</span></div></div>
+   <div class="stat"><div class="si"><i class="fa-solid fa-microchip"></i></div><div><b id="statCircuits">…</b><span>Simulated Circuits</span></div></div>
   </div>
   </div>
  </div>
@@ -129,47 +129,24 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
   <iframe id="heroSim" title="Live NGSpice simulator: amplitude modulation" loading="eager"></iframe></div>
 </div></div>
 <script>
-/* Google Users / Simulated Circuits counters (no server needed; the numbers never go down).
-   Google Users: 106 + the shared online counter ("users"), which site.js raises by 1 the first time a new Google account logs in, so every browser shows the same number.
-   Simulated Circuits: starts at 1000, grows by 5, 7 or 9 a day, and +1 every time /simulator opens, an example (1-200) is loaded
-   or a new circuit is created (counted by site.js). */
+/* Google Login / Simulated Circuits: real global numbers, the same in every browser, tab and account.
+   They are counted on the server (api/stats.js): Google Login = every Google sign-in (the same account signing in again counts again),
+   Simulated Circuits = /simulator opens, example loads, new circuits and runs (sent by site.js). Nothing is stored or faked in the browser. */
 (function(){
- var START=Date.UTC(2026,11,20),DAY=86400000,USERS0=106,CIRC0=1000,CIRC_STEPS=[5,7,9],KEY='ngspice_stats_v1';
- function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
- function dayStep(d){return CIRC_STEPS[Math.floor(rng(d*2654435761+97)()*CIRC_STEPS.length)]}
- function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}}
- function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
- /* both numbers come from the shared online counter, so every browser shows the same value (cached locally so it shows at once and never drops) */
- var API='https://abacus.jasoncameron.dev/get/ngspice-realistic-circuit-simulator/';
- function getKey(k){return fetch(API+k,{cache:'no-store'}).then(function(r){return r.ok?r.json():{value:0}}).then(function(j){return Math.max(0,+j.value||0)}).catch(function(){return null})}
- function pullStats(){
-  if(!window.fetch)return;
-  Promise.all([getKey('users'),getKey('circuits')]).then(function(v){
-   var s=load(),ch=false;
-   if(v[0]!==null&&v[0]>(+s.nu||0)){s.nu=v[0];ch=true}
-   if(v[1]!==null&&v[1]>(+s.rc||0)){s.rc=v[1];ch=true}
-   if(ch){save(s);update()}
-  });
- }
  function fmt(n){return n.toLocaleString('en-US')}
- var shownU=0,shownC=0;
- function update(){
-  var s=load(),now=new Date(),today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),
-      days=Math.max(0,Math.round((today-START)/DAY)),
-      circBase=CIRC0;
-  for(var d=1;d<=days;d++)circBase+=dayStep(d);
-  var users=USERS0+(+s.nu||0),circ=circBase+(+s.rc||0);
-  /* never show a smaller number than before */
-  users=Math.max(users,shownU);circ=Math.max(circ,shownC);shownU=users;shownC=circ;
-  var u=document.getElementById('statUsers'),c=document.getElementById('statCircuits');
-  if(u)u.textContent=fmt(users);
-  if(c)c.textContent=fmt(circ);
+ var lastL=-1,lastC=-1;
+ function pull(){
+  if(!window.fetch)return;
+  fetch('/api/stats',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+   var l=+j.logins||0,c=+j.circuits||0;
+   if(l<lastL)l=lastL;if(c<lastC)c=lastC;lastL=l;lastC=c;
+   var u=document.getElementById('statUsers'),e=document.getElementById('statCircuits');
+   if(u)u.textContent=fmt(l);if(e)e.textContent=fmt(c);
+  }).catch(function(){});
  }
- update();
- /* simulator / docs / calculator tabs write the circuit counter: show it live */
- window.addEventListener('storage',function(e){if(e.key===KEY)update()});
- document.addEventListener('visibilitychange',update);
- setInterval(update,5000);
+ pull();setInterval(pull,5000);
+ window.addEventListener('ngspice-stats-changed',function(){setTimeout(pull,400)});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
 })();
 </script>
 
