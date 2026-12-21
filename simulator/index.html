@@ -718,6 +718,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function handleCredentialResponse(response) {
     var payload = parseJwt(response.credential);
     if (!payload) return;
+    fetch("/api/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "login", credential: response.credential }) }).catch(function () {});
     setUser({
       name: payload.name,
       email: payload.email,
@@ -1056,6 +1057,16 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.addEventListener('mousedown',function(ev){if(!ev.target.closest('.exsearch'))close()});
   input.addEventListener('search',function(){if(!input.value)close()});
+})();
+</script>
+<script>
+/* Count Run clicks on /simulator pages only; embedded copies (home, docs, calculator) are ignored. */
+(function () {
+  if (window.self !== window.top || !/^\/simulator(\/|$)/.test(location.pathname)) return;
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#bRun, #bRunSim")) return;
+    fetch("/api/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"type":"run"}', keepalive: true }).catch(function () {});
+  });
 })();
 </script>
 </body>
