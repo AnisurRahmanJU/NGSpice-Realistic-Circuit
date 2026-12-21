@@ -28,16 +28,24 @@ menu.addEventListener("click",function(e){if(e.target.tagName==="A")menu.classLi
    Uses the free Abacus counter API (https://abacus.jasoncameron.dev, no key). Each account gets its own anonymous key
    (a SHA-256 hash of its Google id, never the email), so one account is counted once everywhere; the first hit of that key adds 1 to "users". */
 var STATS_API="https://abacus.jasoncameron.dev",STATS_NS="ngspice-realistic-circuit-simulator";
+/* one hit on a shared counter; if the key does not exist yet, create it and hit again */
+function ngspiceHit(key){
+  var u=STATS_API+"/hit/"+STATS_NS+"/"+key;
+  return fetch(u,{keepalive:true}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){
+    return fetch(STATS_API+"/create/"+STATS_NS+"/"+key+"?initializer=0").catch(function(){}).then(function(){
+      return fetch(u,{keepalive:true}).then(function(r){if(!r.ok)throw 0;return r.json()})});
+  });
+}
+window.ngspiceHit=ngspiceHit;
 function countNewGoogleUser(p){
-  var id=String(p.sub||p.email||"");if(!id||!window.fetch)return;
+  var id=String(p&&(p.email||p.sub)||"").toLowerCase();if(!id||!window.fetch)return;
   function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
-  function hit(key){return fetch(STATS_API+"/hit/"+STATS_NS+"/"+key).then(function(r){if(!r.ok)throw 0;return r.json()})}
   var h=window.crypto&&crypto.subtle?crypto.subtle.digest("SHA-256",new TextEncoder().encode("ngspice|"+id)).then(hex):Promise.resolve(id.replace(/[^a-z0-9]/gi,"").slice(0,40));
   h.then(function(k){
     var seenK="ngspice_counted_"+k.slice(0,16);try{if(localStorage.getItem(seenK))return}catch(e){}
-    return hit("acct_"+k.slice(0,32)).then(function(r){
+    return ngspiceHit("acct_"+k.slice(0,32)).then(function(r){
       try{localStorage.setItem(seenK,"1")}catch(e){}
-      if(+r.value===1)return hit("users").then(function(){try{window.dispatchEvent(new Event("ngspice-users-changed"))}catch(e){}});
+      if(+r.value===1)return ngspiceHit("users").then(function(){try{window.dispatchEvent(new Event("ngspice-users-changed"))}catch(e){}});
     });
   }).catch(function(){});
 }
@@ -67,6 +75,7 @@ function updateAuthUI(){
   /* lets a page (the simulator) react to login / logout */
   try{window.dispatchEvent(new CustomEvent("ngspice-auth",{detail:{user:u}}))}catch(e){}
 }
+function registerStored(){var u=getUser();if(u)countNewGoogleUser(u)}
 function googleReady(){return window.google&&google.accounts&&google.accounts.id}
 function handleCredentialResponse(resp){
   var p=parseJwt(resp.credential);if(!p)return;
@@ -110,7 +119,7 @@ overlay.addEventListener("click",function(e){if(e.target===overlay)closeModal()}
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeModal()});
 window.addEventListener("storage",function(e){if(e.key===STORAGE_KEY)updateAuthUI()});
 
-updateAuthUI();initGoogle(40);
+updateAuthUI();registerStored();initGoogle(40);
 })();
 /* clean links: loads link.js from the same folder (no index.html, no .html where the host allows) */
 (function(){var s=document.createElement("script");s.src="link.js";document.head.appendChild(s)})();
@@ -162,7 +171,7 @@ updateAuthUI();initGoogle(40);
   [].forEach.call(document.querySelectorAll(sel),blank);
 })();
 
-/* ===== Simulated-circuit counter (shared by the pages through localStorage; index.html shows it) =====
+/* ===== Simulated-circuit counter (shared by ALL browsers through the online counter; index.html shows it) =====
    +1 only on the simulator: when /simulator (or /simulator/) opens, when an example (1-200) is loaded
    (topic / example list / search) or when a new circuit is created. docs.html and calc.html are not counted by themselves.
    The live demo on index.html is the simulator inside an iframe and is not counted either. */
@@ -170,7 +179,7 @@ updateAuthUI();initGoogle(40);
   var KEY="ngspice_stats_v1";
   var framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
   var sim=!!document.body.getAttribute("data-root");
-  function bump(n){if(framed||!sim)return;try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");s.ev=(+s.ev||0)+(n||1);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+  function bump(n){if(framed||!sim)return;try{if(window.ngspiceHit)window.ngspiceHit("circuits").catch(function(){})}catch(e){}}
   window.ngspiceCount=bump;
   if(!sim)return;
   bump();
