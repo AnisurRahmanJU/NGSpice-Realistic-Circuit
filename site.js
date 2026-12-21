@@ -24,17 +24,6 @@ document.getElementById("burger").onclick=function(){menu.classList.toggle("open
 menu.addEventListener("click",function(e){if(e.target.tagName==="A")menu.classList.remove("open")});
 
 /* ===== Login logic ===== */
-/* ===== Global counters (same real number in every browser, tab and account) =====
-   Counted on the server by /api/stats (see api/stats.js): "logins" = every Google sign-in, "circuits" = simulator activity. */
-function ngspiceEvent(kind,retry){
-  try{if(!window.fetch)return;
-    fetch("/api/stats",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:kind}),keepalive:true})
-      .then(function(r){if(!r.ok)throw 0;try{window.dispatchEvent(new Event("ngspice-stats-changed"))}catch(e){}})
-      .catch(function(){if(!retry)setTimeout(function(){ngspiceEvent(kind,1)},3000)});   /* one retry if the server did not answer */
-  }catch(e){}
-}
-window.ngspiceEvent=ngspiceEvent;
-
 function getUser(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")}catch(e){return null}}
 function setUser(u){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(u))}catch(e){}}
 function clearUser(){try{localStorage.removeItem(STORAGE_KEY)}catch(e){}}
@@ -63,9 +52,8 @@ function updateAuthUI(){
 function googleReady(){return window.google&&google.accounts&&google.accounts.id}
 function handleCredentialResponse(resp){
   var p=parseJwt(resp.credential);if(!p)return;
+  fetch("/api/stats",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"login",credential:resp.credential})}).catch(function(){});
   setUser({name:p.name,email:p.email,picture:p.picture});
-  /* Google Login counter: +1 on every sign-in (the same account signing in again counts again) */
-  ngspiceEvent("login");
   updateAuthUI();closeModal();
 }
 function initGoogle(retries){
@@ -153,17 +141,4 @@ updateAuthUI();initGoogle(40);
   var sim=!!document.body.getAttribute("data-root");
   var sel="footer.site a"+(sim?",header.site nav.links a,header.site a.brand":"");
   [].forEach.call(document.querySelectorAll(sel),blank);
-})();
-
-/* ===== Simulated-circuit counter (global, counted on the server; index.html shows it) =====
-   +1 on the simulator only: when /simulator (or /simulator/) opens, when an example (1-200) is loaded
-   (topic / example list / search), when a new circuit is created and when a circuit is run (Run, Run simulation, Run netlist).
-   The live demo on index.html is the simulator inside an iframe and is not counted. */
-(function(){
-  var framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
-  if(framed||!document.body.getAttribute("data-root"))return;
-  function bump(){window.ngspiceEvent("circuits")}
-  bump();
-  document.addEventListener("click",function(e){var t=e.target;if(t&&t.closest&&t.closest("#bNew,#bRun,#bRunSim,#bRunNet"))bump()},true);
-  document.addEventListener("change",function(e){var i=e.target&&e.target.id;if(i==="topic"||i==="exsel")bump()},true);
 })();
