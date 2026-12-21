@@ -131,8 +131,8 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
 <script>
 /* Google Users / Simulated Circuits counters (no server needed; the numbers never go down).
    Google Users: 106 + the shared online counter ("users"), which site.js raises by 1 the first time a new Google account logs in, so every browser shows the same number.
-   Simulated Circuits: starts at 1000, grows by 5, 7 or 9 a day, and +1 every time /simulator opens, an example (1-200) is loaded,
-   a new circuit is created, docs.html opens / opens an example, or a calculator is clicked in calc.html (counted by site.js). */
+   Simulated Circuits: starts at 1000, grows by 5, 7 or 9 a day, and +1 every time /simulator opens, an example (1-200) is loaded
+   or a new circuit is created (counted by site.js). */
 (function(){
  var START=Date.UTC(2026,11,20),DAY=86400000,USERS0=106,CIRC0=1000,CIRC_STEPS=[5,7,9],KEY='ngspice_stats_v1';
  function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
