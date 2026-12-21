@@ -130,7 +130,7 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
 </div></div>
 <script>
 /* Google Users / Simulated Circuits counters (no server needed; the numbers never go down).
-   Google Users: starts at 106 and goes up by 1 each time a new Google account logs in (counted by site.js).
+   Google Users: 106 + the shared online counter ("users"), which site.js raises by 1 the first time a new Google account logs in, so every browser shows the same number.
    Simulated Circuits: starts at 1000, grows by 5, 7 or 9 a day, and +1 every time /simulator opens, an example (1-200) is loaded,
    a new circuit is created, docs.html opens / opens an example, or a calculator is clicked in calc.html (counted by site.js). */
 (function(){
@@ -139,6 +139,15 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
  function dayStep(d){return CIRC_STEPS[Math.floor(rng(d*2654435761+97)()*CIRC_STEPS.length)]}
  function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}}
  function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+ /* shared Google Users total, read from the online counter (the last value is cached so the number shows at once and never drops) */
+ function pullUsers(){
+  if(!window.fetch)return;
+  fetch('https://abacus.jasoncameron.dev/get/ngspice-realistic-circuit-simulator/users',{cache:'no-store'})
+   .then(function(r){return r.ok?r.json():{value:0}}).then(function(j){
+    var v=Math.max(0,+j.value||0),s=load();
+    if(v>(+s.nu||0)){s.nu=v;save(s);update()}
+   }).catch(function(){});
+ }
  function fmt(n){return n.toLocaleString('en-US')}
  var shownU=0,shownC=0;
  function update(){
