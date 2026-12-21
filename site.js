@@ -26,10 +26,13 @@ menu.addEventListener("click",function(e){if(e.target.tagName==="A")menu.classLi
 /* ===== Login logic ===== */
 /* ===== Global counters (same real number in every browser, tab and account) =====
    Counted on the server by /api/stats (see api/stats.js): "logins" = every Google sign-in, "circuits" = simulator activity. */
-function ngspiceEvent(kind){
-  try{if(!window.fetch)return;
-    fetch("/api/stats",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:kind}),keepalive:true})
-      .then(function(){try{window.dispatchEvent(new Event("ngspice-stats-changed"))}catch(e){}}).catch(function(){});
+function isLocal(){
+  return !/^https?:$/.test(location.protocol)||/^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(location.hostname);
+}
+function ngspiceEvent(kind,credential){
+  try{if(!window.fetch||isLocal())return; /* online visits only: local testing is never counted */
+    fetch("/api/stats",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:kind,credential:credential}),keepalive:true})
+      .then(function(r){if(!r.ok){console.warn("Counter: /api/stats answered HTTP "+r.status);return}try{window.dispatchEvent(new Event("ngspice-stats-changed"))}catch(e){}}).catch(function(){});
   }catch(e){}
 }
 window.ngspiceEvent=ngspiceEvent;
@@ -64,7 +67,7 @@ function handleCredentialResponse(resp){
   var p=parseJwt(resp.credential);if(!p)return;
   setUser({name:p.name,email:p.email,picture:p.picture});
   /* Google Login counter: +1 on every sign-in (the same account signing in again counts again) */
-  ngspiceEvent("login");
+  ngspiceEvent("login",resp.credential); /* the server verifies the token with Google before counting */
   updateAuthUI();closeModal();
 }
 function initGoogle(retries){
@@ -155,14 +158,14 @@ updateAuthUI();initGoogle(40);
 })();
 
 /* ===== Simulated-circuit counter (global, counted on the server; index.html shows it) =====
-   +1 on the simulator only: when /simulator (or /simulator/) opens, when an example (1-200) is loaded
-   (topic / example list / search), when a new circuit is created and when a circuit is run (Run, Run simulation, Run netlist).
+   +1 on the simulator only: when /simulator (also /simulator/, /simulator/index.html, ?topic=..&ex=..) opens,
+   when the user picks a topic / example, creates a new circuit or clicks Run. Clicks made by scripts are not counted.
    The live demo on index.html is the simulator inside an iframe and is not counted. */
 (function(){
   var framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
-  if(framed||!document.body.getAttribute("data-root"))return;
+  if(framed||(document.body.getAttribute("data-page")||"")!=="simulator")return;
   function bump(){window.ngspiceEvent("circuits")}
   bump();
-  document.addEventListener("click",function(e){var t=e.target;if(t&&t.closest&&t.closest("#bNew,#bRun,#bRunSim,#bRunNet"))bump()},true);
-  document.addEventListener("change",function(e){var i=e.target&&e.target.id;if(i==="topic"||i==="exsel")bump()},true);
+  document.addEventListener("click",function(e){var t=e.target;if(e.isTrusted&&t&&t.closest&&t.closest("#bNew,#bRun,#bRunSim,#bRunNet"))bump()},true);
+  document.addEventListener("change",function(e){var i=e.target&&e.target.id;if(e.isTrusted&&(i==="topic"||i==="exsel"))bump()},true);
 })();
