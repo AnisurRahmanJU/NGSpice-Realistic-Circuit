@@ -52,7 +52,6 @@ function updateAuthUI(){
 function googleReady(){return window.google&&google.accounts&&google.accounts.id}
 function handleCredentialResponse(resp){
   var p=parseJwt(resp.credential);if(!p)return;
-  fetch("/api/stats",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"login",credential:resp.credential})}).catch(function(){});
   setUser({name:p.name,email:p.email,picture:p.picture});
   updateAuthUI();closeModal();
 }
