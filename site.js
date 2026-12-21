@@ -141,3 +141,21 @@ updateAuthUI();initGoogle(40);
   var sel="footer.site a"+(sim?",header.site nav.links a,header.site a.brand":"");
   [].forEach.call(document.querySelectorAll(sel),blank);
 })();
+
+/* ===== Simulated-circuit counter (shared by every page through localStorage; index.html shows it) =====
+   +1 when /simulator opens, when an example is loaded (topic / example list / search) or a new circuit is started,
+   when docs.html opens or an example is opened from it, and when a calculator is clicked in calc.html. */
+(function(){
+  var KEY="ngspice_stats_v1";
+  function bump(n){try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");s.ev=(+s.ev||0)+(n||1);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+  window.ngspiceCount=bump;
+  var page=document.body.getAttribute("data-page")||"",sim=!!document.body.getAttribute("data-root");
+  if(sim||page==="docs")bump();
+  document.addEventListener("click",function(e){
+    var t=e.target;if(!t||!t.closest)return;
+    if(sim){if(t.closest("#bNew"))bump();return}
+    if(page==="calc"&&t.closest(".calculator-card"))bump();
+    if(page==="docs"&&t.closest(".open"))bump();
+  },true);
+  if(sim)document.addEventListener("change",function(e){var i=e.target&&e.target.id;if(i==="topic"||i==="exsel")bump()},true);
+})();
