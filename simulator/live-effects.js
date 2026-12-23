@@ -585,13 +585,32 @@
   /* ---------- AWG wires: over the rating = hot (glow + smoke), 2x the rating or a short circuit = fire, then burnt out ---------- */
   const wHeat = new Map(), wBurnAt = new Map(), wFx = new Map();
   let ampX = null, ampW = null, amps = new Map();
+  /* curling smoke for a burned-out wire: wavy ribbons, narrow and dark at the break, wide and faint at the top; (0, 0) = the break */
+  function smokePlume() {
+    const ribbon = (H, lean, wide, amp, ph) => {
+      const L = [], R = [];
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16, x = lean * t * t + amp * Math.sin(t * 9 - ph) * Math.min(1, t * 1.8), y = -H * t;
+        const h = (1 + wide * Math.sin(Math.PI * Math.min(1, t * 0.82 + 0.04))) / 2;
+        L.push((x - h).toFixed(1) + ' ' + y.toFixed(1)); R.unshift((x + h).toFixed(1) + ' ' + y.toFixed(1));
+      }
+      return 'M' + L.concat(R).join('L') + 'Z';
+    };
+    const one = (H, lean, wide, amp, ph, col, op, dur) => {
+      const f = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => ribbon(H, lean, wide, amp, ph + k * Math.PI / 4));
+      const id = 'fxSmoke' + col.slice(1);
+      return '<linearGradient id="' + id + '" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="' + col + '" stop-opacity=".95"/><stop offset=".55" stop-color="' + col + '" stop-opacity=".6"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient>' +
+        '<path d="' + f[0] + '" fill="url(#' + id + ')" opacity="' + op + '"><animate attributeName="d" values="' + f.join(';') + '" dur="' + dur + 's" repeatCount="indefinite"/></path>';
+    };
+    return '<g pointer-events="none">' + one(105, 16, 24, 9, 0, '#9a9a9a', 0.55, 3.6) + one(92, -12, 15, 8, 2.1, '#6e6e6e', 0.7, 2.9) + one(68, 5, 9, 6, 4.0, '#454545', 0.8, 2.3) + '</g>';
+  }
   function wireFx(w, lv) {
     let e = wFx.get(w);
     const g = lv ? layerFx() : null;
     if (!g) { if (e) { e.g.remove(); wFx.delete(w); } return; }
     /* Realistic view: the glow grows or shrinks with the wire, keeping the same margin as on an ideal wire */
     const extra = window.RC && window.RC.on && window.wireWidth ? window.wireWidth(w.awg) - window.wireWidth() : 0;
-    const sig = lv + JSON.stringify(w.pts) + extra;
+    const sig = lv + JSON.stringify(w.pts) + extra + (window.RC && window.RC.on ? 'r' : '');
     if (!e) { e = { g: document.createElementNS(NS, 'g'), sig: '' }; g.appendChild(e.g); wFx.set(w, e); }
     if (e.sig === sig) return;
     e.sig = sig;
@@ -614,6 +633,11 @@
       const n = Math.max(2, Math.min(14, Math.round(len / 26)));
       for (let i = 0; i < n; i++) s += put((i + 0.5) / n, flame(0, 0.55 + 0.3 * Math.sin(i * 2.1 + 1) ** 2, i * 0.11) + (i % 3 === 0 ? puff(4, i * 0.3, '#444', 5) + spark(i * 1.3, i * 0.1) : ''));
     } else s = put(0.3, puff(-3, 0, '#555', 4)) + put(0.7, puff(3, 1.2, '#666', 4));   /* smouldering */
+    /* realistic view: a burned-out wire smokes from its break */
+    if (lv === 4 && window.RC && window.RC.on && window.wireBreakPoint) {
+      const m = window.wireBreakPoint(w.pts, U10);
+      s = '<g transform="translate(' + m.x.toFixed(1) + ' ' + m.y.toFixed(1) + ')">' + smokePlume() + '</g>';
+    }
     e.g.innerHTML = s;
   }
   function wireStep(dt, now, on, x) {
