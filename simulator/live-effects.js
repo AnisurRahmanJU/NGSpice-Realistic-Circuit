@@ -589,12 +589,14 @@
     let e = wFx.get(w);
     const g = lv ? layerFx() : null;
     if (!g) { if (e) { e.g.remove(); wFx.delete(w); } return; }
-    const sig = lv + JSON.stringify(w.pts);
+    /* Realistic view: the glow grows or shrinks with the wire, keeping the same margin as on an ideal wire */
+    const extra = window.RC && window.RC.on && window.wireWidth ? window.wireWidth(w.awg) - window.wireWidth() : 0;
+    const sig = lv + JSON.stringify(w.pts) + extra;
     if (!e) { e = { g: document.createElementNS(NS, 'g'), sig: '' }; g.appendChild(e.g); wFx.set(w, e); }
     if (e.sig === sig) return;
     e.sig = sig;
     const P = w.pts.map((q) => [q[0] * U10, q[1] * U10]), d = 'M' + P.map((q) => q.join(' ')).join('L');
-    const line = (c, wd, o, cl) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + wd + '" stroke-opacity="' + o + '" stroke-linecap="round" stroke-linejoin="round"' + (cl ? ' class="' + cl + '"' : '') + '/>';
+    const line = (c, wd, o, cl) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (wd + extra).toFixed(2) + '" stroke-opacity="' + o + '" stroke-linecap="round" stroke-linejoin="round"' + (cl ? ' class="' + cl + '"' : '') + '/>';
     const at = (t) => {   /* point at fraction t of the wire length */
       const L = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
       let s = t * L.reduce((a, b) => a + b, 0), i = 0;
