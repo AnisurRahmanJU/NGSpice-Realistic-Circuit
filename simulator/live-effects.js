@@ -512,6 +512,20 @@
     } catch (e) { /* keep defaults */ }
     pol = P; wDirty = false; return P;
   }
+  /* colour for the preview of a wire started at grid point (x, y): red on a source + net, else green (same rule as finished wires) */
+  window.wireStartColour = function (x, y) {
+    try {
+      const X = extract(S.M), col = polarity().col;
+      let net = null;
+      S.M.parts.some((p) => partPins(p).some((q) => q.x === x && q.y === y && (net = X.pin[p.id + '.' + q.name]) != null));
+      if (net == null) {   /* started on an existing wire: horizontal, vertical or 45 degree segment */
+        const s = X.segs.find((g) => (x - g.a[0]) * (g.b[1] - g.a[1]) === (y - g.a[1]) * (g.b[0] - g.a[0]) &&
+          x >= Math.min(g.a[0], g.b[0]) && x <= Math.max(g.a[0], g.b[0]) && y >= Math.min(g.a[1], g.b[1]) && y <= Math.max(g.a[1], g.b[1]));
+        if (s) net = s.net;
+      }
+      return col && net != null && col.get(String(net).toLowerCase()) === 'p' ? RED : GRN;
+    } catch (e) { return GRN; }
+  };
   function wireColour(i, orig) {
     const w = wObj[i], n = wNet[i];
     if (w && w.ch) return SOOT;

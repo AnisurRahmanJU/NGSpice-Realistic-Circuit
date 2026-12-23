@@ -835,11 +835,11 @@ function drawScene(M,o){o=o||{};let s='';const rw=!!(window.RC&&RC.on&&window.wi
   const pinPts=[];M.parts.forEach(p=>partPins(p).forEach(q=>{inc(q.x,q.y);pinPts.push([p,q])}));
   const interior=(x,y)=>X.segs.some(g=>{const[x1,y1]=g.a,[x2,y2]=g.b;if(x1===x2)return x===x1&&y>Math.min(y1,y2)&&y<Math.max(y1,y2);if(y1===y2)return y===y1&&x>Math.min(x1,x2)&&x<Math.max(x1,x2);return false});
   /* net highlight */
-  M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w||!!(o.selWs&&o.selWs.has(w)),nt=o.selNet&&w.net&&w.net===o.selNet,sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
-    const insC=(window.WIRE_INSULATION&&window.WIRE_INSULATION[w.ins])?window.WIRE_INSULATION[w.ins][1]:null;const stroke=hi?'var(--accent)':sh?'#ee2b2b':nt?'var(--accent)':(insC||'#0d8a66');
-    s+=`<path d="M${w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="${stroke}" stroke-width="${hi?3.2:sh?3:nt?2.8:2.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"${rw?' stroke-opacity="0"':''}/>`});
-  if(rw)M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w||!!(o.selWs&&o.selWs.has(w)),nt=o.selNet&&w.net&&w.net===o.selNet,sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
-    s+=window.wireRealisticSVG(w,{U,halo:hi||nt?'var(--accent)':sh?'#ee2b2b':'',bare:(x,y)=>pinPts.some(([,q])=>q.x===x&&q.y===y)||(ends.get(K(x,y))||0)<=1})});
+  M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w||!!(o.selWs&&o.selWs.has(w)),sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
+    const insC=(window.WIRE_INSULATION&&window.WIRE_INSULATION[w.ins])?window.WIRE_INSULATION[w.ins][1]:null;const stroke=sh?'#ee2b2b':(insC||'#0d8a66');
+    s+=`<path d="M${w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="${stroke}" stroke-width="${hi?3.2:sh?3:2.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"${rw?' stroke-opacity="0"':''}/>`});
+  if(rw)M.wires.forEach(w=>{if(!w.pts||w.pts.length<2)return;const hi=o.selW===w||!!(o.selWs&&o.selWs.has(w)),sh=!hi&&o.short&&w.net!=null&&o.short.has(String(w.net).toLowerCase());
+    s+=window.wireRealisticSVG(w,{U,halo:sh?'#ee2b2b':'',bare:(x,y)=>pinPts.some(([,q])=>q.x===x&&q.y===y)||(ends.get(K(x,y))||0)<=1})});
   ends.forEach((n,k)=>{const[x,y]=k.split(',').map(Number);const pins=pinPts.filter(([,q])=>q.x===x&&q.y===y).length,wc=n-pins,it=interior(x,y);
     if(n>=3&&(wc>0||pins>1)||(it&&n>=1))s+=`<circle cx="${x*U}" cy="${y*U}" r="3.4" fill="var(--wire)"/>`});
   if(o.pins!==false)pinPts.forEach(([p,q])=>{const k=K(q.x,q.y),n=ends.get(k),pins=pinPts.filter(([,z])=>z.x===q.x&&z.y===q.y).length;
@@ -1115,14 +1115,28 @@ function toWorld(e){const r=svg.getBoundingClientRect(),v=S.vb;return[v.x+(e.cli
 function showShort(sc){try{const st=document.querySelector('.canvas-wrap .status');if(!st)return;let el=document.getElementById('sShort');
     if(!el){el=document.createElement('span');el.id='sShort';el.style.cssText='color:#ee2b2b;font-weight:700;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';const h=document.getElementById('sHint');h&&h.parentNode===st?h.after(el):st.insertBefore(el,st.firstChild)}
     el.textContent=sc.nets.size?'⚠ Short circuit: '+sc.names.join(', ')+' (red wires)':'';el.title=sc.nets.size?shortMsg(sc):''}catch(_){}}
-function draw(){const SC=shortCircuit(S.P);scene.innerHTML=drawScene(S.M,{sel:S.sel,selW:S.selW,selWs:S.selWs,selNet:S.selNet,short:SC.nets});placeFlipTags();drawOver();showShort(SC);
+/* Selected wire: a soft blue light around it, in its own layer UNDER the scene, so the wire keeps its colour and live
+   colouring (wire i = scene child i) is untouched. Each layer has a zoom-scaled and a fixed-pixel stroke: visible at any zoom. */
+function drawSel(){let g=document.getElementById('selg');
+  if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='selg';g.setAttribute('pointer-events','none');scene.parentNode.insertBefore(g,scene)}
+  const d=S.M.wires.filter(w=>w.pts&&w.pts.length>1&&(S.selW===w||S.selWs.has(w))).map(w=>'M'+w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')).join('');
+  const glow=(wu,px,o)=>`<path d="${d}" fill="none" stroke="#1ea7ff" stroke-opacity="${o}" stroke-width="${wu}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#1ea7ff" stroke-opacity="${o}" stroke-width="${px}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  g.innerHTML=d?glow(24,22,.07)+glow(19,17,.11)+glow(14,13,.17)+glow(10,9,.3):''}
+function draw(){const SC=shortCircuit(S.P);scene.innerHTML=drawScene(S.M,{sel:S.sel,selW:S.selW,selWs:S.selWs,selNet:S.selNet,short:SC.nets});placeFlipTags();drawSel();drawOver();showShort(SC);
   $('#sCount').textContent=`${S.M.parts.filter(p=>p.t!=='GND'&&p.t!=='LBL').length} parts · ${S.M.wires.length} wires`}
 const lr=(a,b,hf)=>a[0]===b[0]||a[1]===b[1]?[b]:hf?[[b[0],a[1]],b]:[[a[0],b[1]],b];
 function wirePath(){const w=S.wire,last=w.pts[w.pts.length-1],cur=[S.mouse.gx,S.mouse.gy];
   const hf=w.pts.length===1&&w.dir!=null?w.dir:Math.abs(cur[0]-last[0])>=Math.abs(cur[1]-last[1]);return[...w.pts,...lr(last,cur,hf)]}
 function drawOver(){let s='';
   if(S.tool==='place'&&S.armed&&S.mouse.in)s+=`<g opacity=".6" pointer-events="none">${drawPart({id:'g',t:S.armed,n:'',v:S.armV!=null?S.armV:(SYMS[S.armed].def||''),x:S.mouse.gx,y:S.mouse.gy,r:S.gr,q:S.gq,m:S.gm})}</g>`;
-  if(S.wire){const p=wirePath();s+=`<path d="M${p.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 3" stroke-linecap="round"/><circle cx="${S.mouse.gx*U}" cy="${S.mouse.gy*U}" r="4" fill="var(--accent)"/>`}
+  if(S.wire){const p=wirePath();
+    /* red when started from a positive (+) point, green otherwise (both views) */
+    const c=window.wireStartColour?wireStartColour(...S.wire.pts[0]):'#2e9e46';
+    /* Realistic view: preview with the same jumper wire as a finished one. Schematic view: dashed line. */
+    if(window.RC&&RC.on&&window.wireRealisticSVG){
+      s+=window.wireRealisticSVG({pts:p.filter((q,i)=>!i||q[0]!==p[i-1][0]||q[1]!==p[i-1][1])},{U}).replaceAll('#2e9e46',c).replaceAll('#14582e',window.wireShade(c,.5))}
+    else s+=`<path d="M${p.map(q=>q[0]*U+' '+q[1]*U).join('L')}" fill="none" stroke="${c}" stroke-width="2.2" stroke-dasharray="6 3" stroke-linecap="round"/>`;
+    s+=`<circle cx="${S.mouse.gx*U}" cy="${S.mouse.gy*U}" r="4" fill="${c}"/>`}
   if(S.box&&S.box.moved){const b=S.box,x=Math.min(b.x0,b.x1),y=Math.min(b.y0,b.y1);s+=`<rect x="${x}" y="${y}" width="${Math.abs(b.x1-b.x0)}" height="${Math.abs(b.y1-b.y0)}" fill="var(--accent)" fill-opacity=".10" stroke="var(--accent)" stroke-width="1.3" ${b.x1<b.x0?'stroke-dasharray="6 4"':''} pointer-events="none"/>`}
   over.innerHTML=s}
 function hint(t){$('#sHint').textContent=t}
