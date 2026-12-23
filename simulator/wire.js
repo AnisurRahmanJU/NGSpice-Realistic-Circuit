@@ -75,6 +75,7 @@
     const lo = Math.sqrt(AREA_MM2[30]), hi = Math.sqrt(AREA_MM2[10]);
     return Math.round((2 + 8 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
   };
+  global.wireWidth = widthFor;   /* used by the overheat glow (live-effects.js) */
   /* o = { U, halo: css colour of a selection / net / short-circuit halo or '' } */
   global.wireRealisticSVG = function (wire, o) {
     if (!wire || !Array.isArray(wire.pts) || wire.pts.length < 2) return '';
