@@ -615,23 +615,20 @@ function extract(M){
   M.wires.forEach(w=>{w.pts.forEach(q=>{const k=K(q[0],q[1]);add(k);pts.add(k)});for(let i=0;i+1<w.pts.length;i++)segs.push({a:w.pts[i],b:w.pts[i+1],w})});
   const wireRes=[];
   if(M.wireMm>0)window.WIRE_MM_PER_GRID=M.wireMm;   /* wire length scale of this circuit (mm per grid unit) */
-  /* Keep auto-routed example wires and legacy wires ideal so their original
-     component-to-component nets remain connected. A wire becomes physical
-     only after an AWG is explicitly assigned (manual wires are created with AWG 20).
-     This preserves all bundled examples while allowing selected wires to be
-     measured by the DMM using the same Ω/m table as wire.js. */
+  /* Every wire is AWG 22 unless another gauge is chosen (awg 0 = ideal), using the Ω/m table in wire.js.
+     Each physical segment becomes an RWIRE resistor. */
   const P=[...pts].map(k=>{const[x,y]=k.split(',').map(Number);return[x,y,k]});
   segs.forEach(s=>{const[x1,y1]=s.a,[x2,y2]=s.b,h=y1===y2,v=x1===x2;if(!h&&!v)return;const xa=Math.min(x1,x2),xb=Math.max(x1,x2),ya=Math.min(y1,y2),yb=Math.max(y1,y2);
     const on=P.filter(([x,y])=>x>=xa&&x<=xb&&y>=ya&&y<=yb&&(h?y===y1:x===x1));
     on.sort((a,b)=>(a[0]-x1)*(x2-x1)+(a[1]-y1)*(y2-y1)-((b[0]-x1)*(x2-x1)+(b[1]-y1)*(y2-y1)));
     if(s.w.fb){   /* burnt-out wire: (almost) open circuit */
       for(let i=0;i+1<on.length;i++)wireRes.push({a:on[i][2],b:on[i+1][2],ohm:1e9});
-    }else if(!(s.w.awg>=10)){
+    }else if(!(window.wireAwg(s.w,M)>=10)){
       on.forEach(([, ,k])=>uni(k,K(x1,y1)));
     }else{
-      const raw=Number(s.w.awg),awg=(raw>=10&&raw<=30)?raw:(window.WIRE_DEFAULT_AWG||20),perM=window.WIRE_OHM_PER_M&&window.WIRE_OHM_PER_M[awg];
+      const raw=window.wireAwg(s.w,M),awg=(raw>=10&&raw<=30)?raw:(window.WIRE_DEFAULT_AWG||20),perM=window.WIRE_OHM_PER_M&&window.WIRE_OHM_PER_M[awg];
       if(perM>0)for(let i=0;i+1<on.length;i++){const a=on[i],b=on[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])*(window.WIRE_MM_PER_GRID||10)/1000;
-        if(len>0)wireRes.push({a:a[2],b:b[2],ohm:perM*len});}
+        if(len>0)wireRes.push({a:a[2],b:b[2],ohm:perM*len,w:s.w});}
     }
   });
   const G=new Map(),g=r=>{if(!G.has(r))G.set(r,{hint:'',lbl:'',gnd:false});return G.get(r)};
@@ -649,7 +646,7 @@ function extract(M){
   roots.forEach(r=>{if(name.has(r))return;const o=g(r);if(o.hint&&!used.has(o.hint)){name.set(r,o.hint);used.add(o.hint)}});
   roots.forEach(r=>{if(name.has(r))return;let n;do n='n'+(++ai);while(used.has(n));name.set(r,n);used.add(n)});
   const pin={};pins.forEach(([p,q,k])=>{pin[p.id+'.'+q.name]=name.get(find(k))});
-  const resistors=wireRes.map((r,i)=>({name:'RWIRE'+(i+1),a:name.get(find(r.a)),b:name.get(find(r.b)),ohm:r.ohm}));
+  const resistors=wireRes.map((r,i)=>({name:'RWIRE'+(i+1),a:name.get(find(r.a)),b:name.get(find(r.b)),ohm:r.ohm,w:r.w}));
   return{pin,resistors,segs:segs.map(s=>({a:s.a,b:s.b,w:s.w,net:name.get(find(K(s.a[0],s.a[1])))})),net:k=>name.get(find(k))}}
 function genNetlist(M){
   const X=extract(M),L=['.title '+(String(M.title||'').replace(/\s+/g,' ').trim()||'Circuit')],N=M.notes||[],nt=k=>N.filter(n=>n.at===k).map(n=>n.t);L.push(...nt('head'));
@@ -696,7 +693,7 @@ function layout(P,opt){opt=opt||{};
   byL.forEach((L,l)=>{if(!L)return;const want=p=>{const n=[...adj.get(p)].filter(q=>lvl.get(q)<l&&row.has(q));return n.length?n.reduce((s,q)=>s+row.get(q),0)/n.length:1e9};
     const ord=L.map((p,i)=>[p,want(p),i]).sort((a,b)=>(a[1]-b[1])||(a[2]-b[2]));let prev=-1,prevP=null;ord.forEach(([p,w])=>{const gap=prevP&&(tallH(prevP)+tallH(p)+4>17)?2:1;let r=w>1e8?prev+gap:Math.max(Math.round(w),prev+gap);row.set(p,r);prev=r;prevP=p})});
   const avgL=(n,p)=>{const L=(netPins.get(n)||[]).filter(([q])=>q!==p);return L.length?L.reduce((s,[q])=>s+lvl.get(q),0)/L.length:lvl.get(p)};
-  parts.forEach(p=>{p.x=7+lvl.get(p)*24;p.y=8+row.get(p)*17;const S=SYMS[p.t];
+  parts.forEach(p=>{p.x=7+lvl.get(p)*Math.round(24*(opt.k||1));p.y=8+row.get(p)*Math.round(17*(opt.k||1));const S=SYMS[p.t];
     if(S.fmt==='two'){const a=p.pn['1']==='0',b=p.pn['2']==='0';if(b&&!a)p.r=1;else if(a&&!b)p.r=3;else if(avgL(p.pn['1'],p)>avgL(p.pn['2'],p))p.r=2;if(p.r%2)p.y+=3}
     const fx=opt.fixed&&opt.fixed[String(p.n).toLowerCase()];
     if(fx){const a=((Math.round(fx.a)%360)+360)%360;p.r=Math.floor(a/90);p.q=a%90?1:0;p.m=fx.m?1:0;if(fx.x!=null&&fx.y!=null){p.x=fx.x;p.y=fx.y}}});
@@ -712,6 +709,7 @@ function layout(P,opt){opt=opt||{};
   const pinList=[];parts.forEach(p=>{const pp=partPins(p);pp.forEach(q=>{const n=p.pn[q.name];pinList.push({p,q,n});claim(q.x,q.y,n==='0'&&opt.multiGnd?'#':n,0,2)})});
   pinList.forEach(o=>{if((o.n!=='0'||!opt.multiGnd)&&!occ.has(key(o.q.x+o.q.ox,o.q.y+o.q.oy)))claim(o.q.x+o.q.ox,o.q.y+o.q.oy,o.n,o.q.ox?1:2,1)});
   const out=[];let gi=0;const nextId=()=>'g'+(gi++);
+  const pinAt=new Set(pinList.map(o=>key(o.q.x,o.q.y)));
   const addGnd=(q)=>{const gx=q.x+q.ox,gy=q.y+q.oy;out.push({id:nextId(),t:'GND',n:'',v:'',x:gx,y:gy,r:dirIdx(-q.ox,-q.oy)===0?0:[0,0,2,0][0],m:0});
     const g=out[out.length-1];g.r=(q.oy===1?0:q.ox===-1?1:q.oy===-1?2:3);
     for(let i=0;i<=3;i++)claim(q.x+q.ox*(i+1),q.y+q.oy*(i+1),'#',3,2);M.wires.push({pts:[[q.x,q.y],[gx,gy]],net:'0'})};
@@ -735,7 +733,9 @@ function layout(P,opt){opt=opt||{};
     const seenPt=new Set(),ps=L.filter(o=>{const k=K(o.q.x,o.q.y);if(seenPt.has(k))return false;seenPt.add(k);return true})
       .map(o=>({o,x:o.q.x,y:o.q.y,ox:o.q.ox,oy:o.q.oy,sx:o.q.x+o.q.ox,sy:o.q.y+o.q.oy,d:dirIdx(o.q.ox,o.q.oy)}));
     if(ps.length<2){rollback();return[]}
-    for(const q of ps){const c=occ.get(key(q.sx,q.sy));if(!c||c.o!==name){if(partial){q.skip=1;failed.push(q.o);continue}rollback();return null}claim(q.sx,q.sy,name,q.d%2?2:1,1)}
+    for(const q of ps){const c=occ.get(key(q.sx,q.sy));
+      if(opt.through&&c&&c.o==='#'&&!pinAt.has(key(q.sx,q.sy))){claim(q.sx,q.sy,name,q.d%2?2:1,1);continue}
+      if(!c||c.o!==name){if(partial){q.skip=1;failed.push(q.o);continue}rollback();return null}claim(q.sx,q.sy,name,q.d%2?2:1,1)}
     if(partial)for(let i=ps.length-1;i>=0;i--)if(ps[i].skip)ps.splice(i,1);
     if(!ps.length){rollback();return null}
     const first=ps[0];own.add(key(first.sx,first.sy));polys.push([[first.x,first.y],[first.sx,first.sy]]);
@@ -748,7 +748,8 @@ function layout(P,opt){opt=opt||{};
         if(n!==s0&&own.has(key(n.x,n.y))){goal=n;break}
         for(let nd=0;nd<4;nd++){if(nd===(n.d+2)%4)continue;const[dx,dy]=DIRS[nd],x=n.x+dx,y=n.y+dy;if(x<bx0||x>bx1||y<by0||y>by1)continue;
           const o=occ.get(key(x,y)),am=nd%2?2:1;let cost=1+(nd!==n.d?2:0),nx=x,ny=y,via=null;
-          if(o){if(o.o==='#')continue;
+          if(o&&o.o==='#'&&opt.through&&!pinAt.has(key(x,y)))cost+=40;
+          else if(o){if(o.o==='#')continue;
             if(o.o===name){if(o.s===2)continue}
             else{if(o.s||o.m!==3-am)continue;nx=x+dx;ny=y+dy;if(nx<bx0||nx>bx1||ny<by0||ny>by1)continue;const o2=occ.get(key(nx,ny));if(o2&&!(o2.o===name&&!o2.s))continue;cost+=6;via=[x,y]}}
           const g=n.g+cost,k=sk(nx,ny,nd);if(dist.has(k)&&dist.get(k)<=g)continue;dist.set(k,g);H.push(g,{x:nx,y:ny,d:nd,g,prev:n,via})}}
@@ -763,12 +764,13 @@ function layout(P,opt){opt=opt||{};
       own.add(key(q.sx,q.sy))}
     polys.failed=failed;return polys};
   const nets=[...byNet.entries()].filter(([n,L])=>n!=='0');
-  nets.sort((a,b)=>a[1].length-b[1].length);
+  const early=n=>opt.first&&opt.first.has(n)?0:1;   /* nets that could not be wired last time go first */
+  nets.sort((a,b)=>(early(a[0])-early(b[0]))||(a[1].length-b[1].length));
   const labelNets=[];
   for(const[n,L]of nets){
     if(L.length>1&&new Set(L.map(o=>K(o.q.x,o.q.y))).size===1)continue;   /* every pin of this net is on one point: connected by touching, no wire / label needed */
-    if(L.length===1){labelNets.push([n,L]);continue}
-    if(opt.labelOnly||L.length>4||(opt.label&&opt.label.has(n))){labelNets.push([n,L]);continue}
+    if(L.length===1){if(opt.labelOnly)labelNets.push([n,L]);else{const q=L[0].q;M.wires.push({pts:[[q.x,q.y],[q.x+q.ox,q.y+q.oy]],net:n})}continue}
+    if(opt.labelOnly||(opt.label&&opt.label.has(n))){labelNets.push([n,L]);continue}
     const polys=route(n,L);if(!polys){labelNets.push([n,L]);continue}log=[];polys.forEach(pts=>M.wires.push({pts,net:n}))}
   if(gndPin){const uniq=new Set(gndL.map(o=>K(o.q.x,o.q.y))).size;
     const place=o=>{const q=o.q,gx=q.x+q.ox,gy=q.y+q.oy;out.push({id:nextId(),t:'GND',n:'',v:'',x:gx,y:gy,r:(q.oy===1?0:q.ox===-1?1:q.oy===-1?2:3),m:0})};
@@ -782,9 +784,9 @@ function layout(P,opt){opt=opt||{};
         else{if(polys)rollback();snap.forEach(([kk,pv])=>pv?occ.set(kk,pv):occ.delete(kk))}}
       if(!done)gndL.forEach(o=>addGnd(o.q))}}   /* cannot be wired at all: one GND per pin, as before */
   labelNets.forEach(([n,L])=>L.forEach(o=>addLbl(o.q,n)));
-  M.parts=parts.concat(out);
+  M.parts=parts.concat(out);M.unrouted=labelNets.map(x=>x[0]);
   return M}
-function checkLayout(M){const X=extract(M),f=new Map(),r=new Map(),off=new Set();
+function checkLayout(M){const X=extract(Object.assign({},M,{wires:M.wires.map(w=>Object.assign({},w,{awg:0}))})),f=new Map(),r=new Map(),off=new Set();
   M.parts.forEach(p=>{if(!p.pn)return;Object.entries(p.pn).forEach(([pin,exp])=>{const got=X.pin[p.id+'.'+pin];
     if(!f.has(exp))f.set(exp,new Set());f.get(exp).add(got);if(!r.has(got))r.set(got,new Set());r.get(got).add(exp)})});
   f.forEach((st,e)=>{if(st.size>1)off.add(e)});r.forEach(st=>{if(st.size>1)st.forEach(e=>off.add(e))});
@@ -798,8 +800,22 @@ function rotLine(M,s){const m=ROT_RE.exec(s);if(!m)return false;
   (M.rot||(M.rot={}))[m[1].toLowerCase()]={a:+m[2],x:m[3]!=null?+m[3]:null,y:m[4]!=null?+m[4]:null,m:/flip/i.test(m[5]||'')?1:0};return true}
 function rotCmt(p){const a=((Math.round(pAng(p))%360)+360)%360;return`*${p.n} Rotation is ${a}\u00B0(position ${p.x},${p.y})${p.m?' flip':''}`}
 const rotSig=P=>P.rot?'#'+Object.keys(P.rot).sort().map(k=>{const r=P.rot[k];return k+':'+r.a+','+r.x+','+r.y+','+r.m}).join(';'):'';
-function buildFromNetlist(P){const lab=new Set();let M;
+function stripWireR(P){
+  const isW=e=>/^RWIRE\d+$/i.test(e.n);if(!P.els.some(isW))return P;
+  const par=new Map(),find=a=>{while(par.has(a))a=par.get(a);return a},auto=a=>/^n\d+$/i.test(a);
+  P.els.filter(isW).forEach(e=>{if(num(e.val||e.tail)>=1e6)return;   /* burnt wire = open */
+    let a=find(e.nodes[0]),b=find(e.nodes[1]);if(a===b)return;
+    if(b==='0'||(a!=='0'&&auto(a)&&!auto(b)))[a,b]=[b,a];par.set(b,a)});
+  const els=P.els.filter(e=>!isW(e)).map(e=>Object.assign({},e,{nodes:e.nodes&&e.nodes.map(find),pins:e.pins&&e.pins.map(find)}));
+  return Object.assign(Object.create(Object.getPrototypeOf(P)),P,{els,wireNode:find})}
+function buildFromNetlist(P){P=stripWireR(P);const lab=new Set();let M;
   let multi=false;
+  /* wires only: retry with the difficult nets routed first and with more room between the parts, before any net label is used */
+  {const first=new Set(),t0=Date.now();
+    for(const [k,through] of [[1,0],[1,0],[1.4,0],[1.5,1],[1.5,1],[2,1],[2,1],[3,1]]){
+      const W=layout(P,{fixed:P.rot,k,first,through}),off=checkLayout(W),miss=W.unrouted.concat(off.filter(n=>n!=='*'));
+      if(!off.length&&!W.unrouted.length){delete W.unrouted;W.parts.forEach(p=>delete p.pn);return W}
+      miss.forEach(n=>first.add(n));if(Date.now()-t0>4000)break}}
   for(let i=0;i<10;i++){M=layout(P,{label:lab,fixed:P.rot,multiGnd:multi});const off=checkLayout(M);if(!off.length)break;if(off.includes('*')){M=null;if(!multi){multi=true;continue}break}off.forEach(n=>lab.add(n));M=null}
   if(!M){M=layout(P,{labelOnly:true,fixed:P.rot,multiGnd:true});M.fallback=true}
   M.parts.forEach(p=>delete p.pn);return M}
@@ -1179,7 +1195,8 @@ function autoIC(text){
   const subC=[];{let d=0;ls.forEach((l,i)=>{const t=l.trim();if(/^\.subckt\b/i.test(t)){d++;return}if(/^\.ends\b/i.test(t)){d=Math.max(0,d-1);return}
     if(d>0&&/^c\S*\s/i.test(t)&&!/\bic\s*=/i.test(t))subC.push(i)})}
   if(!caps.length&&!inds.length&&!subC.length)return text;
-  const have=new Set();P.dirs.forEach(d=>{if(/^\.ic\b/i.test(d)){const re=/v\(\s*([^)\s]+)\s*\)/gi;let q;while((q=re.exec(d)))have.add(gnd(q[1]))}});
+  const nd=stripWireR(P).wireNode||(x=>x);
+  const have=new Set();P.dirs.forEach(d=>{if(/^\.ic\b/i.test(d)){const re=/v\(\s*([^)\s]+)\s*\)/gi;let q;while((q=re.exec(d)))have.add(gnd(nd(q[1])))}});
   const addTail=(li,v)=>{const m=/^(.*?)(\s*[;$].*)?$/.exec(ls[li]);ls[li]=m[1].replace(/\s+$/,'')+' IC='+v+(m[2]||'');return true};
   const setIC=(e,v)=>addTail(e.line+e.span-1,v);
   /* DC operating point: bias values for active circuits, and the inductors that carry a DC current */
@@ -1189,10 +1206,10 @@ function autoIC(text){
     fmt=v=>Math.abs(v)<1e-6?'0':String(+v.toPrecision(4));
   const add=[],seen=new Set();let edited=false;
   caps.forEach(e=>{
-    const a=gnd(e.nodes[0]),b=gnd(e.nodes[1]),iv=icOf(e);if(a==='0'&&b==='0')return;
-    const dv=active&&X?fmt(vOf(a)-vOf(b)):'0';
+    const a=gnd(nd(e.nodes[0])),b=gnd(nd(e.nodes[1])),iv=icOf(e);if(a==='0'&&b==='0')return;
+    const dv=active&&X?fmt(vOf(gnd(e.nodes[0]))-vOf(gnd(e.nodes[1]))):'0';
     if(a!=='0'&&b!=='0'){if(iv==null)edited=setIC(e,dv);return}
-    const raw=b==='0'?e.nodes[0]:e.nodes[1],n=gnd(raw);if(have.has(n)||seen.has(n))return;seen.add(n);
+    const raw=nd(b==='0'?e.nodes[0]:e.nodes[1]),n=gnd(raw);if(have.has(n)||seen.has(n))return;seen.add(n);
     let v=iv!=null?iv:dv;if(iv!=null&&a==='0'&&v!=='0')v=v[0]==='-'?v.slice(1):'-'+v;   /* + side is the 2nd node: v(n) = -IC */
     add.push(`v(${raw})=${v}`)});
   subC.forEach(i=>{edited=addTail(i,'0')});
@@ -1808,7 +1825,7 @@ TOPICS.push((()=>{
       ['* Dual +/-15 V supply, centre-tapped transformer',MAINS,SW,'XT1 ac 0 s1 0 s2 XFMR_CT_10TO1','D1 s1 pos 1N4007','D2 s2 pos 1N4007','D3 neg s1 1N4007','D4 neg s2 1N4007','C1 pos 0 1000u IC=0','C2 0 neg 1000u IC=0','RL1 pos 0 150','RL2 0 neg 150',DM,'.tran 0.1m 200m uic']),
     E(7,'Regulated 5 V supply: transformer + bridge + zener pass transistor',
       'Transformer, bridge and 1000 uF capacitor give about 14 V of rippling DC (v(raw)). A 5.6 V zener fixes the base of the pass transistor Q1, whose emitter follows at one Vbe lower: a steady 4.9 V output (v(reg)) that hardly moves with the ripple. Plot v(raw), v(z), v(reg).',
-      ['* Regulated 5 V supply',MAINS,SW,'XT1 ac 0 s1 s2 XFMR_20TO1','D1 s1 raw 1N4007','D2 s2 raw 1N4007','D3 0 s1 1N4007','D4 0 s2 1N4007','C1 raw 0 1000u IC=0','R1 raw z 330','DZ1 0 z BZX5V6','Q1 raw z reg 2N2222','RL1 reg 0 100','C2 reg 0 100u IC=0',DM,ZM,QM,'.tran 0.1m 200m uic']),
+      ['* Regulated 5 V supply','* Wire gauge: AWG 16',MAINS,SW,'XT1 ac 0 s1 s2 XFMR_20TO1','D1 s1 raw 1N4007','D2 s2 raw 1N4007','D3 0 s1 1N4007','D4 0 s2 1N4007','C1 raw 0 1000u IC=0','R1 raw z 330','DZ1 0 z BZX5V6','Q1 raw z reg 2N2222','RL1 reg 0 100','C2 reg 0 100u IC=0',DM,ZM,QM,'.tran 0.1m 200m uic']),
     E(8,'Microphone input transformer (1:2): low-Z mic to high-Z preamp',
       'A 200 ohm microphone (20 mV peak, 1 kHz) feeds a 1:2 transformer in front of a 10 kohm preamp input. The transformer doubles the voltage (+6 dB, noise-free passive gain) and presents the preamp load to the mic as 10k / 4 = 2.5 kohm, a better match than connecting the mic directly. Plot v(mic), v(ac), v(pre).',
       ['* Microphone input transformer 1:2','VMIC vsw 0 SIN(0 20m 1k)','RSWM1 vsw mic 1m','RMIC1 mic ac 200','XT1 ac 0 pre 0 XFMR_1TO2','RIN1 pre 0 10k','.tran 20u 5m uic'])
@@ -1847,9 +1864,9 @@ TOPICS.push((()=>{
       ['* Capacitor burn: 60 V on a 50 V capacitor','V1 1 0 DC 60','VAM1 1 2 DC 0','R1 2 a 100','C1 a 0 100u IC=0','RVM1 a 0 10meg','.tran 0.1m 60m uic']),
     E('Inductor Burn or Short Circuit',
       'A 12 V DC battery drives a 10 mH inductor through only 1 ohm. At DC an inductor has no reactance, so it is a plain wire: the current climbs toward 12 A, far above the 1 A limit, and the inductor burns out (open circuit). Fix: add a larger series resistor, or use an AC source whose reactance is high.',
-      ['* Inductor burn: DC through an inductor','V1 1 0 DC 12','VAM1 1 2 DC 0','R1 2 a 1','L1 a 0 10m IC=0','.tran 0.1m 60m uic']),
+      ['* Inductor burn: DC through an inductor','* Wire gauge: AWG 14','V1 1 0 DC 12','VAM1 1 2 DC 0','R1 2 a 1','L1 a 0 10m IC=0','.tran 0.1m 60m uic']),
     E('DC Source Short Circuit',
-      'A 12 V battery is connected across a 0.1 ohm resistor, which is almost a dead short. The battery has to deliver 120 A (limit 20 A), so the source overheats, burns and the simulation cannot continue. Fix: use a normal load (bulb, resistor) such as 24 ohm.',
+      'A 12 V battery is connected across a 0.1 ohm resistor, which is almost a dead short. The battery has to deliver 120 A (limit 20 A), so the AWG 22 wires (rated 5.6 A) burn out, the source overheats and the simulation cannot continue. Fix: use a normal load (bulb, resistor) such as 24 ohm.',
       ['* DC source short circuit: 12 V across 0.1 ohm','V1 1 0 DC 12','VAM1 1 2 DC 0','R1 2 0 0.1','.op','.dc V1 0 12 0.5']),
     E('Bulb Burn Circuit',
       'A 24 V battery is put across a bulb made for 12 V. The bulb sees 24 V (limit 12 V) and 1 A (limit 200 mA), glows far too bright, heats up, burns out and stays dark. Fix: use a 12 V battery or add a series resistor.',
@@ -1873,7 +1890,7 @@ TOPICS.push((()=>{
 {const wb=TOPICS.flatMap(t=>t.items).find(it=>it.title==='Wheatstone bridge');
 if(wb){wb.fixed=1;
   wb.desc='Unbalanced bridge (R1/R2 ≠ R3/R4), drawn as a 45° diamond. The voltmeter RVM1 (flipped, + on `n4`, − on `n1`) reads v(n4) − v(n1) ≈ −11.4 V with the 120 V supply. Every part keeps the rotation and position written in the comment line above it, so typing or pasting this code gives the same circuit.';
-  wb.net=['.title Wheatstone Bridge','*Author Md. Anisur Rahman','*R1 Rotation is 315\u00B0(position 18,11)','R1 n1 n2 10','*R2 Rotation is 45\u00B0(position 18,15)','R2 n1 n3 20',
+  wb.net=['.title Wheatstone Bridge','*Author Md. Anisur Rahman','* Wire gauge: AWG 18','*R1 Rotation is 315\u00B0(position 18,11)','R1 n1 n2 10','*R2 Rotation is 45\u00B0(position 18,15)','R2 n1 n3 20',
   '*R3 Rotation is 45\u00B0(position 22,11)','R3 n2 n4 30','*R4 Rotation is 135\u00B0(position 22,15)','R4 n4 n3 40','*V1 Rotation is 90\u00B0(position 8,13)','V1 n2 n3 DC 120',
   '*RVM1 Rotation is 0\u00B0(position 20,2) flip','RVM1 n4 n1 10Meg','.op','.control','run','  plot v(n1) v(n2)','  print v(n1) v(n2)','  * You can update simulation using checkbox','.endc','.end'].join('\n')+'\n'}}
 {let _n=0;TOPICS.forEach(t=>t.items.forEach(it=>{it.n=++_n}))}   /* one continuous 1..N numbering, no gaps */

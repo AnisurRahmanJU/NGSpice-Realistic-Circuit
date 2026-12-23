@@ -65,7 +65,7 @@
           'RBULB1 lamp 0 24 Vmax=12 Pmax=7', QM, DM[0], '.tran 3m 3 uic']),
       E(6, 'Automotive headlight relay (30 mA switch, 10 A lamps)',
         'The dash switch SW1 carries only the coil current (ammeter VAM2, about 30 mA). The relay contacts carry the two 60 W headlamps (ammeter VAM1, about 10 A) straight from the battery, so thin wires and a small switch are enough.',
-        ['* Automotive headlight relay', 'V1 vsw 0 DC 12', 'RSWM1 vsw bat 1m', 'RSW1 bat sw 1m', 'VAM2 sw ctl DC 0', 'D1 0 ctl 1N4148', 'XK1 ctl 0 com lamps nc RELAY_12V', 'VAM1 bat com DC 0',
+        ['* Automotive headlight relay', '* Wire gauge: AWG 14', 'V1 vsw 0 DC 12', 'RSWM1 vsw bat 1m', 'RSW1 bat sw 1m', 'VAM2 sw ctl DC 0', 'D1 0 ctl 1N4148', 'XK1 ctl 0 com lamps nc RELAY_12V', 'VAM1 bat com DC 0',
           'RBULB1 lamps 0 2.4 Vmax=12 Pmax=70', 'RBULB2 lamps 0 2.4 Vmax=12 Pmax=70', DM[0], '.tran 0.5m 40m uic']),
       E(7, 'Relay switching a 230 V AC lamp from a 12 V DC control',
         'A small 12 V DC circuit (SW1 + coil) controls a 230 V / 50 Hz lamp through the relay contacts. The contacts only see the AC load; the control side stays low voltage and safe. Click SW1 to switch the lamp.',

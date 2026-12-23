@@ -395,7 +395,7 @@
     if (p.t === 'V' && d.t === 'V') {
       const i = Math.abs(x[d.k] || 0);
       /* thick gauge wires carry more than 20 A: let the wire rating decide before the source gives up */
-      const sl = Math.max(LIM.shortI, ...S.M.wires.map((w) => 2 * ((window.WIRE_MAX_A || {})[w.awg] || 0)));
+      const sl = Math.max(LIM.shortI, ...S.M.wires.map((w) => 2 * ((window.WIRE_MAX_A || {})[window.wireAwg(w)] || 0)));
       return i >= sl ? { r: i / sl, m: 'Short circuit: the source has to deliver ' + fm(i, 'A') } : null;
     }
     return null;
@@ -462,7 +462,7 @@
   /* ---------- wires: + red, - green, short circuit = fire (never red) ---------- */
   const RED = '#e53935', GRN = '#2e9e46', HOT = '#ff9f1c', SOOT = '#2e2a27';
   /* Auto colour must not depend on the gauge: read polarity as if every intact wire were an ideal connection */
-  const idealM = () => Object.assign({}, S.M, { wires: S.M.wires.map((w) => Object.assign({}, w, { awg: undefined })) });
+  const idealM = () => Object.assign({}, S.M, { wires: S.M.wires.map((w) => Object.assign({}, w, { awg: 0 })) });
   let wCol = [], wDirty = true, wObs = null, wNet = [], wObj = [], pol = null, polR = null, polK = '', shortNets = new Set(), shortNm = [], shortW = new Set();
   function polarity() {
     const key = RS ? 'o' : 'x';
@@ -644,7 +644,7 @@
   }
   function wireStep(dt, now, on, x) {
     const msgs = [], burnNow = [], wires = S.M.wires;
-    if (on && x && window.WIRE_AMPS && wires.some((w) => w.awg != null)) {
+    if (on && x && window.WIRE_AMPS && wires.some((w) => window.wireAwg(w) >= 10)) {
       const sig = JSON.stringify(wires.map((w) => [w.pts, w.awg, w.fb]));
       if (x !== ampX || sig !== ampW) { ampX = x; ampW = sig; amps = window.WIRE_AMPS(RS, x, window.FXSEL); }
     } else { amps = new Map(); ampX = null; }
@@ -655,12 +655,12 @@
         msgs.push('🔥 Wire burned out: ' + (w.why || ''));
         return;
       }
-      const lim = (window.WIRE_MAX_A || {})[w.awg], i = amps.get(w) || 0, short = shortW.has(w);
+      const lim = (window.WIRE_MAX_A || {})[window.wireAwg(w)], i = amps.get(w) || 0, short = shortW.has(w);
       const fire = short || (lim && i >= 2 * lim), hot = lim && i > lim;
       let h = wHeat.get(w) || 0;
       h = fire ? h + dt / 0.15 : Math.max(0, h - dt * 2);
       if (h > 0) wHeat.set(w, h); else wHeat.delete(w);
-      const gauge = w.awg != null ? 'AWG ' + w.awg : 'wire';
+      const gauge = window.wireAwg(w) >= 10 ? 'AWG ' + window.wireAwg(w) : 'wire';
       if (h >= 1) burnNow.push([w, short ? 'Short circuit through the ' + gauge : (i >= LIM.shortI && i >= 5 * lim ? 'Short circuit: ' : 'Overload: ') + gauge + ' carried ' + fm(i, 'A') + ' (limit ' + lim + ' A)']);
       else if (hot) msgs.push('⚠ ' + gauge + ' wire is overheating: ' + fm(i, 'A') + ' (limit ' + lim + ' A)');
       wireFx(w, fire ? 3 : hot ? 1 : 0);
@@ -675,7 +675,7 @@
       try {
         /* look at the loop as it was just before burning: the wires that burned now still count as joined */
         const just = burnNow.map((q) => q[0]);
-        const I = extract(Object.assign({}, S.M, { wires: S.M.wires.filter((w) => !w.fb || just.includes(w)).map((w) => Object.assign({}, w, { awg: undefined, fb: undefined })) }));
+        const I = extract(Object.assign({}, S.M, { wires: S.M.wires.filter((w) => !w.fb || just.includes(w)).map((w) => Object.assign({}, w, { awg: 0, fb: undefined })) }));
         S.M.parts.forEach((p) => {
           if (p.t !== 'V' || p.bn) return;
           const a = I.pin[p.id + '.1'], b = I.pin[p.id + '.2'];

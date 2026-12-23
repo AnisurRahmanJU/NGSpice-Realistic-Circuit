@@ -16,7 +16,7 @@
     22:0.05296,23:0.06679,24:0.08422,25:0.10620,26:0.13390,27:0.16890,
     28:0.21290,29:0.26850,30:0.33860
   };
-  const DEFAULT_AWG = 20;
+  const DEFAULT_AWG = 22;
   /* current (A) above which a wire of this gauge overheats; at 2x this current it catches fire (live-effects.js) */
   const MAX_A = {
     10:22.6,11:20.2,12:18.0,13:16.0,14:14.2,15:12.7,16:11.4,
@@ -34,18 +34,24 @@
     for (let i=0;i+1<wire.pts.length;i++) mm += Math.hypot(wire.pts[i+1][0]-wire.pts[i][0], wire.pts[i+1][1]-wire.pts[i][1]) * global.WIRE_MM_PER_GRID;
     return mm / 1000;
   };
-  /* Resistance used for on-wire readings. A wire with no gauge chosen (awg undefined) reads as AWG 22;
-     awg 0 = ideal. Only an explicitly chosen gauge is written into the netlist. */
-  global.WIRE_READ_AWG = 22;
-  global.wireReadResistance = function (wire) {
-    if (wire && wire.awg == null) return OHM_PER_M[global.WIRE_READ_AWG] * global.wireLengthM(wire);
-    return global.wireResistance(wire);
+  /* Gauge a wire really has: none chosen (awg undefined) = AWG 22, awg 0 = ideal. The netlist, the
+     on-wire readings, the overload limits and the electron flow all use this one rule. */
+  global.wireAwg = function (wire, model) {
+    return !wire || wire.awg == null ? global.circuitAwg(model) : Number(wire.awg);
   };
+  /* A netlist comment "* Wire gauge: AWG 14" sets the default gauge of that whole circuit (high-current circuits). */
+  global.circuitAwg = function (model) {
+    const M = model || (typeof S !== 'undefined' && S.M);
+    for (const note of (M && M.notes) || []) {
+      const m = /^\*\s*wire gauge\s*:\s*AWG\s*(\d+)/i.exec(note.t || '');
+      if (m && OHM_PER_M[m[1]]) return Number(m[1]);
+    }
+    return DEFAULT_AWG;
+  };
+  global.wireReadResistance = function (wire) { return global.wireResistance(wire); };
   global.wireResistance = function (wire) {
-    /* No AWG selected = ideal wire. A physical resistance is enabled only
-       when the user explicitly chooses a gauge in Wire Properties. */
-    if (!wire || wire.awg == null) return 0;
-    const raw = Number(wire.awg);
+    if (!wire) return 0;
+    const raw = global.wireAwg(wire);
     const awg = raw >= 10 && raw <= 30 ? raw : null;
     const perM = awg == null ? 0 : OHM_PER_M[awg];
     return perM ? perM * global.wireLengthM(wire) : 0;
@@ -178,7 +184,7 @@
     const rawSelected = wire && wire.awg != null ? Number(wire.awg) : 0;
     const selected = rawSelected >= 10 && rawSelected <= 30 ? rawSelected : 0;
     const isDefault = !wire || wire.awg == null;
-    const options = [`<option value="" ${isDefault?'selected':''}>Default: AWG 22 (readings only)</option>`, `<option value="0" ${!isDefault&&selected===0?'selected':''}>Ideal connection (0 Ω)</option>`];
+    const options = [`<option value="" ${isDefault?'selected':''}>Default: AWG ${global.circuitAwg()} (${OHM_PER_M[global.circuitAwg()]} Ω/m)</option>`, `<option value="0" ${!isDefault&&selected===0?'selected':''}>Ideal connection (0 Ω)</option>`];
     Object.keys(AREA_MM2).map(Number).sort((a,b)=>a-b).forEach(awg => {
       const area = AREA_MM2[awg];
       options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${area.toFixed(2)} mm² - ${OHM_PER_M[awg]} Ω/m - ${MAX_A[awg].toFixed(1)} A)</option>`);
@@ -191,7 +197,7 @@
     return `<div class="field">Wire colour (Schematic &amp; Realistic view)<select id="wireIns">${insOpts}</select></div><div class="field">Wire gauge (AWG)<select id="wireAwg">${options.join('')}</select></div>
       <div class="field"><button type="button" id="wireAwgAll">Apply this gauge to ALL wires</button></div>
       <div class="field">Wire length scale (whole circuit)<select id="wireScale">${mmOpts}</select></div>
-      <p class="hint">Length: ${length.toFixed(3)} m · Resistance: <b>${resistance < 1 ? (resistance*1000).toFixed(3)+' mΩ' : resistance.toFixed(6)+' Ω'}</b><br>Wires use AWG 22 for their readings by default. The NGSpice netlist and DMM treat them as 0 Ω until you choose a gauge from AWG 10–30 here. Grid scale: ${mmNow} mm per grid unit. Use <b>Apply to ALL wires</b> so Ammeter, Voltmeter and DMM include the whole circuit's wire resistance; a larger length scale makes the effect easier to see.</p>`;
+      <p class="hint">Length: ${length.toFixed(3)} m · Resistance: <b>${resistance < 1 ? (resistance*1000).toFixed(3)+' mΩ' : resistance.toFixed(6)+' Ω'}</b><br>Wires are AWG ${global.circuitAwg()} copper by default, and that resistance is used in the netlist, the meters and the DMM. Choose another gauge (AWG 10–30) or Ideal here. Grid scale: ${mmNow} mm per grid unit. Use <b>Apply to ALL wires</b> so Ammeter, Voltmeter and DMM include the whole circuit's wire resistance; a larger length scale makes the effect easier to see.</p>`;
   };
   document.addEventListener('click', function (event) {
     if (event.target && event.target.id === 'wireAwgAll') {

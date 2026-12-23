@@ -386,9 +386,9 @@
       geom.edges.concat(geom.virt).forEach(function (e) {
         if (e.w && e.w.fb) return;
         var r = 1e-6;
-        if (e.w && e.w.awg != null) {
+        if (e.w && window.wireAwg(e.w) >= 10) {
           var A = geom.pts.get(e.a), B = geom.pts.get(e.b);
-          r = Math.max(r, (window.WIRE_OHM_PER_M[e.w.awg] || 0) * Math.hypot(B.x - A.x, B.y - A.y) * mm / 1000);
+          r = Math.max(r, (window.WIRE_OHM_PER_M[window.wireAwg(e.w)] || 0) * Math.hypot(B.x - A.x, B.y - A.y) * mm / 1000);
         }
         var h = { a: e.a, b: e.b, g: 1 / r, w: e.w };
         list.push(h);
@@ -455,7 +455,28 @@
     } catch (e) { /* none */ }
     return out;
   }
-  window.WIRE_AMPS = wireAmps;
+  /* Current in each wire. When the simulated netlist holds the RWIRE resistors of this schematic, read it from the
+     solved node voltages (exact). Without them (a typed netlist not yet edited on the canvas) only wires with an
+     explicitly chosen gauge are estimated from the part pin currents. */
+  function solvedAmps(R, x, sel) {
+    try {
+      var dev = new Map();
+      R.C.devs.forEach(function (d) { if (d.t === "R" && /^RWIRE\d+$/i.test(d.nm)) dev.set(d.nm.toUpperCase(), d); });
+      var rw = extract(S.M).resistors, out = new Map();
+      if (dev.size && dev.size === rw.length) {
+        var V = function (i) { return i < 0 ? 0 : x[i]; };
+        rw.forEach(function (r) {
+          var d = dev.get(r.name), I = Math.abs((V(d.a) - V(d.b)) * d.g);
+          if (r.w && !r.w.fb && I > (out.get(r.w) || 0)) out.set(r.w, I);
+        });
+        return out;
+      }
+    } catch (err) { /* fall back to the estimate */ }
+    var est = wireAmps(R, x, sel);
+    est.forEach(function (_, w) { if (w.awg == null) est.delete(w); });
+    return est;
+  }
+  window.WIRE_AMPS = solvedAmps;
   window.WIRE_SHORT_PATH = shortPath;
 
   /* ------------------------------------------------------------------ *
