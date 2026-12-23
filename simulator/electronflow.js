@@ -356,10 +356,10 @@
   /* ------------------------------------------------------------------ *
    * Current in every single wire (for AWG overheating, live-effects.js)
    * ------------------------------------------------------------------ */
-  var wg = null, wgSig = "";
+  var wg = null, wgSig = "", wgModel = null;
   function wireGeom() {
     var sig = modelSig();
-    if (!wg || sig !== wgSig) { wg = buildGeometry(); wgSig = sig; }
+    if (!wg || sig !== wgSig || wgModel !== S.M) { wg = buildGeometry(); wgSig = sig; wgModel = S.M; }
     return wg;
   }
 
