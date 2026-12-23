@@ -583,7 +583,7 @@
       if (sh && /red wires/.test(sh.textContent)) { sh.textContent = sh.textContent.replace('(red wires)', '(fire!)'); sh.style.color = '#ff8a1f'; sh.title = sh.title.replace('the wires of the loop are red', 'the loop catches fire'); }
     } catch (e) { /* ignore */ }
   }
-  /* ---------- AWG wires: over the rating = hot (glow + smoke), 2x the rating or a short circuit = fire, then burnt out ---------- */
+  /* ---------- AWG wires: over the rating = hot (glow only), 2x the rating or a short circuit = fire, then burnt out ---------- */
   const wHeat = new Map(), wBurnAt = new Map(), wFx = new Map();
   let ampX = null, ampW = null, amps = new Map();
   /* curling smoke for a burned-out wire: wavy ribbons, narrow and dark at the break, wide and faint at the top; (0, 0) = the break */
@@ -627,8 +627,8 @@
     const put = (t, inner) => { const p = at(t); return '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">' + inner + '</g>'; };
     const len = P.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - P[i][0], q[1] - P[i][1]), 0);
     let s = '';
-    if (lv === 1) {          /* warm */
-      s = line('#ff8a00', 13, 0.4, 'fxg') + line('#ffb000', 6, 0.85) + put(0.5, plume(0.5));
+    if (lv === 1) {          /* warm: glow only, no smoke until it burns or short-circuits */
+      s = line('#ff8a00', 13, 0.4, 'fxg') + line('#ffb000', 6, 0.85);
     } else if (lv === 3) {   /* on fire: flames spread along this wire only */
       s = line('#ff5a00', 16, 0.45, 'fxg') + line('#ffb000', 5, 0.95);
       const n = Math.max(2, Math.min(14, Math.round(len / 26)));
