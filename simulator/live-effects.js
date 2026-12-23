@@ -460,20 +460,22 @@
   }
   /* ---------- wires: + red, - green, short circuit = fire (never red) ---------- */
   const RED = '#e53935', GRN = '#2e9e46', HOT = '#ff9f1c', SOOT = '#2e2a27';
-  let wDirty = true, wObs = null, wNet = [], wObj = [], pol = null, polR = null, polK = '', shortNets = new Set(), shortNm = [], shortW = new Set();
+  /* Auto colour must not depend on the gauge: read polarity as if every intact wire were an ideal connection */
+  const idealM = () => Object.assign({}, S.M, { wires: S.M.wires.map((w) => Object.assign({}, w, { awg: undefined })) });
+  let wCol = [], wDirty = true, wObs = null, wNet = [], wObj = [], pol = null, polR = null, polK = '', shortNets = new Set(), shortNm = [], shortW = new Set();
   function polarity() {
     const key = RS ? 'o' : 'x';
     if (pol && polR === RS && polK === key && !wDirty) return pol;
     polR = RS; polK = key;
     const P = { pos: new Set(), neg: new Set(), v: null, mid: null };
     try {
-      const X = extract(S.M);
+      const X = extract(S.M), IM = idealM(), I = extract(IM);
       /* Only the voltage source (+ red / - green) claims polarity. Every other part (resistor, capacitor, inductor, fuse, switches, LED,
          bulb, fan ...) follows the circuit polarity: the node voltage decides red or green. */
       const POLAR = { V: 1 }, src = { pos: new Set(), neg: new Set() };
       S.M.parts.forEach((p) => {
         if (!POLAR[p.t]) return;
-        const a = X.pin[p.id + '.1'], b = X.pin[p.id + '.2'];
+        const a = I.pin[p.id + '.1'], b = I.pin[p.id + '.2'];
         if (a != null) { P.pos.add(String(a).toLowerCase()); if (p.t === 'V') src.pos.add(String(a).toLowerCase()); }
         if (b != null) { P.neg.add(String(b).toLowerCase()); if (p.t === 'V') src.neg.add(String(b).toLowerCase()); }
       });
@@ -486,7 +488,7 @@
       const NP = { R: 1, C: 1, L: 1, FUSE: 1, BULB: 1, SW: 1, SWM: 1, PBTN: 1, DPDT: 1 }, links = [];
       S.M.parts.forEach((p) => {
         if (!NP[p.t]) return;
-        const nets = {}; partPins(p).forEach((q) => { const n = X.pin[p.id + '.' + q.name]; if (n != null) nets[q.name] = String(n).toLowerCase(); });
+        const nets = {}; partPins(p).forEach((q) => { const n = I.pin[p.id + '.' + q.name]; if (n != null) nets[q.name] = String(n).toLowerCase(); });
         const names = Object.keys(nets), grp = {};
         names.forEach((nm) => { const g = /^[ABC]([12])$/.test(nm) ? nm[1] : '0'; (grp[g] = grp[g] || []).push(nets[nm]); });
         Object.keys(grp).forEach((g) => { if (grp[g].length > 1) links.push(grp[g]); });
@@ -510,6 +512,7 @@
         if (isFinite(hi) && isFinite(lo) && hi - lo > 1e-6) { P.v = nv; P.mid = (hi + lo) / 2; }
       }
       wNet = []; wObj = [];
+      wCol = IM.wires.map((w) => { const sg = I.segs.find((q) => q.w === w); return sg && sg.net != null ? col.get(String(sg.net).toLowerCase()) : null; });
       S.M.wires.forEach((w) => { const sg = X.segs.find((s) => s.w === w); wNet.push(sg && sg.net != null ? String(sg.net).toLowerCase() : null); wObj.push(w); });
     } catch (e) { /* keep defaults */ }
     pol = P; wDirty = false; return P;
@@ -517,7 +520,7 @@
   /* colour for the preview of a wire started at grid point (x, y): red on a source + net, else green (same rule as finished wires) */
   window.wireStartColour = function (x, y) {
     try {
-      const X = extract(S.M), col = polarity().col;
+      const X = extract(idealM()), col = polarity().col;
       let net = null;
       S.M.parts.some((p) => partPins(p).some((q) => q.x === x && q.y === y && (net = X.pin[p.id + '.' + q.name]) != null));
       if (net == null) {   /* started on an existing wire: horizontal, vertical or 45 degree segment */
@@ -534,7 +537,7 @@
     if (w && shortW.has(w)) return HOT;   /* short circuit: hot wire + fire, not red */
     if (w && window.WIRE_INSULATION && window.WIRE_INSULATION[w.ins]) return window.WIRE_INSULATION[w.ins][1];   /* colour chosen in Wire Properties wins in the schematic too */
     if (n == null) return null;
-    const P = pol, c = P.col && P.col.get(n);
+    const P = pol, c = wCol[i];
     if (c === 'p') return RED;   /* wire on a source + terminal (and through resistor / fuse / switch ... from it) */
     return GRN;                  /* every other wire (component to component, source - terminal) is negative = green */
     if (P.v) { const v = P.v(n); if (v != null) return v >= P.mid ? RED : GRN; }
