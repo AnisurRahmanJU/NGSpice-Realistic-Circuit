@@ -67,13 +67,13 @@
     return '#' + h(n >> 16 & 255) + h(n >> 8 & 255) + h(n & 255);
   };
   const R2 = (n) => Math.round(n * 100) / 100;
-  /* insulation width from the conductor diameter (square root of the mm² area): AWG 10 = 10, AWG 30 = 2.
+  /* insulation width from the conductor diameter (square root of the mm² area): AWG 10 = 6.4, AWG 30 = 3.2.
      Ideal wires (no gauge) keep the standard 4.6. */
   const widthFor = (awg) => {
     const a = AREA_MM2[awg];
     if (!a) return 4.6;
     const lo = Math.sqrt(AREA_MM2[30]), hi = Math.sqrt(AREA_MM2[10]);
-    return Math.round((2 + 8 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
+    return Math.round((3.2 + 3.2 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
   };
   /* o = { U, halo: css colour of a selection / net / short-circuit halo or '' } */
   global.wireRealisticSVG = function (wire, o) {
