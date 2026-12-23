@@ -425,15 +425,16 @@
     return '<g transform="translate(' + dx + ' 0) scale(' + s + ')"><g class="fxf" style="animation-delay:' + dl + 's;animation-duration:' + (0.4 + (dl * 3 % 0.3)).toFixed(2) + 's">' +
       '<path d="' + FL + '" fill="#ff5a00"/><path d="' + FL + '" transform="scale(.66)" fill="#ffb000"/><path d="' + FL + '" transform="scale(.34)" fill="#fff4b0"/></g></g>';
   }
-  const puff = (dx, dl, c, r) => '<circle cy="-8" r="' + (r || 6) + '" fill="' + (c || '#555') + '" class="fxs" style="--dx:' + dx + 'px;animation-delay:' + dl + 's"/>';
+  /* all smoke is the same curling plume as a burned wire (smokePlume), sized to what is smoking */
+  const plume = (k, y) => '<g transform="translate(0 ' + (y || 0) + ') scale(' + k + ')">' + smokePlume() + '</g>';
   const spark = (a, dl) => '<circle r="1.7" fill="#ffd54a" class="fxk" style="--dx:' + (Math.cos(a) * 26).toFixed(0) + 'px;--dy:' + (-12 - Math.abs(Math.sin(a)) * 30).toFixed(0) + 'px;animation-delay:' + dl + 's"/>';
   /* level 1 = smoke only (overheating), 2 = sparks + small flames, 3 = big fire, 4 = smouldering after the fire */
   function fireSVG(lv, w) {
     let s = '', n = Math.max(3, Math.min(7, Math.round(w / 14)));
     if (lv >= 3) s += '<ellipse cy="-8" rx="' + (w * 0.8) + '" ry="22" fill="url(#fxGlow)" class="fxg"/>';
-    if (lv === 4) return puff(-4, 0, '#444') + puff(5, 1.2, '#555');
+    if (lv === 4) return s + plume(0.75, -8);
     if (lv >= 2) { for (let i = 0; i < n; i++) s += flame(((i / (n - 1)) - 0.5) * w * 0.7, lv >= 3 ? 0.8 + 0.5 * Math.sin(i * 2.1 + 1) ** 2 : 0.45, i * 0.11); for (let i = 0; i < 6; i++) s += spark(i * 1.05 + 0.2, i * 0.12); }
-    for (let i = 0; i < (lv >= 3 ? 4 : lv === 2 ? 3 : 2); i++) s += puff((i % 2 ? 1 : -1) * (4 + i * 3), i * 0.55, lv >= 3 ? '#333' : '#666');
+    s += plume(lv >= 3 ? 0.85 : lv === 2 ? 0.65 : 0.45, -8);
     return s;
   }
   function setFx(key, x, y, lv, w) {
@@ -627,12 +628,13 @@
     const len = P.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - P[i][0], q[1] - P[i][1]), 0);
     let s = '';
     if (lv === 1) {          /* warm */
-      s = line('#ff8a00', 13, 0.4, 'fxg') + line('#ffb000', 6, 0.85) + put(0.33, puff(3, 0, '#888', 4)) + put(0.66, puff(-3, 1.1, '#888', 4));
+      s = line('#ff8a00', 13, 0.4, 'fxg') + line('#ffb000', 6, 0.85) + put(0.5, plume(0.5));
     } else if (lv === 3) {   /* on fire: flames spread along this wire only */
       s = line('#ff5a00', 16, 0.45, 'fxg') + line('#ffb000', 5, 0.95);
       const n = Math.max(2, Math.min(14, Math.round(len / 26)));
-      for (let i = 0; i < n; i++) s += put((i + 0.5) / n, flame(0, 0.55 + 0.3 * Math.sin(i * 2.1 + 1) ** 2, i * 0.11) + (i % 3 === 0 ? puff(4, i * 0.3, '#444', 5) + spark(i * 1.3, i * 0.1) : ''));
-    } else s = put(0.3, puff(-3, 0, '#555', 4)) + put(0.7, puff(3, 1.2, '#666', 4));   /* smouldering */
+      for (let i = 0; i < n; i++) s += put((i + 0.5) / n, flame(0, 0.55 + 0.3 * Math.sin(i * 2.1 + 1) ** 2, i * 0.11) + (i % 3 === 0 ? spark(i * 1.3, i * 0.1) : ''));
+      s += put(0.5, plume(0.85));
+    } else s = put(0.5, plume(0.75));   /* smouldering */
     /* realistic view: a burned-out wire smokes from its break */
     if (lv === 4 && window.RC && window.RC.on && window.wireBreakPoint) {
       const m = window.wireBreakPoint(w);
@@ -732,8 +734,6 @@
         const m = why.get(p.id); if (m) msgs.push('🔥 ' + p.n + ' (' + NAME[p.t] + ') ' + (p.t === 'FUSE' ? 'blown: ' : 'burned out: ') + m);
         else if (p.t !== 'FUSE') msgs.push('🔥 ' + p.n + ' (' + NAME[p.t] + ') burned out');
       } else if (h > 0.6) { lv = 2; msgs.push('⚠ ' + p.n + ' is overheating: ' + (why.get(p.id) || '')); } else if (h > 0.25) { lv = 1; msgs.push('⚠ ' + p.n + ' is getting hot: ' + (why.get(p.id) || '')); }
-      /* realistic view: once a wire has broken open, the lasting smoke comes from its copper only, not from the source too */
-      if (lv === 4 && p.t === 'V' && window.RC && window.RC.on && S.M.wires.some((q) => q.fb && window.wireBreakPoint && window.wireBreakPoint(q))) lv = 0;
       if (!p.bn) { const e = fxEl.get('c' + p.id); if (e) { e.g.remove(); fxEl.delete('c' + p.id); } }
       setFx(key, cx, by, lv, Math.max(w, 28));
     });
