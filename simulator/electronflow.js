@@ -54,7 +54,7 @@
     try {
       return JSON.stringify([
         S.M.parts.map(function (p) { return [p.id, p.t, p.n, p.x, p.y, p.r, p.q, p.m, p.d]; }),
-        S.M.wires.map(function (w) { return w.pts; })
+        S.M.wires.map(function (w) { return [w.pts, w.awg, w.fb]; })
       ]);
     } catch (e) { return ""; }
   }
@@ -93,7 +93,7 @@
         var a = on[i], b = on[i + 1], id = a.k < b.k ? a.k + "|" + b.k : b.k + "|" + a.k;
         if (seen.has(id)) continue;
         seen.add(id);
-        edges.push({ a: a.k, b: b.k, net: s.net, I: 0 });
+        edges.push({ a: a.k, b: b.k, net: s.net, w: s.w, I: 0 });
       }
     });
 
@@ -354,6 +354,111 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * Current in every single wire (for AWG overheating, live-effects.js)
+   * ------------------------------------------------------------------ */
+  var wg = null, wgSig = "";
+  function wireGeom() {
+    var sig = modelSig();
+    if (!wg || sig !== wgSig) { wg = buildGeometry(); wgSig = sig; }
+    return wg;
+  }
+
+  /* Map(wire -> amps). The wires are solved as a resistor network, so parallel wires share the current correctly. */
+  function wireAmps(R, x, sel) {
+    var out = new Map(), oldRS = RS, oldGeom = geom;
+    try {
+      RS = R; geom = wireGeom();
+      var st = { x: x, mode: "dc" };
+      if (sel && sel.k === "tran" && sel.i > 0 && R.tran && R.tran.X[sel.i]) {
+        var T = R.tran.t, i1 = sel.i, i0 = i1 - 1, dt = (T[i1] - T[i0]) || 1;
+        st.mode = "tran"; st.t = T[i1]; st.g = { tstop: T[T.length - 1] };
+        st.dvdt = function (d) {
+          var V = function (xx, i) { return i < 0 ? 0 : xx[i]; }, X = R.tran.X;
+          return ((V(X[i1], d.a) - V(X[i1], d.b)) - (V(X[i0], d.a) - V(X[i0], d.b))) / dt;
+        };
+      }
+      var pin = partPinCurrents(st), inj = new Map();
+      geom.pinInfo.forEach(function (pi) {
+        var v = pin.get(pi.part.id + "." + pi.pin);
+        if (v) inj.set(pi.k, (inj.get(pi.k) || 0) - v);
+      });
+      var mm = window.WIRE_MM_PER_GRID || 10, adj = new Map(), list = [];
+      geom.edges.concat(geom.virt).forEach(function (e) {
+        if (e.w && e.w.fb) return;
+        var r = 1e-6;
+        if (e.w && e.w.awg != null) {
+          var A = geom.pts.get(e.a), B = geom.pts.get(e.b);
+          r = Math.max(r, (window.WIRE_OHM_PER_M[e.w.awg] || 0) * Math.hypot(B.x - A.x, B.y - A.y) * mm / 1000);
+        }
+        var h = { a: e.a, b: e.b, g: 1 / r, w: e.w };
+        list.push(h);
+        [[e.a, e.b], [e.b, e.a]].forEach(function (p) {
+          if (!adj.has(p[0])) adj.set(p[0], []);
+          adj.get(p[0]).push({ to: p[1], g: h.g });
+        });
+      });
+      var volt = new Map(), seen = new Set();
+      adj.forEach(function (_, root) {
+        if (seen.has(root)) return;
+        var comp = [root]; seen.add(root);
+        for (var h = 0; h < comp.length; h++) adj.get(comp[h]).forEach(function (l) { if (!seen.has(l.to)) { seen.add(l.to); comp.push(l.to); } });
+        var n = comp.length - 1, at = new Map(), M = [];
+        for (var i = 1; i <= n; i++) at.set(comp[i], i - 1);
+        for (var r = 0; r < n; r++) {
+          var row = new Float64Array(n + 1), k = comp[r + 1];
+          adj.get(k).forEach(function (l) { row[r] += l.g; if (at.has(l.to)) row[at.get(l.to)] -= l.g; });
+          row[n] = inj.get(k) || 0; M.push(row);
+        }
+        for (var c = 0; c < n; c++) for (var q = c + 1; q < n; q++) {     /* symmetric positive definite: no pivoting needed */
+          var f = M[q][c] / M[c][c];
+          if (f) for (var j = c; j <= n; j++) M[q][j] -= f * M[c][j];
+        }
+        var v = new Float64Array(n);
+        for (var u = n - 1; u >= 0; u--) {
+          var s = M[u][n];
+          for (var z = u + 1; z < n; z++) s -= M[u][z] * v[z];
+          v[u] = s / M[u][u];
+        }
+        volt.set(root, 0);
+        for (var m = 1; m <= n; m++) volt.set(comp[m], v[m - 1]);
+      });
+      list.forEach(function (h) {
+        if (!h.w) return;
+        var I = Math.abs((volt.get(h.a) - volt.get(h.b)) * h.g);
+        if (I > (out.get(h.w) || 0)) out.set(h.w, I);
+      });
+    } catch (e) { /* no reading */ }
+    RS = oldRS; geom = oldGeom;
+    return out;
+  }
+
+  /* wires on the shortest wire path across each shorted source (names from shortCircuit()) */
+  function shortPath(names) {
+    var out = new Set();
+    try {
+      var G = wireGeom(), low = names.map(function (n) { return String(n).toLowerCase(); });
+      var parts = S.M.parts.filter(function (p) { return low.indexOf(String(p.n).toLowerCase()) >= 0; });
+      parts.filter(function (p) { return p.t === "V"; }).forEach(function (src) {
+        var adj = new Map(), link = function (a, b, w) {
+          if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []);
+          adj.get(a).push({ to: b, w: w }); adj.get(b).push({ to: a, w: w });
+        };
+        G.edges.concat(G.virt).forEach(function (e) { if (!(e.w && e.w.fb)) link(e.a, e.b, e.w); });
+        var k = function (p, i) { var q = partPins(p)[i]; return key(q.x, q.y); };
+        parts.forEach(function (p) { if (p !== src) link(k(p, 0), k(p, 1), null); });   /* ammeter etc. in the loop */
+        var from = k(src, 0), to = k(src, 1), prev = new Map([[from, null]]), queue = [from];
+        for (var h = 0; h < queue.length; h++) (adj.get(queue[h]) || []).forEach(function (l) {
+          if (!prev.has(l.to)) { prev.set(l.to, { from: queue[h], w: l.w }); queue.push(l.to); }
+        });
+        for (var u = to; prev.get(u); u = prev.get(u).from) if (prev.get(u).w) out.add(prev.get(u).w);
+      });
+    } catch (e) { /* none */ }
+    return out;
+  }
+  window.WIRE_AMPS = wireAmps;
+  window.WIRE_SHORT_PATH = shortPath;
+
+  /* ------------------------------------------------------------------ *
    * 4. Rendering
    * ------------------------------------------------------------------ */
   function ensureLayer() {
@@ -400,7 +505,7 @@
     var burnt = false;
     try {
       burnt = S.M.parts.some(function (q) {
-        return q.bn ||                                                          /* burnt part / blown fuse */
+        return S.M.wires.some(function (w) { return w.fb; }) || q.bn ||                                                          /* burnt part / blown fuse */
                (q.t === "DMM" && window.DMM && window.DMM.mode(q) === "off");   /* DMM dial on OFF = open circuit */
       });
     } catch (e) { burnt = false; }

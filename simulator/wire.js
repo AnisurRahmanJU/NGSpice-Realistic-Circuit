@@ -17,6 +17,9 @@
     28:0.21290,29:0.26850,30:0.33860
   };
   const DEFAULT_AWG = 20;
+  /* current (A) above which a wire of this gauge overheats; at 2x this current it catches fire (live-effects.js) */
+  const MAX_A = { 30:2.2, 28:2.8, 26:3.6, 24:4.5, 22:5.6, 20:7.1, 18:8.9, 16:11.4, 14:14.2, 12:18.0, 10:22.6 };
+  global.WIRE_MAX_A = MAX_A;
   global.WIRE_AWG = AREA_MM2;
   global.WIRE_OHM_PER_M = OHM_PER_M;
   global.WIRE_DEFAULT_AWG = DEFAULT_AWG;
@@ -112,7 +115,7 @@
     const options = ['<option value="0" '+(selected===0?'selected':'')+'>Ideal connection (0 Ω)</option>'];
     Object.keys(AREA_MM2).map(Number).sort((a,b)=>a-b).forEach(awg => {
       const area = AREA_MM2[awg];
-      options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${awg===30?'0.0509':area.toString()} mm² · ${OHM_PER_M[awg]} Ω/m)</option>`);
+      options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${awg===30?'0.0509':area.toString()} mm² · ${OHM_PER_M[awg]} Ω/m)${MAX_A[awg] ? ' · overheats above ' + MAX_A[awg].toFixed(1) + ' A' : ''}</option>`);
     });
     const length = global.wireLengthM(wire), resistance = global.wireResistance(wire);
     const mmNow = global.WIRE_MM_PER_GRID || 10;

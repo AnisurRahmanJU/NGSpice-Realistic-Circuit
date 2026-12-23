@@ -624,7 +624,9 @@ function extract(M){
   segs.forEach(s=>{const[x1,y1]=s.a,[x2,y2]=s.b,h=y1===y2,v=x1===x2;if(!h&&!v)return;const xa=Math.min(x1,x2),xb=Math.max(x1,x2),ya=Math.min(y1,y2),yb=Math.max(y1,y2);
     const on=P.filter(([x,y])=>x>=xa&&x<=xb&&y>=ya&&y<=yb&&(h?y===y1:x===x1));
     on.sort((a,b)=>(a[0]-x1)*(x2-x1)+(a[1]-y1)*(y2-y1)-((b[0]-x1)*(x2-x1)+(b[1]-y1)*(y2-y1)));
-    if(s.w.awg==null){
+    if(s.w.fb){   /* burnt-out wire: (almost) open circuit */
+      for(let i=0;i+1<on.length;i++)wireRes.push({a:on[i][2],b:on[i+1][2],ohm:1e9});
+    }else if(s.w.awg==null){
       on.forEach(([, ,k])=>uni(k,K(x1,y1)));
     }else{
       const raw=Number(s.w.awg),awg=(raw>=10&&raw<=30)?raw:(window.WIRE_DEFAULT_AWG||20),perM=window.WIRE_OHM_PER_M&&window.WIRE_OHM_PER_M[awg];
@@ -1122,7 +1124,7 @@ function drawSel(){let g=document.getElementById('selg');
   const d=S.M.wires.filter(w=>w.pts&&w.pts.length>1&&(S.selW===w||S.selWs.has(w))).map(w=>'M'+w.pts.map(q=>q[0]*U+' '+q[1]*U).join('L')).join('');
   const glow=(wu,px,o)=>`<path d="${d}" fill="none" stroke="#1ea7ff" stroke-opacity="${o}" stroke-width="${wu}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#1ea7ff" stroke-opacity="${o}" stroke-width="${px}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
   g.innerHTML=d?glow(24,22,.07)+glow(19,17,.11)+glow(14,13,.17)+glow(10,9,.3):''}
-function draw(){const SC=shortCircuit(S.P);scene.innerHTML=drawScene(S.M,{sel:S.sel,selW:S.selW,selWs:S.selWs,selNet:S.selNet,short:SC.nets});placeFlipTags();drawSel();drawOver();showShort(SC);
+function draw(){const SC=shortCircuit(S.P);scene.innerHTML=drawScene(S.M,{sel:S.sel,selW:S.selW,selWs:S.selWs,selNet:S.selNet});placeFlipTags();drawSel();drawOver();showShort(SC);
   $('#sCount').textContent=`${S.M.parts.filter(p=>p.t!=='GND'&&p.t!=='LBL').length} parts · ${S.M.wires.length} wires`}
 const lr=(a,b,hf)=>a[0]===b[0]||a[1]===b[1]?[b]:hf?[[b[0],a[1]],b]:[[a[0],b[1]],b];
 function wirePath(){const w=S.wire,last=w.pts[w.pts.length-1],cur=[S.mouse.gx,S.mouse.gy];

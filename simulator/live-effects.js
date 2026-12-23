@@ -394,7 +394,9 @@
     }
     if (p.t === 'V' && d.t === 'V') {
       const i = Math.abs(x[d.k] || 0);
-      return i >= LIM.shortI ? { r: i / LIM.shortI, m: 'Short circuit: the source has to deliver ' + fm(i, 'A') } : null;
+      /* thick gauge wires carry more than 20 A: let the wire rating decide before the source gives up */
+      const sl = Math.max(LIM.shortI, ...S.M.wires.map((w) => 2 * ((window.WIRE_MAX_A || {})[w.awg] || 0)));
+      return i >= sl ? { r: i / sl, m: 'Short circuit: the source has to deliver ' + fm(i, 'A') } : null;
     }
     return null;
   }
@@ -458,7 +460,7 @@
   }
   /* ---------- wires: + red, - green, short circuit = fire (never red) ---------- */
   const RED = '#e53935', GRN = '#2e9e46', HOT = '#ff9f1c', SOOT = '#2e2a27';
-  let wDirty = true, wObs = null, wNet = [], wObj = [], pol = null, polR = null, polK = '', shortNets = new Set(), shortNm = [];
+  let wDirty = true, wObs = null, wNet = [], wObj = [], pol = null, polR = null, polK = '', shortNets = new Set(), shortNm = [], shortW = new Set();
   function polarity() {
     const key = RS ? 'o' : 'x';
     if (pol && polR === RS && polK === key && !wDirty) return pol;
@@ -529,7 +531,7 @@
   function wireColour(i, orig) {
     const w = wObj[i], n = wNet[i];
     if (w && w.ch) return SOOT;
-    if (orig === '#ee2b2b' || (n != null && shortNets.has(n))) return HOT;   /* short circuit: hot wire + fire, not red */
+    if (w && shortW.has(w)) return HOT;   /* short circuit: hot wire + fire, not red */
     if (w && window.WIRE_INSULATION && window.WIRE_INSULATION[w.ins]) return window.WIRE_INSULATION[w.ins][1];   /* colour chosen in Wire Properties wins in the schematic too */
     if (n == null) return null;
     const P = pol, c = P.col && P.col.get(n);
@@ -577,6 +579,71 @@
       if (sh && /red wires/.test(sh.textContent)) { sh.textContent = sh.textContent.replace('(red wires)', '(fire!)'); sh.style.color = '#ff8a1f'; sh.title = sh.title.replace('the wires of the loop are red', 'the loop catches fire'); }
     } catch (e) { /* ignore */ }
   }
+  /* ---------- AWG wires: over the rating = hot (glow + smoke), 2x the rating or a short circuit = fire, then burnt out ---------- */
+  const wHeat = new Map(), wBurnAt = new Map(), wFx = new Map();
+  let ampX = null, ampW = null, amps = new Map();
+  function wireFx(w, lv) {
+    let e = wFx.get(w);
+    const g = lv ? layerFx() : null;
+    if (!g) { if (e) { e.g.remove(); wFx.delete(w); } return; }
+    const sig = lv + JSON.stringify(w.pts);
+    if (!e) { e = { g: document.createElementNS(NS, 'g'), sig: '' }; g.appendChild(e.g); wFx.set(w, e); }
+    if (e.sig === sig) return;
+    e.sig = sig;
+    const P = w.pts.map((q) => [q[0] * U10, q[1] * U10]), d = 'M' + P.map((q) => q.join(' ')).join('L');
+    const line = (c, wd, o, cl) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + wd + '" stroke-opacity="' + o + '" stroke-linecap="round" stroke-linejoin="round"' + (cl ? ' class="' + cl + '"' : '') + '/>';
+    const at = (t) => {   /* point at fraction t of the wire length */
+      const L = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
+      let s = t * L.reduce((a, b) => a + b, 0), i = 0;
+      while (i < L.length - 1 && s > L[i]) s -= L[i++];
+      const f = L[i] ? s / L[i] : 0;
+      return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f];
+    };
+    const put = (t, inner) => { const p = at(t); return '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">' + inner + '</g>'; };
+    const len = P.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - P[i][0], q[1] - P[i][1]), 0);
+    let s = '';
+    if (lv === 1) {          /* warm */
+      s = line('#ff8a00', 13, 0.4, 'fxg') + line('#ffb000', 6, 0.85) + put(0.33, puff(3, 0, '#888', 4)) + put(0.66, puff(-3, 1.1, '#888', 4));
+    } else if (lv === 3) {   /* on fire: flames spread along this wire only */
+      s = line('#ff5a00', 16, 0.45, 'fxg') + line('#ffb000', 5, 0.95);
+      const n = Math.max(2, Math.min(14, Math.round(len / 26)));
+      for (let i = 0; i < n; i++) s += put((i + 0.5) / n, flame(0, 0.55 + 0.3 * Math.sin(i * 2.1 + 1) ** 2, i * 0.11) + (i % 3 === 0 ? puff(4, i * 0.3, '#444', 5) + spark(i * 1.3, i * 0.1) : ''));
+    } else s = put(0.3, puff(-3, 0, '#555', 4)) + put(0.7, puff(3, 1.2, '#666', 4));   /* smouldering */
+    e.g.innerHTML = s;
+  }
+  function wireStep(dt, now, on, x) {
+    const msgs = [], burnNow = [], wires = S.M.wires;
+    if (on && x && window.WIRE_AMPS && wires.some((w) => w.awg != null)) {
+      const sig = JSON.stringify(wires.map((w) => [w.pts, w.awg, w.fb]));
+      if (x !== ampX || sig !== ampW) { ampX = x; ampW = sig; amps = window.WIRE_AMPS(RS, x, window.FXSEL); }
+    } else { amps = new Map(); ampX = null; }
+    wires.forEach((w) => {
+      if (w.fb) {
+        const t0 = wBurnAt.get(w);
+        wireFx(w, t0 != null && now - t0 < 8000 ? 3 : 4);
+        msgs.push('🔥 Wire burned out: ' + (w.why || ''));
+        return;
+      }
+      const lim = (window.WIRE_MAX_A || {})[w.awg], i = amps.get(w) || 0, short = shortW.has(w);
+      const fire = short || (lim && i >= 2 * lim), hot = lim && i > lim;
+      let h = wHeat.get(w) || 0;
+      h = fire ? h + dt / 0.15 : Math.max(0, h - dt * 2);
+      if (h > 0) wHeat.set(w, h); else wHeat.delete(w);
+      const gauge = w.awg != null ? 'AWG ' + w.awg : 'wire';
+      if (h >= 1) burnNow.push([w, short ? 'Short circuit through the ' + gauge : (i >= LIM.shortI && i >= 5 * lim ? 'Short circuit: ' : 'Overload: ') + gauge + ' carried ' + fm(i, 'A') + ' (limit ' + lim + ' A)']);
+      else if (hot) msgs.push('⚠ ' + gauge + ' wire is overheating: ' + fm(i, 'A') + ' (limit ' + lim + ' A)');
+      wireFx(w, fire ? 3 : hot ? 1 : 0);
+    });
+    [...wFx.keys()].forEach((w) => { if (!wires.includes(w)) wireFx(w, 0); });
+    [...wHeat.keys()].forEach((w) => { if (!wires.includes(w)) wHeat.delete(w); });
+    if (burnNow.length) {
+      try { mutate(() => { burnNow.forEach(([w, m]) => { w.fb = 1; w.ch = 1; w.why = m; }); }); }
+      catch (e) { burnNow.forEach(([w, m]) => { w.fb = 1; w.ch = 1; w.why = m; }); }
+      burnNow.forEach(([w]) => { wBurnAt.set(w, now); wHeat.delete(w); });
+      setTimeout(() => { try { const i = blockInfo(); if (i) { if (window.CIRC) window.CIRC.stopOutput(); scopeMsg(i, true); } } catch (e) { /* ignore */ } }, 60);
+    }
+    return [...new Set(msgs)];
+  }
   /* ---------- burn one part (stays on the board, open circuit; the fuse only opens) ---------- */
   function burn(p, reason, wires) {
     if (p.bn) return;
@@ -593,14 +660,17 @@
     let SC = { nets: new Set(), names: [] };
     try { SC = shortCircuit(S.P); } catch (e) { /* none */ }
     shortNets = new Set([...SC.nets].map((n) => String(n).toLowerCase())); shortNm = SC.names.map((n) => String(n).toLowerCase());
+    shortW = shortNets.size && window.WIRE_SHORT_PATH ? window.WIRE_SHORT_PATH(SC.names) : new Set();
     polarity();
+    const wireMsgs = wireStep(dt, now, on, x);
     /* 2. every part */
     parts.forEach((p) => {
       const S0 = SYMS[p.t]; if (!S0 || !TAU[p.t]) return;
       alive.add(p.id);
       let ck = null;
       if (!p.bn) {
-        if (p.t === 'V' && shortNm.indexOf(String(p.n).toLowerCase()) >= 0) ck = { r: 2, m: 'Short circuit: the wire across ' + p.n + ' has no resistance' };
+        if (shortW.size && shortNm.indexOf(String(p.n).toLowerCase()) >= 0) ck = null;   /* the shorting wire burns, not the source / meter */
+        else if (p.t === 'V' && shortNm.indexOf(String(p.n).toLowerCase()) >= 0) ck = { r: 2, m: 'Short circuit: the wire across ' + p.n + ' has no resistance' };
         else if ((p.t === 'AM' || p.t === 'DMM') && shortNm.indexOf(String(p.n).toLowerCase()) >= 0) ck = { r: 4, m: 'Short circuit: ' + p.n + ' is joined straight across a source (no resistance, unlimited current)' };
         else if (on && x) ck = check(p, x);
         const h0 = heat.get(p.id) || 0;
@@ -625,20 +695,9 @@
       if (!p.bn) { const e = fxEl.get('c' + p.id); if (e) { e.g.remove(); fxEl.delete('c' + p.id); } }
       setFx(key, cx, by, lv, Math.max(w, 28));
     });
-    /* fire on the wires of a short circuit */
-    if (shortNets.size) {
-      let n = 0;
-      try {
-        const X = extract(S.M), seen = new Set();
-        X.segs.forEach((sg) => {
-          if (n >= 4 || sg.net == null || !shortNets.has(String(sg.net).toLowerCase()) || seen.has(sg.w)) return;
-          seen.add(sg.w); n++;
-          setFx('w' + n, (sg.a[0] + sg.b[0]) / 2 * U10, (sg.a[1] + sg.b[1]) / 2 * U10, 3, 30);
-        });
-      } catch (e) { /* ignore */ }
-      for (let i = n + 1; i <= 4; i++) setFx('w' + i, 0, 0, 0, 0);
-      msgs.unshift('🔥 SHORT CIRCUIT: ' + SC.names.join(', ') + ' - fire!');
-    } else for (let i = 1; i <= 4; i++) if (fxEl.has('w' + i)) setFx('w' + i, 0, 0, 0, 0);
+    /* fire and glow on the single wires that are shorted / overloaded */
+    msgs.unshift(...wireMsgs);
+    if (shortNets.size) msgs.unshift('🔥 SHORT CIRCUIT: ' + SC.names.join(', ') + ' - fire!');
     /* forget parts that are gone / un-burnt (Undo, delete, new circuit) */
     [...fxEl.keys()].forEach((k) => { const id = k.slice(1); if ((k[0] === 'p' || k[0] === 'c') && !alive.has(id)) { fxEl.get(k).g.remove(); fxEl.delete(k); } });
     [...heat.keys()].forEach((id) => { if (!alive.has(id)) heat.delete(id); });
@@ -652,6 +711,7 @@
     try { sh = shortCircuit(S.P).nets.size > 0; } catch (e) { sh = false; }
     /* a blown FUSE counts like a burnt bulb / fan / LED: the simulation cannot be switched ON until it is replaced (Replace fuse) or Undo */
     try { S.M.parts.forEach((p) => { if (p.bn) { names.push(p.n); if (p.t === 'FUSE') fuses++; if (/short/i.test(why.get(p.id) || '')) sh = true; reasons.push(p.n + (p.t === 'FUSE' ? ' (Fuse): blown - ' + (why.get(p.id) || 'current above its rating') : ': ' + (why.get(p.id) || 'burned out'))); } }); } catch (e) { /* ignore */ }
+    try { S.M.wires.forEach((w) => { if (w.fb) { names.push('wire'); if (/short/i.test(w.why || '')) sh = true; reasons.push('Wire: ' + (w.why || 'burned out')); } }); } catch (e) { /* ignore */ }
     return (sh || names.length) ? { sh, names, reasons, onlyFuse: fuses > 0 && fuses === names.length } : null;
   }
   function showBlock(info) {
