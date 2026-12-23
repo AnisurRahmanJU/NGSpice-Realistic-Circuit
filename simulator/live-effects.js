@@ -610,7 +610,7 @@
     if (!g) { if (e) { e.g.remove(); wFx.delete(w); } return; }
     /* Realistic view: the glow grows or shrinks with the wire, keeping the same margin as on an ideal wire */
     const extra = window.RC && window.RC.on && window.wireWidth ? window.wireWidth(w.awg) - window.wireWidth() : 0;
-    const sig = lv + JSON.stringify(w.pts) + extra + (window.RC && window.RC.on ? 'r' : '');
+    const sig = lv + JSON.stringify([w.pts, window.wireBreakPoint && window.wireBreakPoint(w)]) + extra + (window.RC && window.RC.on ? 'r' : '');
     if (!e) { e = { g: document.createElementNS(NS, 'g'), sig: '' }; g.appendChild(e.g); wFx.set(w, e); }
     if (e.sig === sig) return;
     e.sig = sig;
@@ -635,8 +635,8 @@
     } else s = put(0.3, puff(-3, 0, '#555', 4)) + put(0.7, puff(3, 1.2, '#666', 4));   /* smouldering */
     /* realistic view: a burned-out wire smokes from its break */
     if (lv === 4 && window.RC && window.RC.on && window.wireBreakPoint) {
-      const m = window.wireBreakPoint(w.pts, U10);
-      s = '<g transform="translate(' + m.x.toFixed(1) + ' ' + m.y.toFixed(1) + ')">' + smokePlume() + '</g>';
+      const m = window.wireBreakPoint(w);
+      if (m) s = '<g transform="translate(' + m.x.toFixed(1) + ' ' + m.y.toFixed(1) + ')">' + smokePlume() + '</g>';
     }
     e.g.innerHTML = s;
   }
@@ -732,6 +732,8 @@
         const m = why.get(p.id); if (m) msgs.push('🔥 ' + p.n + ' (' + NAME[p.t] + ') ' + (p.t === 'FUSE' ? 'blown: ' : 'burned out: ') + m);
         else if (p.t !== 'FUSE') msgs.push('🔥 ' + p.n + ' (' + NAME[p.t] + ') burned out');
       } else if (h > 0.6) { lv = 2; msgs.push('⚠ ' + p.n + ' is overheating: ' + (why.get(p.id) || '')); } else if (h > 0.25) { lv = 1; msgs.push('⚠ ' + p.n + ' is getting hot: ' + (why.get(p.id) || '')); }
+      /* realistic view: once a wire has broken open, the lasting smoke comes from its copper only, not from the source too */
+      if (lv === 4 && p.t === 'V' && window.RC && window.RC.on && S.M.wires.some((q) => q.fb && window.wireBreakPoint && window.wireBreakPoint(q))) lv = 0;
       if (!p.bn) { const e = fxEl.get('c' + p.id); if (e) { e.g.remove(); fxEl.delete('c' + p.id); } }
       setFx(key, cx, by, lv, Math.max(w, 28));
     });
