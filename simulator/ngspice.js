@@ -1824,8 +1824,8 @@ TOPICS.push((()=>{
       'Op-amp and audio amplifiers need a positive and a negative rail. A centre-tapped 10:1 secondary (each half 11.5 V RMS) has its tap as the 0 V reference; a bridge feeds two reservoir capacitors in series, giving about +15 V and -15 V around the tap. Plot v(s1), v(pos), v(neg).',
       ['* Dual +/-15 V supply, centre-tapped transformer',MAINS,SW,'XT1 ac 0 s1 0 s2 XFMR_CT_10TO1','D1 s1 pos 1N4007','D2 s2 pos 1N4007','D3 neg s1 1N4007','D4 neg s2 1N4007','C1 pos 0 1000u IC=0','C2 0 neg 1000u IC=0','RL1 pos 0 150','RL2 0 neg 150',DM,'.tran 0.1m 200m uic']),
     E(7,'Regulated 5 V supply: transformer + bridge + zener pass transistor',
-      'Transformer, bridge and 1000 uF capacitor give about 14 V of rippling DC (v(raw)). A 5.6 V zener fixes the base of the pass transistor Q1, whose emitter follows at one Vbe lower: a steady 4.9 V output (v(reg)) that hardly moves with the ripple. Plot v(raw), v(z), v(reg).',
-      ['* Regulated 5 V supply','* Wire gauge: AWG 16',MAINS,SW,'XT1 ac 0 s1 s2 XFMR_20TO1','D1 s1 raw 1N4007','D2 s2 raw 1N4007','D3 0 s1 1N4007','D4 0 s2 1N4007','C1 raw 0 1000u IC=0','R1 raw z 330','DZ1 0 z BZX5V6','Q1 raw z reg 2N2222','RL1 reg 0 100','C2 reg 0 100u IC=0',DM,ZM,QM,'.tran 0.1m 200m uic']),
+      'Transformer, bridge and 1000 uF capacitor give about 13 V of rippling DC (v(raw)). RS1 (1 kΩ) in the mains lead limits the charging surge, so AWG 22 wire is enough. A 5.6 V zener fixes the base of the pass transistor Q1, whose emitter follows at one Vbe lower: a steady 4.9 V output (v(reg)) that hardly moves with the ripple. Plot v(raw), v(z), v(reg).',
+      ['* Regulated 5 V supply',MAINS,SW,'RS1 ac pri 1k','XT1 pri 0 s1 s2 XFMR_20TO1','D1 s1 raw 1N4007','D2 s2 raw 1N4007','D3 0 s1 1N4007','D4 0 s2 1N4007','C1 raw 0 1000u IC=0','R1 raw z 330','DZ1 0 z BZX5V6','Q1 raw z reg 2N2222','RL1 reg 0 100','C2 reg 0 100u IC=0',DM,ZM,QM,'.tran 0.1m 200m uic']),
     E(8,'Microphone input transformer (1:2): low-Z mic to high-Z preamp',
       'A 200 ohm microphone (20 mV peak, 1 kHz) feeds a 1:2 transformer in front of a 10 kohm preamp input. The transformer doubles the voltage (+6 dB, noise-free passive gain) and presents the preamp load to the mic as 10k / 4 = 2.5 kohm, a better match than connecting the mic directly. Plot v(mic), v(ac), v(pre).',
       ['* Microphone input transformer 1:2','VMIC vsw 0 SIN(0 20m 1k)','RSWM1 vsw mic 1m','RMIC1 mic ac 200','XT1 ac 0 pre 0 XFMR_1TO2','RIN1 pre 0 10k','.tran 20u 5m uic'])
@@ -1890,8 +1890,8 @@ TOPICS.push((()=>{
 {const wb=TOPICS.flatMap(t=>t.items).find(it=>it.title==='Wheatstone bridge');
 if(wb){wb.fixed=1;
   wb.desc='Unbalanced bridge (R1/R2 ≠ R3/R4), drawn as a 45° diamond. The voltmeter RVM1 (flipped, + on `n4`, − on `n1`) reads v(n4) − v(n1) ≈ −11.4 V with the 120 V supply. Every part keeps the rotation and position written in the comment line above it, so typing or pasting this code gives the same circuit.';
-  wb.net=['.title Wheatstone Bridge','*Author Md. Anisur Rahman','* Wire gauge: AWG 18','*R1 Rotation is 315\u00B0(position 18,11)','R1 n1 n2 10','*R2 Rotation is 45\u00B0(position 18,15)','R2 n1 n3 20',
-  '*R3 Rotation is 45\u00B0(position 22,11)','R3 n2 n4 30','*R4 Rotation is 135\u00B0(position 22,15)','R4 n4 n3 40','*V1 Rotation is 90\u00B0(position 8,13)','V1 n2 n3 DC 120',
+  wb.net=['.title Wheatstone Bridge','*Author Md. Anisur Rahman','*R1 Rotation is 315\u00B0(position 18,11)','R1 n1 n2 100','*R2 Rotation is 45\u00B0(position 18,15)','R2 n1 n3 200',
+  '*R3 Rotation is 45\u00B0(position 22,11)','R3 n2 n4 300','*R4 Rotation is 135\u00B0(position 22,15)','R4 n4 n3 400','*V1 Rotation is 90\u00B0(position 8,13)','V1 n2 n3 DC 120',
   '*RVM1 Rotation is 0\u00B0(position 20,2) flip','RVM1 n4 n1 10Meg','.op','.control','run','  plot v(n1) v(n2)','  print v(n1) v(n2)','  * You can update simulation using checkbox','.endc','.end'].join('\n')+'\n'}}
 {let _n=0;TOPICS.forEach(t=>t.items.forEach(it=>{it.n=++_n}))}   /* one continuous 1..N numbering, no gaps */
 /* ---- every example 9-200 with an AC source gets two Digital Multimeters (examples 1-8 already have them):
