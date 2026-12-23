@@ -278,6 +278,19 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
  header.site{position:-webkit-sticky;position:sticky;top:0;z-index:50}
 }
 </style>
+<style>
+/* Flow menu: Electron Flow / Conventional Flow, stop and start (behaviour: convent-flow.js) */
+#flowMenu{position:relative;display:flex}
+#flowMenu #tEl{min-width:86px}
+#flowMenu #tEl b{font-weight:600}
+#flowList{position:absolute;top:calc(100% + 8px);left:0;width:250px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+#flowList[hidden]{display:none}
+#flowMenu #flowList button{width:100%;flex-direction:row;gap:9px;padding:7px 8px;text-align:left;line-height:1.3}
+#flowList .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#ffd23f;border:1px solid #c98a00}
+#flowMenu #flowList span.nm{flex:1;font-size:12px;color:var(--ink)}
+#flowList small{display:block;font-size:10px;font-weight:500;color:var(--mut)}
+#flowMenu #flowList span.act{min-width:34px;text-align:center;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+</style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
 <header class="top" aria-label="Simulator toolbar">
@@ -304,6 +317,13 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
         <button data-tool="select" class="on" title="Select / move (Esc) · drag on empty space = box select (left to right: inside, right to left: touching) · Shift = add · pan: middle / right button or Alt+drag"><i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i><span>Select</span></button><button data-tool="wire" title="Draw wire (W)"><i class="fa-solid fa-pen-ruler" aria-hidden="true"></i><span>Wire</span></button><i class="sep"></i>
         <button id="tRot" title="Rotate 45° each click (R) · Shift+click or Shift+R = back 45° · 0, 45, 90 ... 315, 360 = 0"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Rotate</span></button><button id="tMir" title="Flip (M) - swaps the two ends of the part (LED anode/cathode, battery +/-, diode, transistor...)"><i class="fa-solid fa-left-right" aria-hidden="true"></i><span>Flip</span></button><button id="tUndo" title="Undo (Ctrl+Z)"><i class="fa-solid fa-reply" aria-hidden="true"></i><span>Undo</span></button><button id="tRedo" title="Redo (Ctrl+Y)"><i class="fa-solid fa-share" aria-hidden="true"></i><span>Redo</span></button><button id="tDel" title="Delete (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Delete</span></button><button id="tCopy" title="Copy the selected parts (Ctrl+C) · Ctrl+X = cut"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copy</span></button><button id="tPaste" title="Paste copied parts (Ctrl+V)"><i class="fa-solid fa-paste" aria-hidden="true"></i><span>Paste</span></button><button id="tAll" title="Select all parts (Ctrl+A)"><i class="fa-solid fa-object-group" aria-hidden="true"></i><span>All</span></button><i class="sep"></i>
         <button id="tFit" title="Fit to view (F)"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Fit</span></button><button id="tZi" title="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i><span>Zoom In</span></button><button id="tZo" title="Zoom out"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i><span>Zoom Out</span></button><i class="sep"></i>
+        <div id="flowMenu">
+          <button id="tEl" class="on" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="flowList" title="Choose Electron Flow or Conventional Flow, stop or start"><i class="fa-solid fa-bolt" aria-hidden="true"></i><span><b id="flowNow">Electron</b> ▾</span></button>
+          <div id="flowList" role="group" aria-label="Current flow" hidden>
+            <button type="button" data-flow="electron"><em class="dot"></em><span class="nm">Electron Flow<small>Negative (−) to positive (+)</small></span><span class="act">Stop</span></button>
+            <button type="button" data-flow="conventional"><em class="dot"></em><span class="nm">Conventional Flow<small>Positive (+) to negative (−)</small></span><span class="act">Start</span></button>
+          </div>
+        </div>
         <div class="viewsw" title="Swap component drawing: Schematic symbols ⇄ Realistic components (T)">
           <span class="vl on" id="vlSch">Schematic</span>
           <button id="viewRocker" class="rocker" type="button" role="switch" aria-checked="false" aria-label="Swap between Schematic and Realistic components"><b class="knob"></b></button>
@@ -369,7 +389,8 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
 <script src="wire.js?v=wirefix4"></script>
 <script src="ngspice.js?v=fwbridge2"></script>
 <script src="circuit-state.js?v=wirefix3"></script>
-<script src="electronflow.js?v=cs7"></script>
+<script src="electronflow.js?v=cv1"></script>
+<script src="convent-flow.js?v=cv1"></script>
 <script src="dmm.js?v=switchdefault4-flip2"></script>
 <script src="dmm-examples.js?v=cs3"></script>
 <script src="potentiometer.js?v=1"></script>

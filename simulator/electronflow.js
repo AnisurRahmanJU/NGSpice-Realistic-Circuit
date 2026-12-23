@@ -30,6 +30,7 @@
   var NS = "http://www.w3.org/2000/svg";
   var enabled = true;
   var speedMode = "normal";
+  var sense = 1;             // 1 = electron flow (- to +), -1 = conventional flow (+ to -), set by convent-flow.js
   var layer = null;          // <g id="eflow">
   var geom = null;           // cached wire geometry
   var geomSig = "";
@@ -416,7 +417,7 @@
       var dir;
       if (idle) dir = d.dir || -1; else { dir = I > 0 ? -1 : 1; d.dir = dir; }
       var speed = idle ? CFG.minSpeed * 0.5 * mult : (CFG.minSpeed + (CFG.maxSpeed - CFG.minSpeed) * Math.sqrt(rel)) * mult;
-      d.ph = (d.ph + dir * speed * dt) % d.gap; if (d.ph < 0) d.ph += d.gap;
+      d.ph = (d.ph + sense * dir * speed * dt) % d.gap; if (d.ph < 0) d.ph += d.gap;
       for (var i = 0; i < d.n; i++) {
         var s = (d.ph + i * d.gap) % d.len;
         d.els[i].setAttribute("cx", (d.x1 + d.ux * s).toFixed(1));
@@ -482,27 +483,15 @@
 
   function injectUI() {
     var tools = document.querySelector(".tools");
-    if (!tools || document.getElementById("tEl")) return;
-    var sep = document.createElement("i"); sep.className = "sep";
-    var b = document.createElement("button");
-    b.id = "tEl"; b.className = "on"; b.type = "button";
-    b.title = "Electron flow runs non-stop (DC) - click to stop / start it";
-    b.innerHTML = '<i class="fa-solid fa-bolt" aria-hidden="true"></i><span>Stop Flow</span>';
-    b.onclick = function () {
-      enabled = !enabled; b.classList.toggle("on", enabled);
-      b.querySelector("span").textContent = enabled ? "Stop Flow" : "Start Flow";
-      if (!enabled) clearLayer(); else dirty = true;
-    };
+    if (!tools || document.getElementById("tElSpd")) return;   // Stop / Start menu: index.html + convent-flow.js
     var sel = document.createElement("select");
-    sel.id = "tElSpd"; sel.title = "Electron flow speed"; sel.setAttribute("aria-label", "Electron flow speed");
+    sel.id = "tElSpd"; sel.title = "Flow speed"; sel.setAttribute("aria-label", "Flow speed");
     [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].forEach(function (o) {
       var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op);
     });
     sel.value = speedMode;
     sel.onchange = function () { speedMode = sel.value; };
     var anchor = document.querySelector(".tools .viewsw");
-    tools.insertBefore(sep, anchor || null);
-    tools.insertBefore(b, anchor || null);
     tools.insertBefore(sel, anchor || null);
   }
 
@@ -519,7 +508,8 @@
   /* tiny public API */
   window.ElectronFlow = {
     config: CFG,
-    enable: function (v) { enabled = v !== false; var b = document.getElementById("tEl"); if (b) b.classList.toggle("on", enabled); if (!enabled) clearLayer(); },
+    enable: function (v) { enabled = v !== false; if (!enabled) clearLayer(); else dirty = true; },
+    setSense: function (v) { sense = v < 0 ? -1 : 1; },
     setSpeed: function (m) { if (CFG.multipliers[m]) speedMode = m; }
   };
 })();
