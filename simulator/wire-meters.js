@@ -37,12 +37,12 @@
       let i = amps.get(w) || 0;
       if (i < 1e-9) i = 0;
       const r = window.wireReadResistance(w);
-      out.set(w, { v, i, p: w.fb ? 0 : i * i * r, g: w.fb ? 0 : r > 0 ? 1 / r : Infinity, drop: i * r });
+      out.set(w, { gnd: net === '0', v, i, p: w.fb ? 0 : i * i * r, g: w.fb ? 0 : r > 0 ? 1 / r : Infinity, drop: i * r });
     });
     return out;
   }
 
-  const text = (k, m) => fmt(m[k], { v: 'V', i: 'A', p: 'W', g: 'S' }[k]);
+  const text = (k, m) => fmt(m[k], { v: 'V', i: 'A', p: 'W', g: 'S' }[k]) + (k === 'v' && m.gnd ? ' (GND)' : '');
 
   /* label beside the middle of the wire's longest segment */
   function label(w, m, U) {
