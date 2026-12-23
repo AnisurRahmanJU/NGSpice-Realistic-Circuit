@@ -67,13 +67,13 @@
     return '#' + h(n >> 16 & 255) + h(n >> 8 & 255) + h(n & 255);
   };
   const R2 = (n) => Math.round(n * 100) / 100;
-  /* insulation width from the conductor diameter (square root of the mm² area): AWG 10 = 8, AWG 30 = 4.2.
-     Ideal wires (no gauge) are 5.6. */
+  /* insulation width from the conductor diameter (square root of the mm² area): AWG 10 = 10, AWG 30 = 2.
+     Ideal wires (no gauge) keep the standard 4.6. */
   const widthFor = (awg) => {
     const a = AREA_MM2[awg];
-    if (!a) return 5.6;
+    if (!a) return 4.6;
     const lo = Math.sqrt(AREA_MM2[30]), hi = Math.sqrt(AREA_MM2[10]);
-    return Math.round((4.2 + 3.8 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
+    return Math.round((2 + 8 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
   };
   /* o = { U, halo: css colour of a selection / net / short-circuit halo or '' } */
   global.wireRealisticSVG = function (wire, o) {
@@ -115,8 +115,7 @@
     if (L1 > 0) s += copper(`M${P[n-1][0]} ${P[n-1][1]}L${Q[n-1][0]} ${Q[n-1][1]}`);
     s += `<path d="${d}" class="we" fill="none" stroke="${edge}" stroke-width="${R2(W + 1.4)}" stroke-linecap="round" stroke-linejoin="round"/>` +
          `<path d="${d}" class="wb" fill="none" stroke="${body}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>` +
-         `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="${R2(W * 0.5)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${R2(-.4 * k)} ${R2(-.7 * k)})"/>` +
-         `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="${R2(1.1 * k)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${R2(-.5 * k)} ${R2(-k)})"/>`;
+         `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="${R2(1.1 * k)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${R2(-.5 * k)} ${R2(-k)})"/>`;
     return s + '</g>';
   };
   global.wireSetInsulation = function (wire, key) {
