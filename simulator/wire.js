@@ -67,6 +67,14 @@
     return '#' + h(n >> 16 & 255) + h(n >> 8 & 255) + h(n & 255);
   };
   const R2 = (n) => Math.round(n * 100) / 100;
+  /* insulation width from the conductor diameter (square root of the mm² area): AWG 10 = 10, AWG 30 = 2.
+     Ideal wires (no gauge) keep the standard 4.6. */
+  const widthFor = (awg) => {
+    const a = AREA_MM2[awg];
+    if (!a) return 4.6;
+    const lo = Math.sqrt(AREA_MM2[30]), hi = Math.sqrt(AREA_MM2[10]);
+    return Math.round((2 + 8 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
+  };
   /* o = { U, halo: css colour of a selection / net / short-circuit halo or '' } */
   global.wireRealisticSVG = function (wire, o) {
     if (!wire || !Array.isArray(wire.pts) || wire.pts.length < 2) return '';
@@ -75,6 +83,7 @@
     const P = wire.pts.map((q) => [q[0] * U, q[1] * U]);
     const auto = !INS[wire.ins], c = INS[wire.ins] || AUTO;
     const burnt = !!wire.ch;
+    const W = widthFor(wire.awg), k = W / 4.6;
     const body = burnt ? '#3a2d25' : c[1], edge = burnt ? '#120d0a' : c[2];
     /* bare copper only where the wire meets a component pin or has a free end; where two wires meet (junction)
        the insulation simply continues with a round cap, so joints look continuous */
@@ -86,12 +95,12 @@
       return len ? [R2(a[0] + (b[0] - a[0]) / len * L), R2(a[1] + (b[1] - a[1]) / len * L)] : a;
     };
     const dPts = (A) => 'M' + A.map((q) => q[0] + ' ' + q[1]).join('L');
-    const copper = (d) => `<path d="${d}" fill="none" stroke="#8f4f1d" stroke-width="3.4" stroke-linecap="butt" stroke-linejoin="round"/>` +
-                          `<path d="${d}" fill="none" stroke="#f2b56b" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>`;
+    const copper = (d) => `<path d="${d}" fill="none" stroke="#8f4f1d" stroke-width="${R2(3.4 * k)}" stroke-linecap="butt" stroke-linejoin="round"/>` +
+                          `<path d="${d}" fill="none" stroke="#f2b56b" stroke-width="${R2(1.4 * k)}" stroke-linecap="butt" stroke-linejoin="round"/>`;
     let total = 0;
     for (let i = 0; i + 1 < n; i++) total += Math.hypot(P[i+1][0] - P[i][0], P[i+1][1] - P[i][1]);
     let s = '<g class="rwire" pointer-events="none"' + (auto ? ' data-auto="1"' : '') + (burnt ? ' data-burnt="1"' : '') + '>';
-    if (o.halo) s += `<path d="${dPts(P)}" fill="none" stroke="${o.halo}" stroke-opacity=".45" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (o.halo) s += `<path d="${dPts(P)}" fill="none" stroke="${o.halo}" stroke-opacity=".45" stroke-width="${R2(W + 5.4)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     /* very short wire (auto-routed stub, under 2.5 grid units): plain bare copper between pin and junction */
     if (total < 25 && (bare0 || bare1)) return s + copper(dPts(P)) + '</g>';
     const first = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
@@ -104,9 +113,9 @@
     /* bare copper first, the insulation (round cap at BOTH ends) is drawn over its inner part */
     if (L0 > 0) s += copper(`M${P[0][0]} ${P[0][1]}L${Q[0][0]} ${Q[0][1]}`);
     if (L1 > 0) s += copper(`M${P[n-1][0]} ${P[n-1][1]}L${Q[n-1][0]} ${Q[n-1][1]}`);
-    s += `<path d="${d}" class="we" fill="none" stroke="${edge}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` +
-         `<path d="${d}" class="wb" fill="none" stroke="${body}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>` +
-         `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(-.5 -1)"/>`;
+    s += `<path d="${d}" class="we" fill="none" stroke="${edge}" stroke-width="${R2(W + 1.4)}" stroke-linecap="round" stroke-linejoin="round"/>` +
+         `<path d="${d}" class="wb" fill="none" stroke="${body}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>` +
+         `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="${R2(1.1 * k)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${R2(-.5 * k)} ${R2(-k)})"/>`;
     return s + '</g>';
   };
   global.wireSetInsulation = function (wire, key) {
