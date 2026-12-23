@@ -5,8 +5,8 @@
   'use strict';
   const AREA_MM2 = {
     10:5.26,11:4.17,12:3.31,13:2.62,14:2.08,15:1.65,16:1.31,
-    17:1.04,18:0.823,19:0.653,20:0.518,21:0.410,22:0.326,23:0.258,
-    24:0.205,25:0.162,26:0.129,27:0.102,28:0.081,29:0.0642,30:0.0509
+    17:1.04,18:0.82,19:0.65,20:0.52,21:0.41,22:0.33,23:0.26,
+    24:0.21,25:0.16,26:0.13,27:0.10,28:0.08,29:0.06,30:0.05
   };
   /* Reference Ω/m values supplied for the simulator. Keep this table shared by
      the properties panel and NGSpice netlist so the DMM measures the same R. */
@@ -18,7 +18,11 @@
   };
   const DEFAULT_AWG = 20;
   /* current (A) above which a wire of this gauge overheats; at 2x this current it catches fire (live-effects.js) */
-  const MAX_A = { 30:2.2, 28:2.8, 26:3.6, 24:4.5, 22:5.6, 20:7.1, 18:8.9, 16:11.4, 14:14.2, 12:18.0, 10:22.6 };
+  const MAX_A = {
+    10:22.6,11:20.2,12:18.0,13:16.0,14:14.2,15:12.7,16:11.4,
+    17:10.1,18:8.9,19:8.0,20:7.1,21:6.3,22:5.6,23:5.0,
+    24:4.5,25:4.0,26:3.6,27:3.2,28:2.8,29:2.5,30:2.2
+  };
   global.WIRE_MAX_A = MAX_A;
   global.WIRE_AWG = AREA_MM2;
   global.WIRE_OHM_PER_M = OHM_PER_M;
@@ -115,7 +119,7 @@
     const options = ['<option value="0" '+(selected===0?'selected':'')+'>Ideal connection (0 Ω)</option>'];
     Object.keys(AREA_MM2).map(Number).sort((a,b)=>a-b).forEach(awg => {
       const area = AREA_MM2[awg];
-      options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${awg===30?'0.0509':area.toString()} mm² · ${OHM_PER_M[awg]} Ω/m)${MAX_A[awg] ? ' · overheats above ' + MAX_A[awg].toFixed(1) + ' A' : ''}</option>`);
+      options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${area.toFixed(2)} mm² - ${OHM_PER_M[awg]} Ω/m - ${MAX_A[awg].toFixed(1)} A)</option>`);
     });
     const length = global.wireLengthM(wire), resistance = global.wireResistance(wire);
     const mmNow = global.WIRE_MM_PER_GRID || 10;
