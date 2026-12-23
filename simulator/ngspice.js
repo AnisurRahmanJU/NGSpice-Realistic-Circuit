@@ -266,7 +266,7 @@ function stampDev(d,m,x,mode,C,X){
 function newton(C,mode,x0,X,maxit){
   let x=x0;maxit=maxit||100;
   for(let it=0;it<maxit;it++){
-    C.lim=false;const m=mk(C,false);for(let i=0;i<C.nn;i++)m.A[i*m.S+i]+=1e-12;
+    C.lim=false;const m=mk(C,false);for(let i=0;i<C.nn;i++)m.A[i*m.S+i]+=X.gmin||1e-12;
     C.devs.forEach(d=>stampDev(d,m,x,mode,C,X));
     if(C.icOn&&C.nic)C.nic.forEach(q=>{ad(m,q.i,q.i,1e4);rh(m,q.i,1e4*q.v)});
     const xn=solve(m.A,m.b,m.S);if(!xn||xn.some(isNaN))return null;
@@ -353,7 +353,9 @@ function runSim(M){
       if(d.t==='C'){const v=V(d.a)-V(d.b);d.ip=d.g*v+d.ie;d.vp=v}else if(d.t==='L'){d.ip=xc[d.k];d.vp=V(d.a)-V(d.b)}})};
     const step=(t1,hh,dp)=>{X2.t=t1;X2.h=hh;const xn=newton(C,'tran',xc,X2);
       if(xn){xc=xn;const chg=swUpd(C,xc);upd();X2.first=!!chg;return true}
-      if(dp>=5)return false;const hm=hh/2;return step(t1-hm,hm,dp+1)&&step(t1,hm,dp+1)};
+      if(dp>=5){if(X2.gmin)return false;
+        /* floating circuit (no ground) + milliohm wire resistors can stall Newton: add a tiny 1 nS leak and retry, only when the step would otherwise fail */
+        X2.gmin=1e-9;return step(t1,hh,dp)}const hm=hh/2;return step(t1-hm,hm,dp+1)&&step(t1,hm,dp+1)};
     const TSW=[];swRestore(C,SW0);
     if(t0<=0){T.push(0);XS.push(Float64Array.from(xT));TSW.push(swSnap(C))}
     const ns=Math.round(tf/h);
@@ -1965,7 +1967,9 @@ TOPICS.forEach(t=>t.items.forEach(it=>{const ls=String(it.net).split('\n');
   if(fast)it.net=ls.map(l=>{const m=/^(\s*C\w*\s+\S+\s+\S+\s+)(\S+)(.*)$/i.exec(l);return m&&num(m[2])<=1e-9&&!/\bfmax\s*=/i.test(l)?m[1]+m[2]+m[3].replace(/\s+$/,'')+' fmax=10meg':l}).join('\n')}));
 TOPICS.forEach((t,i)=>topic.add(new Option(`${i+1}. ${t.topic} (${t.items.length})`,i)));
 function fillEx(){exsel.innerHTML=TOPICS[topic.value].items.map(it=>`<option value="${it.n}">${it.n}. ${esc(it.title)}</option>`).join('')}
-function loadSel(){const it=TOPICS[topic.value].items.find(x=>x.n==exsel.value);if(it)loadText(it.net,it.desc)}
+function loadSel(){const it=TOPICS[topic.value].items.find(x=>x.n==exsel.value);if(!it)return;loadText(it.net,it.desc);
+  /* a "fixed" example has no power switch to click, so nothing rebuilds its netlist: do it now, so the default AWG 22 wire resistors (RWIRE) are simulated from the start */
+  if(it.fixed&&!S.P.errs.length)afterEdit()}
 topic.onchange=()=>{fillEx();loadSel()};exsel.onchange=loadSel;
 $('#bNew').onclick=()=>{SIMLIVE=false;stopAnim(true);S.M=newModel();S.sel.clear();S.selW=null;S.hist=[];S.fut=[];S.desc='';S.touched=false;writeText(genNetlist(S.M),true);draw();inspect();fit();RES=null;showTab()};
 $('#bOpen').onclick=()=>$('#fileIn').click();
