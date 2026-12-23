@@ -59,7 +59,7 @@
   };
   global.WIRE_INSULATION = INS;
   global.WIRE_DEFAULT_INS = 'auto';   /* auto = + wire red, - wire green (live-effects.js paints it) */
-  const AUTO = ['Auto (+ red / - green, schematic default)', '#2e9e46', '#14582e'];
+  const AUTO = ['Auto', '#2e9e46', '#14582e'];
   global.wireShade = function (hex, f) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#14582e';
     const n = parseInt(m[1], 16), k = f == null ? 0.5 : f;
