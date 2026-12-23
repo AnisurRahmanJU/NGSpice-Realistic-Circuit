@@ -456,8 +456,8 @@
     return out;
   }
   /* Current in each wire. When the simulated netlist holds the RWIRE resistors of this schematic, read it from the
-     solved node voltages (exact). Without them (a typed netlist not yet edited on the canvas) only wires with an
-     explicitly chosen gauge are estimated from the part pin currents. */
+     solved node voltages (exact). Without them (a typed netlist not yet edited on the canvas) every wire, default
+     gauge or chosen gauge, is estimated from the part pin currents. */
   function solvedAmps(R, x, sel) {
     try {
       var dev = new Map();
@@ -472,9 +472,7 @@
         return out;
       }
     } catch (err) { /* fall back to the estimate */ }
-    var est = wireAmps(R, x, sel);
-    est.forEach(function (_, w) { if (w.awg == null) est.delete(w); });
-    return est;
+    return wireAmps(R, x, sel);
   }
   window.WIRE_AMPS = solvedAmps;
   window.WIRE_SHORT_PATH = shortPath;
