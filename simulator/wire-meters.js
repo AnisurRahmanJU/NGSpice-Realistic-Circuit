@@ -1,7 +1,7 @@
 /* wire-meters.js — Show Voltage / Current / Power / Conductance on wires.
  * Load after live-effects.js. Flags are stored per wire: wire.meter = {v,i,p,g}.
  *   V = node voltage to ground,  I = wire current (A),
- *   P = I²R lost in the wire,    G = 1/R  (ideal 0 Ω wire: P = 0, G = ∞) */
+ *   P = I²R lost in the wire,    G = 1/R  (AWG 22 unless another gauge or Ideal is chosen) */
 (function () {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
@@ -36,7 +36,7 @@
       }
       let i = amps.get(w) || 0;
       if (i < 1e-9) i = 0;
-      const r = window.wireResistance(w);
+      const r = window.wireReadResistance(w);
       out.set(w, { v, i, p: w.fb ? 0 : i * i * r, g: w.fb ? 0 : r > 0 ? 1 / r : Infinity, drop: i * r });
     });
     return out;

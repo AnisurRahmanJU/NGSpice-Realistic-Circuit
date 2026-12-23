@@ -34,6 +34,13 @@
     for (let i=0;i+1<wire.pts.length;i++) mm += Math.hypot(wire.pts[i+1][0]-wire.pts[i][0], wire.pts[i+1][1]-wire.pts[i][1]) * global.WIRE_MM_PER_GRID;
     return mm / 1000;
   };
+  /* Resistance used for on-wire readings. A wire with no gauge chosen (awg undefined) reads as AWG 22;
+     awg 0 = ideal. Only an explicitly chosen gauge is written into the netlist. */
+  global.WIRE_READ_AWG = 22;
+  global.wireReadResistance = function (wire) {
+    if (wire && wire.awg == null) return OHM_PER_M[global.WIRE_READ_AWG] * global.wireLengthM(wire);
+    return global.wireResistance(wire);
+  };
   global.wireResistance = function (wire) {
     /* No AWG selected = ideal wire. A physical resistance is enabled only
        when the user explicitly chooses a gauge in Wire Properties. */
@@ -170,12 +177,13 @@
   global.wirePropertiesHTML = function (wire) {
     const rawSelected = wire && wire.awg != null ? Number(wire.awg) : 0;
     const selected = rawSelected >= 10 && rawSelected <= 30 ? rawSelected : 0;
-    const options = ['<option value="0" '+(selected===0?'selected':'')+'>Ideal connection (0 Ω)</option>'];
+    const isDefault = !wire || wire.awg == null;
+    const options = [`<option value="" ${isDefault?'selected':''}>Default: AWG 22 (readings only)</option>`, `<option value="0" ${!isDefault&&selected===0?'selected':''}>Ideal connection (0 Ω)</option>`];
     Object.keys(AREA_MM2).map(Number).sort((a,b)=>a-b).forEach(awg => {
       const area = AREA_MM2[awg];
       options.push(`<option value="${awg}" ${selected===awg?'selected':''}>AWG ${awg} (${area.toFixed(2)} mm² - ${OHM_PER_M[awg]} Ω/m - ${MAX_A[awg].toFixed(1)} A)</option>`);
     });
-    const length = global.wireLengthM(wire), resistance = global.wireResistance(wire);
+    const length = global.wireLengthM(wire), resistance = global.wireReadResistance(wire);
     const mmNow = global.WIRE_MM_PER_GRID || 10;
     const mmOpts = [10, 25, 50, 100, 250, 500, 1000].map((v) => `<option value="${v}" ${v===mmNow?'selected':''}>${v} mm per grid unit${v===10?' (default)':''}</option>`).join('');
     const insSel = wire && INS[wire.ins] ? wire.ins : 'auto';
@@ -183,12 +191,12 @@
     return `<div class="field">Wire colour (Schematic &amp; Realistic view)<select id="wireIns">${insOpts}</select></div><div class="field">Wire gauge (AWG)<select id="wireAwg">${options.join('')}</select></div>
       <div class="field"><button type="button" id="wireAwgAll">Apply this gauge to ALL wires</button></div>
       <div class="field">Wire length scale (whole circuit)<select id="wireScale">${mmOpts}</select></div>
-      <p class="hint">Length: ${length.toFixed(3)} m · Resistance: <b>${resistance < 1 ? (resistance*1000).toFixed(3)+' mΩ' : resistance.toFixed(6)+' Ω'}</b><br>New wires are ideal connections by default. Select AWG 10–30 to enable physical resistance in NGSpice and DMM Ω / continuity measurements. Grid scale: ${mmNow} mm per grid unit. Use <b>Apply to ALL wires</b> so Ammeter, Voltmeter and DMM include the whole circuit's wire resistance; a larger length scale makes the effect easier to see.</p>`;
+      <p class="hint">Length: ${length.toFixed(3)} m · Resistance: <b>${resistance < 1 ? (resistance*1000).toFixed(3)+' mΩ' : resistance.toFixed(6)+' Ω'}</b><br>Wires use AWG 22 for their readings by default. The NGSpice netlist and DMM treat them as 0 Ω until you choose a gauge from AWG 10–30 here. Grid scale: ${mmNow} mm per grid unit. Use <b>Apply to ALL wires</b> so Ammeter, Voltmeter and DMM include the whole circuit's wire resistance; a larger length scale makes the effect easier to see.</p>`;
   };
   document.addEventListener('click', function (event) {
     if (event.target && event.target.id === 'wireAwgAll') {
       const api = global.WIRE_API, sel = document.getElementById('wireAwg');
-      if (api && typeof api.setAllAWG === 'function') api.setAllAWG(sel ? sel.value : 0);
+      if (api && typeof api.setAllAWG === 'function') api.setAllAWG(sel ? sel.value : '');
     }
   });
   document.addEventListener('change', function (event) {

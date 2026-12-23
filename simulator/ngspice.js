@@ -626,7 +626,7 @@ function extract(M){
     on.sort((a,b)=>(a[0]-x1)*(x2-x1)+(a[1]-y1)*(y2-y1)-((b[0]-x1)*(x2-x1)+(b[1]-y1)*(y2-y1)));
     if(s.w.fb){   /* burnt-out wire: (almost) open circuit */
       for(let i=0;i+1<on.length;i++)wireRes.push({a:on[i][2],b:on[i+1][2],ohm:1e9});
-    }else if(s.w.awg==null){
+    }else if(!(s.w.awg>=10)){
       on.forEach(([, ,k])=>uni(k,K(x1,y1)));
     }else{
       const raw=Number(s.w.awg),awg=(raw>=10&&raw<=30)?raw:(window.WIRE_DEFAULT_AWG||20),perM=window.WIRE_OHM_PER_M&&window.WIRE_OHM_PER_M[awg];
@@ -1159,7 +1159,7 @@ function dropAutoModel(M,p,old){const D=SYMS[p.t];if(!D||!D.mdl||!old)return;con
   const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp('^\\.model\\s+'+esc(old)+'\\s+'+esc(D.mdl)+'\\s*$','i');
   const i=M.dirs.findIndex(d=>re.test(d.trim()));if(i>=0)M.dirs.splice(i,1)}
 function mutate(fn,key,keep){const now=Date.now();if(!(key&&key===S.lastKey&&now-S.lastT<900)){S.hist.push(JSON.stringify(S.M));if(S.hist.length>120)S.hist.shift()}S.fut=[];S.lastKey=key||'';S.lastT=now;fn();afterEdit(keep)}
-window.WIRE_API={setInsulation:function(key){if(!S.selW)return;mutate(()=>{window.wireSetInsulation(S.selW,key)},'wire-ins')},setAWG:function(value){if(!S.selW)return;const awg=Number(value);mutate(()=>{if(awg>=10&&awg<=30)S.selW.awg=awg;else delete S.selW.awg;},'wire-awg');needRun();},setAllAWG:function(value){const awg=Number(value);mutate(()=>{S.M.wires.forEach(w=>{if(awg>=10&&awg<=30)w.awg=awg;else delete w.awg})},'wire-awg-all');needRun();},setScale:function(value){const mm=Number(value);if(!(mm>0))return;window.WIRE_MM_PER_GRID=mm;mutate(()=>{S.M.wireMm=mm},'wire-scale');needRun();}};
+window.WIRE_API={setInsulation:function(key){if(!S.selW)return;mutate(()=>{window.wireSetInsulation(S.selW,key)},'wire-ins')},setAWG:function(value){if(!S.selW)return;const awg=Number(value);mutate(()=>{if(value==='')delete S.selW.awg;else S.selW.awg=awg>=10&&awg<=30?awg:0;},'wire-awg');needRun();},setAllAWG:function(value){const awg=Number(value);mutate(()=>{S.M.wires.forEach(w=>{if(value==='')delete w.awg;else w.awg=awg>=10&&awg<=30?awg:0})},'wire-awg-all');needRun();},setScale:function(value){const mm=Number(value);if(!(mm>0))return;window.WIRE_MM_PER_GRID=mm;mutate(()=>{S.M.wireMm=mm},'wire-scale');needRun();}};
 /* ---------- automatic initial conditions (.ic) ----------
    * every capacitor gets a start voltage:  .ic v(node)=value
        value = the capacitor's own IC= if it has one;
