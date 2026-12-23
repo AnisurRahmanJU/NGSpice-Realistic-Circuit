@@ -86,7 +86,8 @@
     const a = P[best], b = P[best+1];
     return { i: best, len, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, deg: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI };
   };
-  global.wireBreakPoint = (pts, U) => breakAt(pts.map((q) => [q[0] * U, q[1] * U]));
+  const drawnBreak = new WeakMap();   /* where the copper of each burned wire was actually drawn */
+  global.wireBreakPoint = (wire) => drawnBreak.get(wire);
   /* burned-out wire: two melted insulation ends with glowing copper strands between them */
   const burnedSVG = (Q, W, body) => {
     const m = breakAt(Q), B = Math.max(W, 6), h = Math.min(B * 2.2, m.len * 0.3), a = Q[m.i], b = Q[m.i+1];
@@ -151,6 +152,7 @@
     if (wire.fb && breakAt(Q).len >= 24) {
       if (L0 > 0) s += copper(`M${P[0][0]} ${P[0][1]}L${Q[0][0]} ${Q[0][1]}`);
       if (L1 > 0) s += copper(`M${P[n-1][0]} ${P[n-1][1]}L${Q[n-1][0]} ${Q[n-1][1]}`);
+      drawnBreak.set(wire, breakAt(Q));
       return s + burnedSVG(Q, W, auto ? '#2b2f36' : c[1]) + '</g>';
     }
     /* bare copper first, the insulation (round cap at BOTH ends) is drawn over its inner part */
