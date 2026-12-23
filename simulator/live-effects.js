@@ -669,6 +669,17 @@
       try { mutate(() => { burnNow.forEach(([w, m]) => { w.fb = 1; w.ch = 1; w.why = m; }); }); }
       catch (e) { burnNow.forEach(([w, m]) => { w.fb = 1; w.ch = 1; w.why = m; }); }
       burnNow.forEach(([w]) => { wBurnAt.set(w, now); wHeat.delete(w); });
+      /* dead short: a source whose two terminals are joined by wire alone (any gauge) burns together with the wire */
+      try {
+        /* look at the loop as it was just before burning: the wires that burned now still count as joined */
+        const just = burnNow.map((q) => q[0]);
+        const I = extract(Object.assign({}, S.M, { wires: S.M.wires.filter((w) => !w.fb || just.includes(w)).map((w) => Object.assign({}, w, { awg: undefined, fb: undefined })) }));
+        S.M.parts.forEach((p) => {
+          if (p.t !== 'V' || p.bn) return;
+          const a = I.pin[p.id + '.1'], b = I.pin[p.id + '.2'];
+          if (shortNm.indexOf(String(p.n).toLowerCase()) >= 0 || (a != null && a === b)) burn(p, 'Short circuit: ' + p.n + ' has a wire straight across its terminals', null);
+        });
+      } catch (e) { /* ignore */ }
       setTimeout(() => { try { const i = blockInfo(); if (i) { if (window.CIRC) window.CIRC.stopOutput(); scopeMsg(i, true); } } catch (e) { /* ignore */ } }, 60);
     }
     return [...new Set(msgs)];
