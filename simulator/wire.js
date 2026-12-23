@@ -76,6 +76,43 @@
     return Math.round((2 + 8 * (Math.sqrt(a) - lo) / (hi - lo)) * 100) / 100;
   };
   global.wireWidth = widthFor;   /* used by the overheat glow (live-effects.js) */
+  /* Where a burned-out wire breaks: the middle of its longest segment (pixel units). */
+  const breakAt = (P) => {
+    let best = 0, len = 0;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const L = Math.hypot(P[i+1][0] - P[i][0], P[i+1][1] - P[i][1]);
+      if (L > len) { len = L; best = i; }
+    }
+    const a = P[best], b = P[best+1];
+    return { i: best, len, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, deg: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI };
+  };
+  global.wireBreakPoint = (pts, U) => breakAt(pts.map((q) => [q[0] * U, q[1] * U]));
+  /* burned-out wire: two melted insulation ends with glowing copper strands between them */
+  const burnedSVG = (Q, W, body) => {
+    const m = breakAt(Q), B = Math.max(W, 6), h = Math.min(B * 2.2, m.len * 0.3), a = Q[m.i], b = Q[m.i+1];
+    const ux = (b[0] - a[0]) / m.len, uy = (b[1] - a[1]) / m.len;
+    const c0 = [R2(m.x - ux * h), R2(m.y - uy * h)], c1 = [R2(m.x + ux * h), R2(m.y + uy * h)];
+    const d = (A) => 'M' + A.map((q) => q[0] + ' ' + q[1]).join('L');
+    const path = (p, c, w, extra) => `<path d="${p}" fill="none" stroke="${c}" stroke-width="${R2(w)}" stroke-linecap="round" stroke-linejoin="round"${extra || ''}/>`;
+    let s = '';
+    [d(Q.slice(0, m.i + 1).concat([c0])), d([c1].concat(Q.slice(m.i + 1)))].forEach((p) => {
+      s += path(p, '#0b0c0e', W + 1.4) + path(p, body, W, ' class="wb"') + path(p, '#fff', W * 0.22, ' stroke-opacity=".3"');
+    });
+    /* everything below is drawn along the x axis, then turned onto the segment */
+    let g = `<ellipse rx="${R2(h * 1.15)}" ry="${R2(B * 0.95)}" fill="#ff5a00" opacity=".35"><animate attributeName="opacity" values=".2;.5;.28;.45;.2" dur="1.3s" repeatCount="indefinite"/></ellipse>`;
+    const strand = (off, c, w) => path(`M${R2(-h)} ${R2(off * 0.25)}C${R2(-h * 0.45)} ${R2(off * 1.5)} ${R2(h * 0.35)} ${R2(off * 0.6)} ${R2(h)} ${R2(off * 0.3)}`, c, w);
+    [-0.5, -0.3, -0.1, 0.12, 0.32, 0.5].forEach((f, i) => {
+      g += strand(f * B, '#7a2606', B * 0.24) + strand(f * B, ['#c2521a', '#ff7a12', '#ffb52e'][i % 3], B * 0.15);
+    });
+    g += path(`M${R2(-h * 0.5)} 0Q0 ${R2(B * 0.18)} ${R2(h * 0.45)} ${R2(-B * 0.05)}`, '#fff0a8', B * 0.14);
+    /* melted, dripping insulation lips */
+    [-1, 1].forEach((e) => {
+      [[0, -0.42, 0.24], [0.14, -0.12, 0.2], [-0.04, 0.16, 0.25], [0.1, 0.44, 0.21], [-0.05, 0.62, 0.12]].forEach((q) => {
+        g += `<circle cx="${R2(e * (h - q[0] * B))}" cy="${R2(q[1] * W)}" r="${R2(Math.max(q[2] * W, 0.8))}" fill="#141112"/>`;
+      });
+    });
+    return s + `<g transform="translate(${R2(m.x)} ${R2(m.y)}) rotate(${R2(m.deg)})">${g}</g>`;
+  };
   /* o = { U, halo: css colour of a selection / net / short-circuit halo or '' } */
   global.wireRealisticSVG = function (wire, o) {
     if (!wire || !Array.isArray(wire.pts) || wire.pts.length < 2) return '';
@@ -111,6 +148,11 @@
     Q[0] = toward(P[0], P[1], L0);
     Q[n-1] = toward(P[n-1], P[n-2], L1);
     const d = dPts(Q);
+    if (wire.fb && breakAt(Q).len >= 24) {
+      if (L0 > 0) s += copper(`M${P[0][0]} ${P[0][1]}L${Q[0][0]} ${Q[0][1]}`);
+      if (L1 > 0) s += copper(`M${P[n-1][0]} ${P[n-1][1]}L${Q[n-1][0]} ${Q[n-1][1]}`);
+      return s + burnedSVG(Q, W, auto ? '#2b2f36' : c[1]) + '</g>';
+    }
     /* bare copper first, the insulation (round cap at BOTH ends) is drawn over its inner part */
     if (L0 > 0) s += copper(`M${P[0][0]} ${P[0][1]}L${Q[0][0]} ${Q[0][1]}`);
     if (L1 > 0) s += copper(`M${P[n-1][0]} ${P[n-1][1]}L${Q[n-1][0]} ${Q[n-1][1]}`);
