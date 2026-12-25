@@ -1,6 +1,6 @@
 /* node-code.js - load AFTER ngspice.js (best: after link.js).
    1) Select a part or wire on the canvas -> its netlist line(s) blink in the NGSpice editor.
-   2) Node names are shown by default ("Visible" is ticked for every part and wire), on screen and in SVG / PNG export.
+   2) Node names are hidden by default; show them from the toolbar "Nodes" menu ("Visible" is ticked for every part and wire).
       RWIRE code lines are hidden; a wire's line appears only while that wire is selected.
    Changes no existing file: it only wraps drawScene() and adds one layer behind the editor text. */
 (function () {
@@ -11,7 +11,7 @@
   if (!src) return;
   const low = (s) => String(s == null ? '' : s).toLowerCase();
 
-  const show = { comp: true, wire: true };   /* the toolbar "Nodes" menu; kept when another circuit is loaded */
+  const show = { comp: false, wire: false };   /* the toolbar "Nodes" menu; kept when another circuit is loaded */
   const allOn = () => show.comp && show.wire;
 
   /* ---------- RWIRE lines: hidden in the editor unless their wire is selected ----------
@@ -163,7 +163,8 @@
       items.forEach((x) => { x.sn = box.checked; });
       draw();
     });
-    label.append(box, all ? 'Show all nodes' : 'Visible: show node names');
+    const off = !all && !show.comp && !show.wire;
+    label.append(box, all ? 'Show all nodes' : off ? 'Visible: show node names (turn on in Nodes menu)' : 'Visible: show node names');
     panel.prepend(label);
   }
   if (panel) new MutationObserver(addBox).observe(panel, { childList: true });
