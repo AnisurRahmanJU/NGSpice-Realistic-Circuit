@@ -11,6 +11,10 @@
 
   const RE = /^\*\s*Text\s*\d*\s*:\s*(.*?)(?:\s*\(position\s+(-?\d+)\s*,\s*(-?\d+)\))?\s*$/i;
 
+  /* one note = one code line; a line break inside the note is written as the two characters \n */
+  const rows = (s) => String(s).split('\\n');
+  const tall = (s) => Math.ceil((rows(s).length * 16 + 4) / U);   /* height in grid units */
+
   /* the netlist comments kept by the simulator (M.notes) are the only storage, so code and canvas always agree */
   function texts(M) {
     const out = [];
@@ -24,11 +28,16 @@
     if (x0 === Infinity) { x0 = 0; y0 = 0; }
     /* notes without a position are stacked above the circuit, first one on top */
     const free = out.filter((t) => t.x == null);
-    free.forEach((t, k) => { t.px = Math.round(x0); t.py = Math.round(y0) - 6 - (free.length - 1 - k) * 2; });
+    let bottom = Math.round(y0) - 4;
+    for (let k = free.length - 1; k >= 0; k--) {
+      bottom -= tall(free[k].text);
+      free[k].px = Math.round(x0);
+      free[k].py = bottom;
+    }
     out.forEach((t) => { if (t.x != null) { t.px = t.x; t.py = t.y; } });
     return out;
   }
-  const width = (s) => Math.max(20, s.length * 7.4);
+  const width = (s) => Math.max(20, ...rows(s).map((r) => r.length * 7.4));
 
   /* ---------- canvas, SVG / PNG export and Fit ---------- */
   const baseScene = drawScene;
@@ -37,8 +46,8 @@
     texts(M).forEach((t) => {
       const x = t.px * U, y = t.py * U, w = width(t.text) + 10;
       s += `<g class="note-text" data-text="${t.i}" pointer-events="all" style="cursor:move">` +
-        `<rect x="${x - 5}" y="${y - 13}" width="${w}" height="19" rx="4" fill="#fff" fill-opacity=".9" stroke="#90a4ae" stroke-width=".7"/>` +
-        `<text x="${x}" y="${y + 1}" font-family="sans-serif" font-size="13" font-weight="600" fill="#102a43">${esc(t.text || ' ')}</text></g>`;
+        `<rect x="${x - 5}" y="${y - 13}" width="${w}" height="${19 + (rows(t.text).length - 1) * 16}" rx="4" fill="#fff" fill-opacity=".9" stroke="#90a4ae" stroke-width=".7"/>` +
+        `<text x="${x}" y="${y + 1}" font-family="sans-serif" font-size="13" font-weight="600" fill="#102a43">${rows(t.text).map((r, k) => `<tspan x="${x}" dy="${k ? 16 : 0}">${esc(r) || ' '}</tspan>`).join('')}</text></g>`;
     });
     return s;
   };
@@ -51,7 +60,7 @@
       const r = b || { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
       list.forEach((t) => {
         r.x0 = Math.min(r.x0, t.px - 1); r.y0 = Math.min(r.y0, t.py - 2);
-        r.x1 = Math.max(r.x1, t.px + width(t.text) / U + 1); r.y1 = Math.max(r.y1, t.py + 1);
+        r.x1 = Math.max(r.x1, t.px + width(t.text) / U + 1); r.y1 = Math.max(r.y1, t.py + tall(t.text));
       });
       return r;
     };
@@ -67,10 +76,10 @@
       list.forEach((t, k) => {   /* a new note goes under the previous one; the first goes above the circuit */
         if (t.pos) return;
         const prev = k && /(-?\d+),(-?\d+)/.exec(list[k - 1].pos);
-        let x = prev ? +prev[1] : 0, y = prev ? +prev[2] + 2 : 0;
+        let x = prev ? +prev[1] : 0, y = prev ? +prev[2] + tall(list[k - 1].text) : 0;
         if (!prev) {
           const tmp = texts(Object.assign({}, S.M, { notes: [{ t: '*Text1: a' }] }))[0];
-          x = tmp.px; y = tmp.py - 2;
+          x = tmp.px; y = tmp.py - (tall(t.text) - tall('a'));
         }
         t.pos = ` (position ${x},${y})`;
       });
@@ -86,7 +95,7 @@
   const css = document.createElement('style');
   css.textContent = '#txtBox{position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding:18vh 16px 0;background:rgba(0,0,0,.4)}' +
     '#txtBox .card{width:100%;max-width:360px;box-sizing:border-box;padding:16px;border-radius:12px;background:var(--panel,#fff);color:var(--ink,#102a43);box-shadow:0 8px 30px rgba(0,0,0,.3)}' +
-    '#txtBox input{width:100%;box-sizing:border-box;margin:10px 0 14px;padding:10px;font-size:16px;border:1px solid var(--line,#ccd);border-radius:8px;background:transparent;color:inherit}' +
+    '#txtBox textarea{display:block;resize:vertical;font-family:inherit;line-height:1.4;width:100%;box-sizing:border-box;margin:10px 0 14px;padding:10px;font-size:16px;border:1px solid var(--line,#ccd);border-radius:8px;background:transparent;color:inherit}' +
     '#txtBox .row{display:flex;gap:8px;justify-content:flex-end}#txtBox button{padding:9px 16px;border-radius:8px;border:1px solid var(--line,#ccd);background:transparent;color:inherit;font-weight:600;cursor:pointer}' +
     '#txtBox button.ok{background:#1e90e0;border-color:#1e90e0;color:#fff}#txtBox button.del{margin-right:auto;color:#d32f2f}';
   document.head.appendChild(css);
@@ -97,15 +106,15 @@
     const box = document.createElement('div');
     box.id = 'txtBox';
     box.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Circuit text"><b>${editing ? 'Edit text' : 'Add text'}</b>` +
-      '<input type="text" maxlength="200" placeholder="Type your text"><div class="row">' +
+      '<textarea rows="4" maxlength="500" placeholder="Type your text"></textarea><div class="row">' +
       (editing ? '<button type="button" class="del">Delete</button>' : '') +
       '<button type="button" class="no">Cancel</button><button type="button" class="ok">OK</button></div></div>';
     document.body.appendChild(box);
-    const input = box.querySelector('input');
-    if (editing) input.value = texts(S.M)[order].text;
+    const input = box.querySelector('textarea');
+    if (editing) input.value = rows(texts(S.M)[order].text).join('\n');
     const close = () => box.remove();
     const ok = () => {
-      const value = input.value.replace(/[\r\n]+/g, ' ').trim();
+      const value = input.value.trim().split(/\r?\n/).map((r) => r.trimEnd()).join('\\n');
       close();
       if (!value) return;
       change((list) => { if (editing) list[order].text = value; else list.push({ text: value, pos: '' }); });
@@ -119,7 +128,7 @@
     if (editing) box.querySelector('.del').onclick = () => { close(); change((list) => list.splice(order, 1)); };
     box.addEventListener('keydown', (e) => {
       e.stopPropagation();   /* keep Delete, R, Ctrl+Z ... away from the circuit */
-      if (e.key === 'Enter' && e.target === input) ok();
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ok();   /* plain Enter = new line */
       if (e.key === 'Escape') close();
     });
     input.focus();
