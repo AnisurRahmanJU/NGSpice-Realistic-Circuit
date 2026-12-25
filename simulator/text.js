@@ -165,7 +165,7 @@
   btn.title = 'Add text to the circuit';
   btn.innerHTML = '<i class="fa-solid fa-font" aria-hidden="true"></i><span>Text</span>';
   btn.addEventListener('click', () => openBox(-1));
-  /* place: Electron, Nodes, speed (Normal), Text, Schematic/Realistic switch */
+  /* place: Electron, speed (Normal), Nodes, Text, Schematic/Realistic switch */
   const view = document.querySelector('.viewsw');
   if (view) {
     view.before(btn);
@@ -173,7 +173,7 @@
     const place = () => {
       const speed = document.getElementById('tElSpd');
       if (!speed) return false;
-      speed.after(btn);
+      speed.after(...[document.getElementById('nodeMenu'), btn].filter(Boolean));   /* Normal, Nodes, Text */
       return true;
     };
     if (!place()) {
