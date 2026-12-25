@@ -165,7 +165,21 @@
   btn.title = 'Add text to the circuit';
   btn.innerHTML = '<i class="fa-solid fa-font" aria-hidden="true"></i><span>Text</span>';
   btn.addEventListener('click', () => openBox(-1));
-  const after = document.getElementById('nodeMenu') || document.getElementById('flowMenu');
-  if (after) after.after(btn);
+  /* place: Electron, Nodes, speed (Normal), Text, Schematic/Realistic switch */
+  const view = document.querySelector('.viewsw');
+  if (view) {
+    view.before(btn);
+    /* the speed box (#tElSpd) is added later by electronflow.js: step behind it when it appears */
+    const place = () => {
+      const speed = document.getElementById('tElSpd');
+      if (!speed) return false;
+      speed.after(btn);
+      return true;
+    };
+    if (!place()) {
+      const watch = new MutationObserver(() => { if (place()) watch.disconnect(); });
+      watch.observe(view.parentNode, { childList: true, subtree: true });
+    }
+  }
   draw();
 })();
