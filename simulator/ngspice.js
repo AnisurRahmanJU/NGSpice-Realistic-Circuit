@@ -620,18 +620,26 @@ function extract(M){
   /* Every wire is AWG 22 unless another gauge is chosen (awg 0 = ideal), using the Ω/m table in wire.js.
      Each physical segment becomes an RWIRE resistor. */
   const P=[...pts].map(k=>{const[x,y]=k.split(',').map(Number);return[x,y,k]});
-  segs.forEach(s=>{const[x1,y1]=s.a,[x2,y2]=s.b,h=y1===y2,v=x1===x2;if(!h&&!v)return;const xa=Math.min(x1,x2),xb=Math.max(x1,x2),ya=Math.min(y1,y2),yb=Math.max(y1,y2);
-    const on=P.filter(([x,y])=>x>=xa&&x<=xb&&y>=ya&&y<=yb&&(h?y===y1:x===x1));
-    on.sort((a,b)=>(a[0]-x1)*(x2-x1)+(a[1]-y1)*(y2-y1)-((b[0]-x1)*(x2-x1)+(b[1]-y1)*(y2-y1)));
-    if(s.w.fb){   /* burnt-out wire: (almost) open circuit */
-      for(let i=0;i+1<on.length;i++)wireRes.push({a:on[i][2],b:on[i+1][2],ohm:1e9});
-    }else if(!(window.wireAwg(s.w,M)>=10)){
-      on.forEach(([, ,k])=>uni(k,K(x1,y1)));
-    }else{
-      const raw=window.wireAwg(s.w,M),awg=(raw>=10&&raw<=30)?raw:(window.WIRE_DEFAULT_AWG||20),perM=window.WIRE_OHM_PER_M&&window.WIRE_OHM_PER_M[awg];
-      if(perM>0)for(let i=0;i+1<on.length;i++){const a=on[i],b=on[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])*(window.WIRE_MM_PER_GRID||10)/1000;
-        if(len>0)wireRes.push({a:a[2],b:b[2],ohm:perM*len,w:s.w});}
+  /* ONE wire = at most ONE RWIRE, however many corners it has. A corner, or a point where something else
+     touches the middle of a wire, is joined to the nearer END of that wire. */
+  M.wires.forEach(w=>{
+    if(w.pts.length<2)return;
+    const on=[];let total=0;
+    for(let i=0;i+1<w.pts.length;i++){
+      const[x1,y1]=w.pts[i],[x2,y2]=w.pts[i+1],h=y1===y2,v=x1===x2;if(!h&&!v)continue;
+      P.forEach(([x,y,k])=>{if(x>=Math.min(x1,x2)&&x<=Math.max(x1,x2)&&y>=Math.min(y1,y2)&&y<=Math.max(y1,y2)&&(h?y===y1:x===x1))on.push([k,total+Math.abs(x-x1)+Math.abs(y-y1)])});
+      total+=Math.abs(x2-x1)+Math.abs(y2-y1);
     }
+    if(!on.length)return;
+    const first=w.pts[0],last=w.pts[w.pts.length-1],A=K(first[0],first[1]),B=K(last[0],last[1]);
+    const ideal=!w.fb&&!(window.wireAwg(w,M)>=10);
+    on.forEach(([k,d])=>{if(k!==A&&k!==B)uni(k,d<=total/2?A:B)});
+    if(ideal){uni(A,B);return}
+    if(A===B)return;
+    if(w.fb){wireRes.push({a:A,b:B,ohm:1e9,w});return}   /* burnt-out wire: (almost) open circuit */
+    const raw=window.wireAwg(w,M),awg=(raw>=10&&raw<=30)?raw:(window.WIRE_DEFAULT_AWG||20),perM=window.WIRE_OHM_PER_M&&window.WIRE_OHM_PER_M[awg];
+    const len=total*(window.WIRE_MM_PER_GRID||10)/1000;
+    if(perM>0&&len>0)wireRes.push({a:A,b:B,ohm:+(perM*len).toPrecision(6),w});
   });
   const G=new Map(),g=r=>{if(!G.has(r))G.set(r,{hint:'',lbl:'',gnd:false});return G.get(r)};
   par.forEach((_,k)=>{if(k.startsWith('L:')){const o=g(find(k));if(k==='L:0')o.gnd=true;else if(!o.lbl)o.lbl=k.slice(2)}});
