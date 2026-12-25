@@ -1,7 +1,7 @@
 /* node-code.js - load AFTER ngspice.js (best: after link.js).
    1) Select a part or wire on the canvas -> its netlist line(s) blink in the NGSpice editor.
-   2) Node names are hidden by default. Tick "Visible" in a part's or wire's Properties (or "Show all nodes" with
-      nothing selected) to show them at their nodal points, on screen and in SVG / PNG export.
+   2) Node names are shown by default ("Visible" is ticked for every part and wire), on screen and in SVG / PNG export.
+      RWIRE code lines are hidden; a wire's line appears only while that wire is selected.
    Changes no existing file: it only wraps drawScene() and adds one layer behind the editor text. */
 (function () {
   'use strict';
@@ -11,24 +11,29 @@
   if (!src) return;
   const low = (s) => String(s == null ? '' : s).toLowerCase();
 
-  const show = { comp: false, wire: false };   /* the toolbar "Nodes" menu; kept when another circuit is loaded */
+  const show = { comp: true, wire: true };   /* the toolbar "Nodes" menu; kept when another circuit is loaded */
   const allOn = () => show.comp && show.wire;
 
-  /* ---------- RWIRE lines: hidden in the editor unless wire nodes are shown ----------
+  /* ---------- RWIRE lines: hidden in the editor unless their wire is selected ----------
      The textarea holds only the visible lines. Reading src.value still gives the FULL netlist,
      so simulation, Copy and Save keep working. */
   const native = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
   const RW = /^\s*(RWIRE\d+)\s/i;
   let full = '', shown0 = '', hidden = [];
   const visible = () => native.get.call(src);
+  let openKey = '';
+  function selectedWireLines() {
+    try { return new Set(extract(S.M).resistors.filter((r) => r.w === S.selW || S.selWs.has(r.w)).map((r) => low(r.name))); }
+    catch (e) { return new Set(); }   /* model not ready */
+  }
   function put(text) {   /* app -> editor */
     full = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
-    let open = new Set();   /* wires ticked "Visible" keep their own lines on screen */
-    try { open = new Set(extract(S.M).resistors.filter((r) => r.w.sn).map((r) => low(r.name))); } catch (e) { /* model not ready */ }
+    const open = selectedWireLines();
+    openKey = [...open].join();
     hidden = [];
     shown0 = full.split('\n').filter((l) => {
       const m = RW.exec(l);
-      if (show.wire || !m || open.has(low(m[1]))) return true;
+      if (!m || open.has(low(m[1]))) return true;
       hidden.push(l);
       return false;
     }).join('\n');
@@ -95,18 +100,17 @@
         busy.push([x, l.y - 10, x + w, l.y + (l.dy || 12) + 3]);
       } catch (e) { /* ignore */ }
     });
-    const want = new Set();   /* nodes of every ticked part / wire */
-    M.parts.filter((p) => p.sn).forEach((p) => partPins(p).forEach((q) => want.add(X.pin[p.id + '.' + q.name])));
-    M.wires.filter((w) => w.sn).forEach((w) => {
-      w.pts.forEach((q) => want.add(X.net(K(q[0], q[1]))));
-      X.resistors.filter((r) => r.w === w).forEach((r) => { want.add(r.a); want.add(r.b); });
+    const off = new Set();   /* nodes of every UNticked part / wire */
+    M.parts.filter((p) => p.sn === false).forEach((p) => partPins(p).forEach((q) => off.add(X.pin[p.id + '.' + q.name])));
+    M.wires.filter((w) => w.sn === false).forEach((w) => {
+      w.pts.forEach((q) => off.add(X.net(K(q[0], q[1]))));
     });
     /* component node = a node that touches a part pin; wire node = any other node (wire corner / junction) */
     const atPin = new Set();
     M.parts.filter((p) => p.t !== 'LBL').forEach((p) => partPins(p).forEach((q) => atPin.add(X.pin[p.id + '.' + q.name])));
     let s = '';
     nets.forEach((points, name) => {
-      if (!(atPin.has(name) ? show.comp : show.wire) && !want.has(name)) return;
+      if (!(atPin.has(name) ? show.comp : show.wire) || off.has(name)) return;
       const w = String(name).length * 5.6 + 7, h = 12;
       let best = null;
       points.forEach((pt) => {
@@ -146,17 +150,20 @@
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.style.cssText = 'width:18px;height:18px;margin:0;flex:none';
-    box.checked = allOn() || (!all && items.every((x) => x.sn));
-    box.disabled = !all && allOn();
+    box.checked = all ? allOn() && S.M.parts.concat(S.M.wires).every((x) => x.sn !== false) : items.every((x) => x.sn !== false);
     box.addEventListener('input', (e) => e.stopPropagation());
     box.addEventListener('change', (e) => {
       e.stopPropagation();
-      if (all) { show.comp = show.wire = box.checked; refresh(); return; }
+      if (all) {
+        S.M.parts.concat(S.M.wires).forEach((x) => { delete x.sn; });
+        show.comp = show.wire = box.checked;
+        refresh();
+        return;
+      }
       items.forEach((x) => { x.sn = box.checked; });
       draw();
-      rerender();
     });
-    label.append(box, all ? 'Show all nodes' : box.disabled ? 'Visible (all nodes are on)' : 'Visible: show node names');
+    label.append(box, all ? 'Show all nodes' : 'Visible: show node names');
     panel.prepend(label);
   }
   if (panel) new MutationObserver(addBox).observe(panel, { childList: true });
@@ -195,7 +202,6 @@
     });
     toggle.classList.toggle('on', show.comp || show.wire);
     draw();
-    rerender();
     const old = panel && panel.querySelector('#nc-box');
     if (old) old.remove();
     addBox();
@@ -259,6 +265,7 @@
   function sync() {
     try {
       const picked = [...S.sel].join() + '|' + S.M.wires.map((w, i) => (w === S.selW || S.selWs.has(w) ? i : '')).join('');
+      if ([...selectedWireLines()].join() !== openKey) rerender();   /* reveal / hide RWIRE lines */
       const lines = findLines();
       const cs = getComputedStyle(src), lh = parseFloat(cs.lineHeight) || 20, top = parseFloat(cs.paddingTop) || 0;
       /* bring the first line into view once per new selection, as soon as the code tab is visible (focus is not moved) */
@@ -282,6 +289,6 @@
   setInterval(sync, 300);   /* catches selection changes that do not redraw, and the tab being opened */
   put(native.get.call(src));
   gutter();
-  draw();
+  refresh();
   addBox();
 })();
