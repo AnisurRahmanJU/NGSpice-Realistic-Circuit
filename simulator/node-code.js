@@ -14,6 +14,57 @@
   const show = { comp: false, wire: false };   /* the toolbar "Nodes" menu; kept when another circuit is loaded */
   const allOn = () => show.comp && show.wire;
 
+  /* ---------- RWIRE lines: hidden in the editor unless wire nodes are shown ----------
+     The textarea holds only the visible lines. Reading src.value still gives the FULL netlist,
+     so simulation, Copy and Save keep working. */
+  const native = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+  const RW = /^\s*(RWIRE\d+)\s/i;
+  let full = '', shown0 = '', hidden = [];
+  const visible = () => native.get.call(src);
+  function put(text) {   /* app -> editor */
+    full = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    let open = new Set();   /* wires ticked "Visible" keep their own lines on screen */
+    try { open = new Set(extract(S.M).resistors.filter((r) => r.w.sn).map((r) => low(r.name))); } catch (e) { /* model not ready */ }
+    hidden = [];
+    shown0 = full.split('\n').filter((l) => {
+      const m = RW.exec(l);
+      if (show.wire || !m || open.has(low(m[1]))) return true;
+      hidden.push(l);
+      return false;
+    }).join('\n');
+    native.set.call(src, shown0);
+  }
+  function get() {   /* editor -> app */
+    const now = visible();
+    if (now === shown0) return full;
+    const lines = now.split('\n');
+    const names = (t) => t.split('\n').slice(1).filter((l) => /^[a-z]/i.test(l) && !RW.test(l)).map((l) => low(l.split(/\s+/)[0]));
+    const mine = new Set(names(now)), before = names(shown0);
+    /* a different netlist was pasted over the old one: do not carry the old wires into it */
+    if (before.length && !before.some((n) => mine.has(n))) hidden = [];
+    const have = new Set(lines.map((l) => low((RW.exec(l) || [])[1])));
+    const add = hidden.filter((l) => !have.has(low(RW.exec(l)[1])));
+    let at = lines.findIndex((l) => /^\s*(\.(ic|op|dc|ac|tran|control|end)\b|\* Initial conditions)/i.test(l));
+    if (at < 0) at = lines.length;
+    full = lines.slice(0, at).concat(add, lines.slice(at)).join('\n');
+    shown0 = now;
+    return full;
+  }
+  Object.defineProperty(src, 'value', { configurable: true, get, set: put });
+  const rerender = () => { put(get()); gutter(); };
+
+  /* line numbers and colours must follow the visible text */
+  window.highlight = function () {
+    const lines = visible().split('\n'), all = get().split('\n');
+    const bad = new Set(((S.P && S.P.errs) || []).map((x) => lines.indexOf(all[x.n])));
+    document.getElementById('hl').innerHTML = lines.map((l, i) => (bad.has(i) ? `<span class="lerr">${hlLine(l) || ' '}</span>` : hlLine(l))).join('\n') + '\n';
+    syncScroll();
+  };
+  window.gutter = function () {
+    document.getElementById('gut').textContent = visible().split('\n').map((l, i) => i + 1).join('\n');
+    highlight();
+  };
+
   /* ---------- node names ---------- */
   const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   function nodeLayer(M) {
@@ -103,6 +154,7 @@
       if (all) { show.comp = show.wire = box.checked; refresh(); return; }
       items.forEach((x) => { x.sn = box.checked; });
       draw();
+      rerender();
     });
     label.append(box, all ? 'Show all nodes' : box.disabled ? 'Visible (all nodes are on)' : 'Visible: show node names');
     panel.prepend(label);
@@ -143,6 +195,7 @@
     });
     toggle.classList.toggle('on', show.comp || show.wire);
     draw();
+    rerender();
     const old = panel && panel.querySelector('#nc-box');
     if (old) old.remove();
     addBox();
@@ -171,7 +224,7 @@
   src.parentNode.insertBefore(layer, src.parentNode.firstChild);
 
   function findLines() {
-    const lines = src.value.split('\n'), els = [], hit = new Set();
+    const lines = visible().split('\n'), els = [], hit = new Set();
     let skip = false;
     lines.forEach((text, i) => {   /* element lines only: no comments, directives, .control or .subckt bodies */
       const t = text.trim();
@@ -227,6 +280,8 @@
   src.addEventListener('scroll', sync);
   src.addEventListener('input', () => setTimeout(sync, 0));
   setInterval(sync, 300);   /* catches selection changes that do not redraw, and the tab being opened */
+  put(native.get.call(src));
+  gutter();
   draw();
   addBox();
 })();
