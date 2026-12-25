@@ -11,7 +11,8 @@
   if (!src) return;
   const low = (s) => String(s == null ? '' : s).toLowerCase();
 
-  let allNodes = false;   /* the toolbar "Nodes" button; stays on when another circuit or example is loaded */
+  const show = { comp: false, wire: false };   /* the toolbar "Nodes" menu; kept when another circuit is loaded */
+  const allOn = () => show.comp && show.wire;
 
   /* ---------- node names ---------- */
   const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
@@ -49,9 +50,12 @@
       w.pts.forEach((q) => want.add(X.net(K(q[0], q[1]))));
       X.resistors.filter((r) => r.w === w).forEach((r) => { want.add(r.a); want.add(r.b); });
     });
+    /* component node = a node that touches a part pin; wire node = any other node (wire corner / junction) */
+    const atPin = new Set();
+    M.parts.filter((p) => p.t !== 'LBL').forEach((p) => partPins(p).forEach((q) => atPin.add(X.pin[p.id + '.' + q.name])));
     let s = '';
     nets.forEach((points, name) => {
-      if (!allNodes && !want.has(name)) return;
+      if (!(atPin.has(name) ? show.comp : show.wire) && !want.has(name)) return;
       const w = String(name).length * 5.6 + 7, h = 12;
       let best = null;
       points.forEach((pt) => {
@@ -91,12 +95,12 @@
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.style.cssText = 'width:18px;height:18px;margin:0;flex:none';
-    box.checked = allNodes || (!all && items.every((x) => x.sn));
-    box.disabled = !all && allNodes;
+    box.checked = allOn() || (!all && items.every((x) => x.sn));
+    box.disabled = !all && allOn();
     box.addEventListener('input', (e) => e.stopPropagation());
     box.addEventListener('change', (e) => {
       e.stopPropagation();
-      if (all) { setAll(box.checked); return; }
+      if (all) { show.comp = show.wire = box.checked; refresh(); return; }
       items.forEach((x) => { x.sn = box.checked; });
       draw();
     });
@@ -105,25 +109,55 @@
   }
   if (panel) new MutationObserver(addBox).observe(panel, { childList: true });
 
-  /* ---------- one-click "Nodes" button, right after the Electron flow button ---------- */
-  const flow = document.getElementById('flowMenu');
-  const btn = document.createElement('button');
-  btn.id = 'tNodes';
-  btn.type = 'button';
-  btn.title = 'Show / hide all node names';
-  btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<i class="fa-solid fa-tags" aria-hidden="true"></i><span>Nodes</span>';
-  function setAll(on) {
-    allNodes = on;
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-pressed', String(on));
+  /* ---------- "Nodes" menu after the Electron flow menu: Component nodes / Wire nodes ---------- */
+  const item = (kind, title, note) => `<button type="button" data-node="${kind}" aria-pressed="false"><em class="dot"></em>` +
+    `<span class="nm">${title}<small>${note}</small></span><span class="act">Show</span></button>`;
+  const menu = document.createElement('div');
+  menu.id = 'nodeMenu';
+  menu.innerHTML = '<button id="tNodes" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="nodeList" title="Choose which node names to show">' +
+    '<i class="fa-solid fa-tags" aria-hidden="true"></i><span>Nodes ▾</span></button>' +
+    '<div id="nodeList" role="group" aria-label="Node names" hidden>' +
+    item('comp', 'Component nodes', 'At component terminals') +
+    item('wire', 'Wire nodes', 'Wire corners and junctions') + '</div>';
+  const toggle = menu.firstChild, list = menu.lastChild;
+  const css = document.createElement('style');
+  css.textContent = '#nodeMenu{position:relative;display:flex}#nodeList{position:absolute;top:calc(100% + 8px);left:0;width:230px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}' +
+    '#nodeList[hidden]{display:none}#nodeMenu #nodeList button{display:flex;align-items:center;width:100%;height:auto;flex-direction:row;gap:9px;padding:7px 8px;text-align:left;line-height:1.3}' +
+    '#nodeList .dot{flex:none;width:9px;height:9px;border-radius:50%;border:1px solid var(--mut)}#nodeList [aria-pressed=true] .dot{background:#1565c0;border-color:#1565c0}' +
+    '#nodeMenu #nodeList span.nm{flex:1;font-size:12px;color:var(--ink)}#nodeList small{display:block;font-size:10px;font-weight:500;color:var(--mut)}' +
+    '#nodeMenu #nodeList span.act{min-width:34px;text-align:center;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}';
+  document.head.appendChild(css);
+  function open(on) {
+    list.hidden = !on;
+    toggle.setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    list.style.left = '0px';   /* keep the list inside the canvas on narrow screens */
+    const area = (menu.closest('.canvas-wrap') || document.body).getBoundingClientRect();
+    const over = list.getBoundingClientRect().right - (area.right - 6);
+    if (over > 0) list.style.left = -over + 'px';
+  }
+  function refresh() {
+    list.querySelectorAll('[data-node]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(show[b.dataset.node]));
+      b.querySelector('.act').textContent = show[b.dataset.node] ? 'Hide' : 'Show';
+    });
+    toggle.classList.toggle('on', show.comp || show.wire);
     draw();
     const old = panel && panel.querySelector('#nc-box');
     if (old) old.remove();
     addBox();
   }
-  btn.addEventListener('click', () => setAll(!allNodes));
-  if (flow) flow.after(btn);
+  toggle.addEventListener('click', () => open(list.hidden));
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-node]');
+    if (!b) return;
+    show[b.dataset.node] = !show[b.dataset.node];
+    refresh();   /* the list stays open, so both can be picked */
+  });
+  document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) open(false); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) open(false); });
+  const flow = document.getElementById('flowMenu');
+  if (flow) flow.after(menu);
 
   /* ---------- blinking code lines ---------- */
   const style = document.createElement('style');
