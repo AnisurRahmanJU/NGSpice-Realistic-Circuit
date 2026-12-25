@@ -11,6 +11,8 @@
   if (!src) return;
   const low = (s) => String(s == null ? '' : s).toLowerCase();
 
+  let allNodes = false;   /* the toolbar "Nodes" button; stays on when another circuit or example is loaded */
+
   /* ---------- node names ---------- */
   const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   function nodeLayer(M) {
@@ -49,7 +51,7 @@
     });
     let s = '';
     nets.forEach((points, name) => {
-      if (!M.showAll && !want.has(name)) return;
+      if (!allNodes && !want.has(name)) return;
       const w = String(name).length * 5.6 + 7, h = 12;
       let best = null;
       points.forEach((pt) => {
@@ -89,19 +91,39 @@
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.style.cssText = 'width:18px;height:18px;margin:0;flex:none';
-    box.checked = !!S.M.showAll || (!all && items.every((x) => x.sn));
-    box.disabled = !all && !!S.M.showAll;
+    box.checked = allNodes || (!all && items.every((x) => x.sn));
+    box.disabled = !all && allNodes;
     box.addEventListener('input', (e) => e.stopPropagation());
     box.addEventListener('change', (e) => {
       e.stopPropagation();
-      if (all) S.M.showAll = box.checked;
-      else items.forEach((x) => { x.sn = box.checked; });
+      if (all) { setAll(box.checked); return; }
+      items.forEach((x) => { x.sn = box.checked; });
       draw();
     });
     label.append(box, all ? 'Show all nodes' : box.disabled ? 'Visible (all nodes are on)' : 'Visible: show node names');
     panel.prepend(label);
   }
   if (panel) new MutationObserver(addBox).observe(panel, { childList: true });
+
+  /* ---------- one-click "Nodes" button, right after the Electron flow button ---------- */
+  const flow = document.getElementById('flowMenu');
+  const btn = document.createElement('button');
+  btn.id = 'tNodes';
+  btn.type = 'button';
+  btn.title = 'Show / hide all node names';
+  btn.setAttribute('aria-pressed', 'false');
+  btn.innerHTML = '<i class="fa-solid fa-tags" aria-hidden="true"></i><span>Nodes</span>';
+  function setAll(on) {
+    allNodes = on;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    draw();
+    const old = panel && panel.querySelector('#nc-box');
+    if (old) old.remove();
+    addBox();
+  }
+  btn.addEventListener('click', () => setAll(!allNodes));
+  if (flow) flow.after(btn);
 
   /* ---------- blinking code lines ---------- */
   const style = document.createElement('style');
