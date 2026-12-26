@@ -201,7 +201,7 @@
     if (k === null && RS.tran && RS.tran.X.length > 1) {
       k = "tran";
       if (window.PB1 && window.PB1(RS) !== null) idx = 1 + Math.min(RS.tran.X.length - 2, Math.floor(window.PB1(RS) * (RS.tran.X.length - 1)));
-      else if (isDcCircuit()) idx = holdFrame();
+      else if (isDcCircuit() || isAm555()) idx = holdFrame();   /* AM: the 50 kHz carrier is too fast to replay (dots would only shake) */
       else {
         /* AC / pulse circuit, simulation stopped or ended: replay the transient in a endless loop for the
            electrons only (about 8 s per pass), so the flow never stops and restarts from the beginning */
@@ -245,8 +245,24 @@
   }
 
   /* current into every part pin: Map(pinKey -> amps flowing INTO the part) */
+  /* Example "555 Amplitude Modulation (AM)" only: it has no power switch, so its netlist keeps the authored node names and has no RWIRE
+     resistors. The canvas wires are AWG 22 resistors, which give every pin another node name, so no current was found (dots only drifted). */
+  function isAm555() {
+    var s = document.getElementById("src");
+    return !!s && s.value.indexOf("NE555 Amplitude Modulation (Clean AM Envelope)") >= 0;
+  }
+  function hasRwire() { return RS.C.devs.some(function (d) { return /^RWIRE\d+$/i.test(d.nm); }); }
+  /* node name of every pin with the wires taken as ideal: these are the names used in the typed netlist */
+  function idealNets() {
+    if (geom.ideal) return geom.ideal;
+    var old = S.M.wires.map(function (w) { return w.awg; });
+    try { S.M.wires.forEach(function (w) { w.awg = 0; }); geom.ideal = extract(S.M); }
+    finally { S.M.wires.forEach(function (w, i) { if (old[i] === undefined) delete w.awg; else w.awg = old[i]; }); }
+    return geom.ideal;
+  }
+
   function partPinCurrents(st) {
-    var C = RS.C, M = S.M, X = geom.X, res = new Map(), byName = new Map();
+    var C = RS.C, M = S.M, X = isAm555() && !hasRwire() ? idealNets() : geom.X, res = new Map(), byName = new Map();
     C.devs.forEach(function (d) { byName.set(String(d.nm).toLowerCase(), d); });
 
     /* swept source value for DC sweeps of current sources */
