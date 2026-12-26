@@ -245,11 +245,16 @@
   }
 
   /* current into every part pin: Map(pinKey -> amps flowing INTO the part) */
-  /* Example "555 Amplitude Modulation (AM)" only: it has no power switch, so its netlist keeps the authored node names and has no RWIRE
+  /* Example "555 Amplitude Modulation (AM)": it has no power switch, so its netlist keeps the authored node names and has no RWIRE
      resistors. The canvas wires are AWG 22 resistors, which give every pin another node name, so no current was found (dots only drifted). */
   function isAm555() {
     var s = document.getElementById("src");
     return !!s && s.value.indexOf("NE555 Amplitude Modulation (Clean AM Envelope)") >= 0;
+  }
+  /* the three "555 astable" examples have no power switch either, so they need the same node names */
+  function isAstable555() {
+    var s = document.getElementById("src");
+    return !!s && /^\* 555 astable /m.test(s.value);
   }
   function hasRwire() { return RS.C.devs.some(function (d) { return /^RWIRE\d+$/i.test(d.nm); }); }
   /* node name of every pin with the wires taken as ideal: these are the names used in the typed netlist */
@@ -262,7 +267,7 @@
   }
 
   function partPinCurrents(st) {
-    var C = RS.C, M = S.M, X = isAm555() && !hasRwire() ? idealNets() : geom.X, res = new Map(), byName = new Map();
+    var C = RS.C, M = S.M, X = (isAm555() || isAstable555()) && !hasRwire() ? idealNets() : geom.X, res = new Map(), byName = new Map();
     C.devs.forEach(function (d) { byName.set(String(d.nm).toLowerCase(), d); });
 
     /* swept source value for DC sweeps of current sources */
