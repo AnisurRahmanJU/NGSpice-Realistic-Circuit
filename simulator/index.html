@@ -13,19 +13,10 @@ try{if(window.self!==window.top)document.documentElement.classList.add("in-frame
 <link rel="stylesheet" href="styles.css?v=ink1">
 <!-- Google sign-in is loaded by ../site.js (shared header) -->
 <style>.center.min #circBar{display:none!important}</style>
-<!-- Show only the final layout: the workspace stays hidden until the one-line toolbar is built -->
+<!-- Workspace stays hidden only until the one-line toolbar is built (does not wait for images / outside files) -->
 <style>html.booting .work{visibility:hidden}</style>
-<script>
-(function(){
-  var d=document.documentElement,done=false;d.classList.add("booting");
-  function show(){done=true;d.classList.remove("booting")}
-  addEventListener("load",function(){setTimeout(function(){
-    var f=document.fonts?document.fonts.ready:Promise.resolve();
-    f.then(function(){requestAnimationFrame(show)});
-  },200)});
-  setTimeout(function(){if(!done)show()},8000); /* safety: never leave the page blank */
-})();
-</script>
+<script>document.documentElement.classList.add("booting");
+setTimeout(function(){document.documentElement.classList.remove("booting")},3000); /* safety */</script>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
 <div class="work">
@@ -884,7 +875,7 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAll()});
   /* Buttons stay in their original places while the other scripts start (they look for them there),
      then move into the Edit and View menus. */
-  window.addEventListener('load',function(){setTimeout(function(){
+  document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){
     function put(list,ids){var box=document.getElementById(list),first=box.firstChild;
       ids.forEach(function(id){var el=document.getElementById(id);if(el)box.insertBefore(el,first)})}
     put('editList',['tCopy','tAll']);
@@ -894,6 +885,8 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelector('.tools').appendChild(document.getElementById('exMenu'));   /* Example comes after View */
     var sw=document.querySelector('.tools .viewsw');
     if(sw)document.getElementById('viewList').appendChild(sw);
+    if(window.fitTools)window.fitTools();
+    document.documentElement.classList.remove('booting');
   },0)});
 })();
 </script>
@@ -937,6 +930,7 @@ html body .work .canvas-wrap>.tools :is(.mlist,#flowList){zoom:calc(1 / var(--tz
     var z=Math.min(1,t.parentNode.clientWidth/(need+2));
     if(z<1){t.style.zoom=z;t.style.setProperty('--tz',z)}
   }
+  window.fitTools=fit;
   new ResizeObserver(fit).observe(t.parentNode);
   addEventListener('load',function(){setTimeout(fit,100)});
   if(document.fonts){document.fonts.ready.then(fit);document.fonts.addEventListener('loadingdone',fit)}
