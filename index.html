@@ -2291,6 +2291,8 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
  var CSS="html,body{overflow:hidden!important;height:100%!important}body{display:flex!important;flex-direction:column!important}"+
  "header.top,footer.site-footer,aside.side,#rzSide,#compPanel,#rzPal,#exMenu{display:none!important}"+
  ".work .center{display:grid!important;grid-template-rows:minmax(0,1fr) 8px minmax(0,1fr)!important;flex:1 1 0!important;height:100%!important;min-height:0!important}"+
+ ".work .center.min{grid-template-rows:minmax(0,1fr) 8px 46px!important}.work .center.min #out{display:none!important}"+
+ ".work .center.big{grid-template-rows:minmax(0,.35fr) 8px minmax(0,1fr)!important}"+
  ".work .canvas-wrap,.work .dock{min-height:0!important}.work .dock{height:auto!important}"+
  ".work{display:grid!important;grid-template-columns:minmax(0,1fr)!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;padding:6px!important;margin:0!important;gap:0!important;overflow:auto!important}"+
  ".work>.maincol{display:flex!important;flex-direction:column!important;width:auto!important;min-width:0!important;height:100%!important;min-height:0!important}"+
@@ -2328,7 +2330,7 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
       clearInterval(iv);
       [200,700,1400,2400].forEach(function(ms){setTimeout(function(){fit(d)},ms)});
       var tm;function refit(){clearTimeout(tm);tm=setTimeout(function(){fit(d)},200)}
-      w.addEventListener('resize',refit);if(w.ResizeObserver)new w.ResizeObserver(refit).observe(d.documentElement);
+      w.addEventListener('resize',refit);if(w.ResizeObserver){var ro=new w.ResizeObserver(refit);ro.observe(d.documentElement);var cv=d.getElementById('cv');if(cv)ro.observe(cv)} /* re-fit the circuit after minimize / enlarge */
       /* auto-run: open Time Domain Analysis, then switch the simulation ON (retried so it never gets missed) */
       /* circuit power: make sure electron flow / power is running (never toggles it off) */
       function powerCircuit(){
