@@ -2329,6 +2329,8 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
      else if(++ok>=3){
       clearInterval(iv);
       [200,700,1400,2400].forEach(function(ms){setTimeout(function(){fit(d)},ms)});
+      /* VirtuScope starts minimized; the ▁ / ❐ button restores it */
+      var dt=d.getElementById('dockT'),ce=d.querySelector('.work .center');if(dt&&ce&&!ce.classList.contains('min'))dt.click();
       var tm;function refit(){clearTimeout(tm);tm=setTimeout(function(){fit(d)},200)}
       w.addEventListener('resize',refit);if(w.ResizeObserver){var ro=new w.ResizeObserver(refit);ro.observe(d.documentElement);var cv=d.getElementById('cv');if(cv)ro.observe(cv)} /* re-fit the circuit after minimize / enlarge */
       /* auto-run: open Time Domain Analysis, then switch the simulation ON (retried so it never gets missed) */
