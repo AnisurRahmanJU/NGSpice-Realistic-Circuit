@@ -15,6 +15,7 @@
    .dc belongs to the circuit that contains the swept source.  A single .tran / .ac is shared by all circuits.
    With several: the "* circuit NAME:" comment (or "; NAME" after the card) decides, otherwise 1st card -> 1st circuit, 2nd -> 2nd.
    Deleting a whole circuit (or its supply) on the canvas also deletes its analyses, plot / print vectors and .ic values.
+   Deleting every component leaves only .title / .op / .end.
    Otherwise the netlist is changed only when the user ticks a trace, probes a node, adds an analysis, or runs a netlist that
    still has op / dc / ac / tran commands inside .control (they are moved out). */
 (function () {
@@ -370,11 +371,27 @@
     el.value = ls.join('\n');
   }
 
+  /* keep the old plot lines with the Undo step */
+  function keepPlots(el) {
+    const last = S.hist.length - 1;
+    if (last >= 0) S.hist[last] = JSON.stringify(Object.assign(JSON.parse(S.hist[last]), { msPlots: ctlLines(el.value).map((L) => L.ind + L.cmd + L.rest) }));
+  }
+
   /* every canvas edit (Delete, Cut, Undo, Redo ...) passes through afterEdit, which then rewrites the code */
   const edit0 = window.afterEdit;
   window.afterEdit = function () {
     const el = document.getElementById('src');
     if (S.M.msPlots) { restorePlots(el, S.M.msPlots); delete S.M.msPlots; }
+    /* the last component was deleted: the code is reset to .title / .op / .end */
+    if (!S.M.parts.some((p) => SYMS[p.t].pre) && parse(el.value).els.some((e) => !/^rwire/i.test(e.n))) {
+      keepPlots(el);
+      S.M.dirs = ['.op']; S.M.notes = [];
+      el.value = ''; list = []; cur = 0; bar.style.display = 'none';
+      const done = edit0.apply(this, arguments);
+      el.value = ['.title ' + (String(S.M.title || '').replace(/\s+/g, ' ').trim() || 'Circuit'), '.op', '.end'].join('\n');
+      S_P_refresh(); S.sig = sigOf(S.P);                      /* leftover wires add no RWIRE lines */
+      return done;
+    }
     const before = findCircuits(el.value), have = new Set(S.M.parts.map((p) => low(p.n)));
     const gone = before.map((g, i) => i).filter((i) => {
       const g = before[i];
@@ -385,8 +402,7 @@
       const view = list[cur] ? list[cur].srcs.map((e) => e.name) : [];
       const text = strip(el.value, before, gone);
       if (text !== el.value) {
-        const last = S.hist.length - 1;                       /* keep the old plot lines with the Undo step */
-        if (last >= 0) S.hist[last] = JSON.stringify(Object.assign(JSON.parse(S.hist[last]), { msPlots: ctlLines(el.value).map((L) => L.ind + L.cmd + L.rest) }));
+        keepPlots(el);
         const P = parse(text), cards = new Set(P.dirs.map(norm)), keys = new Set(P.dirs.map((d) => 'd:' + nk(d.split('\n')[0])));
         S.M.dirs = S.M.dirs.map((d) => (/^\.(op|dc|ac|tran|ic|nodeset|print|plot|meas\w*|four)\b/i.test(d) && !cards.has(norm(d))
           ? P.dirs.find((x) => /^\.(ic|nodeset)\b/i.test(x) && nk(x.split(/\s+/)[0]) === nk(d.split(/\s+/)[0])) : d)).filter(Boolean);
