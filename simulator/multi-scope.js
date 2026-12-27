@@ -14,7 +14,8 @@
      .endc
    .dc belongs to the circuit that contains the swept source.  A single .tran / .ac is shared by all circuits.
    With several: the "* circuit NAME:" comment (or "; NAME" after the card) decides, otherwise 1st card -> 1st circuit, 2nd -> 2nd.
-   The netlist is changed only when the user ticks a trace, probes a node, adds an analysis, or runs a netlist that
+   Deleting a whole circuit (or its supply) on the canvas also deletes its analyses, plot / print vectors and .ic values.
+   Otherwise the netlist is changed only when the user ticks a trace, probes a node, adds an analysis, or runs a netlist that
    still has op / dc / ac / tran commands inside .control (they are moved out). */
 (function () {
   'use strict';
@@ -223,8 +224,8 @@
     }
     const at = (re) => ls.findIndex((l) => re.test(l));
     const spot = at(/^\s*\.control\b/i) >= 0 ? at(/^\s*\.control\b/i) : at(/^\s*\.end\s*$/i) >= 0 ? at(/^\s*\.end\s*$/i) : ls.length;
-    const shared = k === 'dc' || !A.items.some((a) => a.k === k);
-    ls.splice(spot, 0, ...(shared ? [card] : ['* circuit ' + src.name + ': ' + card, card]));
+    /* .dc names its source; .tran / .ac are marked with the circuit they were added for */
+    ls.splice(spot, 0, ...(k === 'dc' ? [card] : ['* circuit ' + src.name + ': ' + card, card]));
     if (!ctlLines(ls.join('\n')).some((L) => owns(g, L.rest))) {
       const ci = at(/^\s*\.control\b/i), ei = at(/^\s*\.endc\b/i), line = 'plot ' + vec;
       if (ci >= 0 && ei > ci) ls.splice(ei, 0, line);
@@ -300,6 +301,103 @@
     const g = list[cur], idx = {};
     Object.keys(R.C.idx).forEach((n) => { if (g.nodes.has(n.toLowerCase())) idx[n] = R.C.idx[n]; });
     return op0({ C: { idx }, op: R.op, rows: R.rows.filter((r) => g.names.has(String(r[0]).toLowerCase())) });
+  };
+
+  /* ---------- circuit deleted on the canvas -> delete its analyses from the code ---------- */
+  const low = (x) => String(x).trim().toLowerCase();
+
+  /* text without the analyses, plot / print vectors and .ic values of the circuits in "gone" (indexes into "before") */
+  function strip(text, before, gone) {
+    list = before;                                            /* pick() reads the circuits as they were */
+    const A = analyses(text), kept = new Set(), dead = new Set(), alive = new Set(), lost = new Set(), drop = new Set();
+    before.forEach((g, i) => {
+      const off = gone.includes(i);
+      [...g.names, ...g.nodes, ...g.gnd].forEach((x) => (off ? dead : alive).add(x));
+      if (off) g.srcs.forEach((e) => lost.add(low(e.name)));
+    });
+    alive.forEach((x) => dead.delete(x));
+    /* a card marked "* circuit X:" for deleted circuits only is theirs; a circuit left with nothing else keeps it */
+    const marked = (a) => { const to = [...(A.tags.get(norm(a.card)) || [])]; return to.length > 0 && to.every((x) => dead.has(x)); };
+    before.forEach((g, i) => {
+      if (gone.includes(i)) return;
+      const use = KINDS.map((k) => pick(A, i, k)).filter(Boolean), own = use.filter((a) => a.k !== 'op' && !marked(a));
+      use.forEach((a) => { if (!marked(a) || !own.length) kept.add(norm(a.card)); });
+    });
+    A.items.forEach((a) => {
+      const k = norm(a.card);
+      const theirs = marked(a) || gone.some((i) => KINDS.some((kind) => { const p = pick(A, i, kind); return p && norm(p.card) === k; }));
+      if (a.k === 'dc' ? lost.has(low(a.card.split(/\s+/)[1])) : theirs && !kept.has(k)) drop.add(k);
+    });
+    const refs = (w) => [...w.matchAll(VEC)].some((m) => m[2].split(',').some((n) => dead.has(low(n))));
+    let ctl = 0;
+    const out = [];
+    String(text).split('\n').forEach((line) => {
+      const s = line.trim(), note = /^\*\s*circuit\s+(\S+?)\s*:\s*(\..*)$/i.exec(s);
+      if (/^\.control\b/i.test(s)) ctl = 1; else if (/^\.endc\b/i.test(s)) ctl = 0;
+      if (note && (dead.has(low(note[1])) || drop.has(norm(note[2])))) return;
+      const card = s.replace(/\s*[;$].*$/, '');
+      if (ctl) {
+        const cmd = /^(op|dc|ac|tran)\b/i.test(card), plot = /^(\s*(?:plot|print)\s+)(.*)$/i.exec(line);
+        if (cmd && (drop.has(norm('.' + card)) || (/^dc\b/i.test(card) && lost.has(low(card.split(/\s+/)[1]))))) return;
+        if (plot && refs(plot[2])) {
+          const body = plot[2].split(CTL_OPT)[0], tail = plot[2].slice(body.length);
+          const words = (body.match(/(?:[^\s()]|\((?:[^()]|\([^()]*\))*\))+/g) || []).filter((w) => !refs(w));
+          if (words.length) out.push(plot[1] + words.join(' ') + tail);
+          return;
+        }
+      } else if (/^\.(op|dc|ac|tran)\b/i.test(card)) {
+        if (drop.has(norm(card))) return;
+      } else if (/^\.(ic|nodeset)\b/i.test(card) && refs(card)) {
+        const rest = card.split(/\s+(?=v\()/i).filter((w, i) => !i || !refs(w));
+        if (rest.length > 1) out.push(rest.join(' '));
+        return;
+      } else if (/^\.(print|plot|meas\w*|four)\b/i.test(card) && refs(card)) return;
+      out.push(line);
+    });
+    /* a .control block left with nothing but "run" and comments goes too */
+    return out.join('\n').replace(/^[ \t]*\.control\b[^\n]*\n(?:[ \t]*(?:run\b[^\n]*|[*;][^\n]*)?\n)*[ \t]*\.endc[^\n]*(?:\n|$)/im, '');
+  }
+
+  /* Undo brings the drawing and its dot cards back; the plot / print lines are restored from the saved copy */
+  function restorePlots(el, saved) {
+    const have = new Set(ctlLines(el.value).map((L) => norm(L.cmd + L.rest)));
+    const add = saved.filter((l) => !have.has(norm(l)));
+    if (!add.length) return;
+    const ls = el.value.replace(/\s+$/, '').split('\n'), at = (re) => ls.findIndex((l) => re.test(l));
+    const ci = at(/^\s*\.control\b/i), ei = at(/^\s*\.endc\b/i);
+    if (ci >= 0 && ei > ci) ls.splice(ei, 0, ...add);
+    else { const end = at(/^\s*\.end\s*$/i); ls.splice(end >= 0 ? end : ls.length, 0, '.control', 'run', ...add, '.endc'); }
+    el.value = ls.join('\n');
+  }
+
+  /* every canvas edit (Delete, Cut, Undo, Redo ...) passes through afterEdit, which then rewrites the code */
+  const edit0 = window.afterEdit;
+  window.afterEdit = function () {
+    const el = document.getElementById('src');
+    if (S.M.msPlots) { restorePlots(el, S.M.msPlots); delete S.M.msPlots; }
+    const before = findCircuits(el.value), have = new Set(S.M.parts.map((p) => low(p.n)));
+    const gone = before.map((g, i) => i).filter((i) => {
+      const g = before[i];
+      if (g.srcs.some((e) => have.has(low(e.name)))) return false;              /* its supply is still there */
+      return before.length > 1 || ![...g.names].some((n) => !/^rwire/.test(n) && have.has(n));
+    });
+    if (gone.length) {
+      const view = list[cur] ? list[cur].srcs.map((e) => e.name) : [];
+      const text = strip(el.value, before, gone);
+      if (text !== el.value) {
+        const last = S.hist.length - 1;                       /* keep the old plot lines with the Undo step */
+        if (last >= 0) S.hist[last] = JSON.stringify(Object.assign(JSON.parse(S.hist[last]), { msPlots: ctlLines(el.value).map((L) => L.ind + L.cmd + L.rest) }));
+        const P = parse(text), cards = new Set(P.dirs.map(norm)), keys = new Set(P.dirs.map((d) => 'd:' + nk(d.split('\n')[0])));
+        S.M.dirs = S.M.dirs.map((d) => (/^\.(op|dc|ac|tran|ic|nodeset|print|plot|meas\w*|four)\b/i.test(d) && !cards.has(norm(d))
+          ? P.dirs.find((x) => /^\.(ic|nodeset)\b/i.test(x) && nk(x.split(/\s+/)[0]) === nk(d.split(/\s+/)[0])) : d)).filter(Boolean);
+        S.M.notes = P.notes.filter((n) => !/^d:/.test(n.at) || keys.has(n.at));
+        el.value = text;
+      }
+      list = before.filter((g, i) => !gone.includes(i));
+      cur = Math.max(0, list.findIndex((g) => g.srcs.some((e) => view.includes(e.name))));
+      bar.style.display = 'none';                             /* the next run draws the buttons again */
+    }
+    return edit0.apply(this, arguments);
   };
 
   /* ---------- ticked traces -> plot line in the NGSpice code -> run ---------- */
