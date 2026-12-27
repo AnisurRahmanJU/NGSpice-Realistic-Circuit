@@ -416,6 +416,21 @@
     return edit0.apply(this, arguments);
   };
 
+  /* ---------- Run / ON with nothing on the canvas and no parts in the code -> danger message ---------- */
+  const NO_CIRC = 'No circuit found, please create a circuit first for simulating';
+  const noCircuit = () => !S.M.parts.some((p) => SYMS[p.t].pre) &&
+    !parse(document.getElementById('src').value).els.some((e) => !/^rwire/i.test(e.n)) &&
+    !parse(document.getElementById('src').value).errs.length;
+  window.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('#bRunSim, #bRunNet, #bRun, #tabs button');
+    if (!ev.isTrusted || !b || !noCircuit()) return;          /* automatic re-runs stay silent */
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    stopAnim(true); SIMLIVE = false; RES = null; animBtns(); showTab();
+    document.getElementById('simst').innerHTML = '<span class="er">' + esc(NO_CIRC) + '</span>';
+    document.getElementById('out').innerHTML = '<p class="empty" role="alert" style="color:var(--err,#c62828);font-weight:600">' + esc(NO_CIRC) + '</p>';
+    toast(NO_CIRC);                                           /* red toast */
+  }, true);
+
   /* ---------- ticked traces -> plot line in the NGSpice code -> run ---------- */
   /* several circuits: only the vectors of the circuit on view are rewritten, the other circuits keep their plot lines */
   function writeOwnPlot(kind) {
