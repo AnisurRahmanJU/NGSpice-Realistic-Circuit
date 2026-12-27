@@ -75,8 +75,8 @@
   function clearOffText() {
     try {
       const st = $id('simst'), o = $id('out');
-      if (st && (st.textContent.indexOf(MSG) >= 0 || st.textContent.indexOf(OPENMSG) >= 0)) st.innerHTML = '';
-      if (o && (o.textContent.indexOf(MSG) >= 0 || o.textContent.indexOf(OPENMSG) >= 0)) o.innerHTML = '';
+      if (st && (st.textContent.indexOf('Switch is OFF:') >= 0 || st.textContent.indexOf(MSG) >= 0 || st.textContent.indexOf(OPENMSG) >= 0)) st.innerHTML = '';
+      if (o && (o.textContent.indexOf('Switch is OFF:') >= 0 || o.textContent.indexOf(MSG) >= 0 || o.textContent.indexOf(OPENMSG) >= 0)) o.innerHTML = '';
     } catch (e) { /* ignore */ }
   }
   window.SWUI = { offGuard, masterOff };
@@ -106,10 +106,19 @@
     M.dirs = M.dirs.filter((d) => { const m = /^\.model\s+RLY(\d+)_(NO|NC)\b/i.exec(d); if (!m) return true; return [...used].some((u) => new RegExp('^RELAY2?_' + m[1] + 'V$').test(u)); });
   }
 
+  /* ---------- did this switch position leave the circuit on view without power? ---------- */
+  function cutOff(p) {
+    try {
+      if (window.MSCOPE) { const r = window.MSCOPE.cut(p); if (r !== null) return r; }   /* several circuits: only the one on view counts */
+      return masterOff();
+    } catch (e) { return false; }
+  }
+
   /* ---------- toggle ---------- */
   function setState(p, on, quiet) {
     if ((p.t === 'SWM' || pwrMode(p)) && window.resetLatches) window.resetLatches();   /* power switch / power-mode switch: power gone = latches reset */
     const was = outputOn();                       /* simulation output ON before this click? (an edit always resets it) */
+    const shown = was || (typeof RES !== 'undefined' && !!RES);
     const h0 = S.hist.length;
     mutate(() => {
       if (p.t === 'DPDT') p.v = on === 'O' ? 'DPDT_O' : (on === true || on === 'B') ? 'DPDT_B' : 'DPDT_A';
@@ -120,6 +129,12 @@
     /* The switch changed the CIRCUIT (flow / lamps follow by themselves). The output keeps the state the user gave it:
        ON stays ON (refreshed for the new circuit), OFF stays OFF. */
     if ((p.t === 'SW' || p.t === 'DPDT') && masterOff() && window.resetLatches) window.resetLatches();   /* an SPST / DPDT OFF that kills the circuit = power gone, like the Power switch */
+    if (shown && (p.t === 'SW' || p.t === 'SWM' || p.t === 'DPDT') && cutOff(p)) {
+      /* switch OFF = simulation OFF. It stays OFF until ON is pressed again. (stopOutput also cancels the pending auto-run.) */
+      if (window.CIRC) window.CIRC.stopOutput();
+      showOff(masterOff() ? MSG : 'Switch is OFF: simulation is OFF. Press ▶ ON to view the circuits that are still ON.');
+      return;
+    }
     if (!masterOff()) clearOffText();
     if (was) runNow();
   }
