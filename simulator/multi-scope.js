@@ -2,16 +2,20 @@
    Several independent circuits (joined only through ground, or not at all) each get a button above the graph.
    Only a circuit that is switched ON can be viewed; its own nodes are graphed.
 
-   Which analysis belongs to which circuit (ngspice syntax, nothing invented):
+   Netlist format (standard ngspice): analyses are dot cards OUTSIDE .control; the block holds only run / plot / print.
+     .dc V1 0 9 0.5
+     .tran 10u 5m
+     * circuit V2: .tran 1u 300u      <- only needed to say which circuit a card is for
+     .tran 1u 300u
      .control
-       run
-       dc V2 0 5 0.1          <- a command ...
-       plot v(q)              <- ... and the plot / print lines after it belong to the circuit whose vectors they name
-       tran 1u 200u
-       plot v(q)
+     run
+     plot v(c)
+     plot v(q)
      .endc
    .dc belongs to the circuit that contains the swept source.  A single .tran / .ac is shared by all circuits.
-   The netlist is changed only when the user ticks a trace, probes a node or adds an analysis. */
+   With several: the "* circuit NAME:" comment (or "; NAME" after the card) decides, otherwise 1st card -> 1st circuit, 2nd -> 2nd.
+   The netlist is changed only when the user ticks a trace, probes a node, adds an analysis, or runs a netlist that
+   still has op / dc / ac / tran commands inside .control (they are moved out). */
 (function () {
   'use strict';
   const NN = { q: 3, j: 3, m: 4, e: 4, g: 4, s: 4 };          /* node count by element letter (default 2) */
@@ -72,41 +76,44 @@
   };
 
   const KINDS = ['op', 'dc', 'ac', 'tran'];
-  const same = (c) => c.toLowerCase().replace(/\s+/g, ' ');
+  const norm = (c) => c.toLowerCase().replace(/\s+uic\b/, '').replace(/\s+/g, ' ').trim();
   const VEC = /\b(vdb|vm|vp|vr|vi|v|i)\(\s*([^()]+?)\s*\)/gi;
   const owns = (g, w) => [...w.matchAll(VEC)].some((m) => m[2].split(',').some((n) => belongs(g, 'v(' + n.trim() + ')')));
 
-  /* every analysis (dot card or .control command) and every plot line with the command it follows (null = run / dot cards) */
+  /* every analysis dot card outside .control / .subckt, with the circuit names written next to it */
   function analyses(text) {
-    const items = [], plots = []; let ctl = 0, sub = 0, cmd = null;
-    String(text).split('\n').forEach((line, i) => {
-      const s = line.trim().replace(/\s*[;$].*$/, '');
-      if (/^\.control\b/i.test(s)) { ctl = 1; cmd = null; return; }
-      if (/^\.endc\b/i.test(s)) { ctl = 0; return; }
-      if (/^\.subckt\b/i.test(s)) sub++; else if (/^\.ends\b/i.test(s)) sub--;
-      if (sub > 0) return;
-      const m = (ctl ? /^(op|dc|ac|tran)\b/i : /^\.(op|dc|ac|tran)\b/i).exec(s);
-      if (m) {
-        const it = { k: m[1].toLowerCase(), card: ctl ? '.' + s : s, line: i, ctl: !!ctl, claim: new Set() };
-        items.push(it); if (ctl) cmd = it;
-      } else if (ctl && /^run\b/i.test(s)) cmd = null;
-      else if (ctl && /^(plot|print)\b/i.test(s)) {
-        plots.push({ i, cmd });
-        if (cmd) list.forEach((g, n) => { if (owns(g, s)) cmd.claim.add(n); });
-      }
+    const items = [], tags = new Map(); let ctl = 0, sub = 0;
+    const tag = (card, name) => { const k = norm(card); if (!tags.has(k)) tags.set(k, new Set()); tags.get(k).add(name.toLowerCase()); };
+    String(text).split('\n').forEach((line) => {
+      const s = line.trim(), note = /^\*\s*circuit\s+(\S+?)\s*:\s*(\.(?:dc|ac|tran)\b.*)$/i.exec(s);
+      if (note) { tag(note[2], note[1]); return; }
+      if (/^\.control\b/i.test(s)) ctl = 1; else if (/^\.endc\b/i.test(s)) ctl = 0;
+      else if (/^\.subckt\b/i.test(s)) sub++; else if (/^\.ends\b/i.test(s)) sub--;
+      const m = !ctl && sub <= 0 && /^\.(op|dc|ac|tran)\b[^;$]*/i.exec(s);
+      if (!m) return;
+      items.push({ k: m[1].toLowerCase(), card: m[0].trim() });
+      const after = /[;$]\s*(\S+)/.exec(s); if (after) tag(m[0], after[1]);
     });
-    return { items, plots };
+    /* a kind written only as a control command (scripts that are not moved out) keeps working as before */
+    ((S.P && S.P.dirs) || []).forEach((d) => {
+      const m = /^\.(op|dc|ac|tran)\b/i.exec(d);
+      if (m && !items.some((a) => a.k === m[1].toLowerCase())) items.push({ k: m[1].toLowerCase(), card: d });
+    });
+    return { items, tags };
   }
+
+  const taggedFor = (A, a, n) => [...(A.tags.get(norm(a.card)) || [])].some((x) => list[n].names.has(x));
 
   /* the analysis of kind k that circuit n observes (null = none) */
   function pick(A, n, k) {
     const all = A.items.filter((a) => a.k === k), last = (a) => a[a.length - 1] || null;
-    const mine = last(all.filter((a) => a.claim.has(n)));
-    if (mine) return mine;
     if (k === 'dc') return last(all.filter((a) => list[n].names.has(String(a.card.split(/\s+/)[1]).toLowerCase())));
-    if (new Set(all.map((a) => same(a.card))).size === 1) return all[0];
-    const taken = new Set(all.filter((a) => a.claim.size).map((a) => same(a.card)));
-    return last(all.filter((a) => !taken.has(same(a.card))));
+    const mine = last(all.filter((a) => taggedFor(A, a, n)));
+    if (mine) return mine;
+    if (new Set(all.map((a) => norm(a.card))).size === 1) return all[0];
+    const free = all.filter((a) => !list.some((g, i) => taggedFor(A, a, i)));
+    const waiting = list.map((g, i) => i).filter((i) => !all.some((a) => taggedFor(A, a, i)));
+    return free[waiting.indexOf(n)] || free[0] || null;
   }
 
   /* the netlist solved for the circuit on view: the whole matrix, with only that circuit's analyses */
@@ -116,16 +123,28 @@
     return Object.assign(Object.create(Object.getPrototypeOf(S.P)), S.P, { dirs });
   }
 
-  /* the plot lines that go with analysis k of the circuit on view */
-  function scope(k) {
-    const A = analyses(document.getElementById('src').value), a = pick(A, cur, k);
-    const cmd = a && a.ctl ? a : null;
-    return { A, cmd, lines: new Set(A.plots.filter((p) => (p.cmd && p.cmd.line) === (cmd && cmd.line)).map((p) => p.i)) };
+  /* op / dc / ac / tran typed inside .control -> dot cards above it.  Real scripts (loops, alter, let ...) are left alone. */
+  function hoist(text) {
+    const ls = String(text).split('\n');
+    const ci = ls.findIndex((l) => /^\s*\.control\b/i.test(l)), ei = ls.findIndex((l, i) => i > ci && /^\s*\.endc\b/i.test(l));
+    if (ci < 0 || ei < 0) return text;
+    const body = ls.slice(ci + 1, ei), isCmd = (l) => /^\s*(op|dc|ac|tran)(\s|$)/i.test(l);
+    if (!body.some(isCmd) || body.some((l) => !isCmd(l) && !/^\s*($|\*|;|(run|plot|print)\b)/i.test(l))) return text;
+    const have = new Set(ls.filter((l) => /^\s*\./.test(l)).map(norm)), cards = [];
+    body.filter(isCmd).forEach((l) => { const c = '.' + l.trim().replace(/\s*[;$].*$/, ''); if (!have.has(norm(c))) { have.add(norm(c)); cards.push(c); } });
+    const seen = new Set();                        /* the same plot line after two analyses is written once */
+    const rest = body.filter((l) => { if (isCmd(l)) return false; if (!/^\s*(plot|print)\b/i.test(l)) return true; const k = norm(l); return !seen.has(k) && !!seen.add(k); });
+    if (!rest.some((l) => /^\s*run\b/i.test(l))) rest.unshift('run');
+    ls.splice(ci + 1, ei - ci - 1, ...rest);
+    ls.splice(ci, 0, ...cards);
+    return ls.join('\n');
   }
 
   const run0 = window.runSimUI;
   window.runSimUI = function () {
-    const src = document.getElementById('src').value;
+    const el = document.getElementById('src'), moved = hoist(el.value);
+    if (moved !== el.value) { el.value = moved; S_P_refresh(); }
+    const src = el.value;
     list = findCircuits(src);
     if (list.length < 2) return run0.apply(this, arguments);
     let full = null;
@@ -162,57 +181,43 @@
     let note = uses(cur).length ? '<span>Uses: <code>' + uses(cur).map((a) => esc(a.card)).join('</code> · <code>') + '</code></span>' : '';
     if (TAB !== 'op' && !pick(A, cur, TAB))
       note += '<span>No .' + TAB + ' for circuit ' + (cur + 1) + '.</span><button type="button" data-an="' + TAB + '" ' + btn + '>Add .' + TAB + ' for ' + esc(g.srcs[0].name) + '</button>';
-    else if (TAB !== 'op' && !ownTraces(RES.tr.filter((t) => belongs(g, t.name)), TAB).length)
+    else if (TAB !== 'op' && !ctlTraces(RES.tr.filter((t) => belongs(g, t.name))).length)
       note += '<span>No plot line in the code.</span><button type="button" data-add ' + btn + '>Add to code</button>';
     bar.innerHTML = list.map((c, i) => '<button type="button" data-c="' + i + '"' + (c.on ? '' : ' disabled') +
       ' style="padding:4px 10px;border-radius:6px;border:1px solid #2e7368;cursor:pointer;' + (i === cur ? 'background:#1f6f5f;color:#fff' : '') + (c.on ? '' : ';opacity:.5') + '">Circuit ' +
       (i + 1) + ' (' + esc(c.srcs[0].name) + ')' + (c.on ? ' · ' + uses(i).map((a) => a.k).join(' ') : ' · OFF') + '</button>').join('') + note;
   };
 
-  /* traces named by the plot lines of analysis k (circuit on view) */
-  const traces0 = window.ctlTraces;
-  function ownTraces(trs, k) {
-    const sc = scope(k), out = new Set();
-    ctlLines(document.getElementById('src').value).filter((L) => sc.lines.has(L.i)).forEach((L) => {
-      for (const m of L.rest.split(CTL_OPT)[0].matchAll(VEC)) {
-        const name = (m[1].toLowerCase() === 'i' ? 'i' : 'v') + '(' + m[2].toLowerCase() + ')';
-        const t = trs.find((x) => x.name.toLowerCase() === name); if (t) out.add(t);
-      }
-    });
-    return [...out];
-  }
-  window.ctlTraces = function (trs) {
-    if (!isMulti() || TAB === 'op') return traces0(trs);
-    const own = ownTraces(trs, TAB);
-    return own.length ? own : traces0(trs);
-  };
-
-  /* add an analysis for the circuit on view: a .control command followed by its own plot line */
+  /* add an analysis for the circuit on view: a dot card outside .control, plus a plot line if the circuit has none */
   function addAnalysis(k) {
     const el = document.getElementById('src');
     if (el.readOnly) { toast('Sign in with Google to edit NGSpice code.'); return; }
     list = findCircuits(el.value);
     if (!list[cur]) cur = 0;
     const g = list[cur], A = analyses(el.value), have = pick(A, cur, k);
-    if (have && (have.claim.has(cur) || k === 'dc')) { toast('Circuit ' + (cur + 1) + ' already has ' + have.card + ' (edit it in the code)', 'info'); return; }
+    if (have && (k === 'dc' || taggedFor(A, have, cur))) { toast('Circuit ' + (cur + 1) + ' already has ' + have.card + ' (edit it in the code)', 'info'); return; }
     const src = g.srcs.find((e) => /^v/i.test(e.name)) || g.srcs[0];
     const sine = /sin\s*\(\s*[^\s,)]+[\s,]+[^\s,)]+[\s,]+([^\s,)]+)/i.exec(src.val), f = sine ? num(sine[1]) : 0;
     const dcv = /^\S+\s+\S+\s+\S+\s+(?:dc\s+)?([-+]?[\d.]+[a-z]*)/i.exec(src.val), stop = (dcv && num(dcv[1])) || 5;
     const eng3 = (v) => { const u = [[1, ''], [1e-3, 'm'], [1e-6, 'u'], [1e-9, 'n']].find((x) => v >= x[0] * 0.999) || [1e-12, 'p']; return +(v / u[0]).toPrecision(3) + u[1]; };
-    const card = k === 'dc' ? 'dc ' + src.name + ' 0 ' + stop + ' ' + +(stop / 50).toPrecision(2)
-      : k === 'ac' ? 'ac dec 20 10 100k'
-      : f > 0 ? 'tran ' + eng3(0.01 / f) + ' ' + eng3(5 / f) : 'tran 10u 5m';
+    const card = k === 'dc' ? '.dc ' + src.name + ' 0 ' + stop + ' ' + +(stop / 50).toPrecision(2)
+      : k === 'ac' ? '.ac dec 20 10 100k'
+      : f > 0 ? '.tran ' + eng3(0.01 / f) + ' ' + eng3(5 / f) : '.tran 10u 5m';
+    if (A.items.some((a) => a.k === k && norm(a.card) === norm(card))) { toast('Circuit ' + (cur + 1) + ' already uses ' + card, 'info'); return; }
     const fed = new Set(src.nodes), nodes = [...g.nodes].filter((n) => !fed.has(n));
     const vec = (nodes.length ? nodes : [...g.nodes]).slice(0, 2).map((n) => (k === 'ac' ? 'vdb(' : 'v(') + n + ')').join(' ');
     const ls = el.value.replace(/\s+$/, '').split('\n');
     if (k === 'ac' && !sine && !/\sac\s/i.test(src.val)) {
       const i = ls.findIndex((l) => l.trim().split(/\s+/)[0] === src.name); if (i >= 0) ls[i] += ' AC 1';
     }
-    const ci = ls.findIndex((l) => /^\s*\.control\b/i.test(l)), ei = ls.findIndex((l) => /^\s*\.endc\b/i.test(l));
-    if (ci >= 0 && ei > ci) ls.splice(ei, 0, '  ' + card, '  plot ' + vec);
-    else {
-      const end = ls.findIndex((l) => /^\s*\.end\s*$/i.test(l));
-      ls.splice(end >= 0 ? end : ls.length, 0, '.control', '  run', '  ' + card, '  plot ' + vec, '.endc');
+    const at = (re) => ls.findIndex((l) => re.test(l));
+    const spot = at(/^\s*\.control\b/i) >= 0 ? at(/^\s*\.control\b/i) : at(/^\s*\.end\s*$/i) >= 0 ? at(/^\s*\.end\s*$/i) : ls.length;
+    const shared = k === 'dc' || !A.items.some((a) => a.k === k);
+    ls.splice(spot, 0, ...(shared ? [card] : ['* circuit ' + src.name + ': ' + card, card]));
+    if (!ctlLines(ls.join('\n')).some((L) => owns(g, L.rest))) {
+      const ci = at(/^\s*\.control\b/i), ei = at(/^\s*\.endc\b/i), line = 'plot ' + vec;
+      if (ci >= 0 && ei > ci) ls.splice(ei, 0, line);
+      else { const end = at(/^\s*\.end\s*$/i); ls.splice(end >= 0 ? end : ls.length, 0, '.control', 'run', line, '.endc'); }
     }
     el.value = ls.join('\n'); PLOTSIG = null;
     onText(false); clearTimeout(simT);
@@ -290,28 +295,22 @@
     };
     const own = (w) => [...w.matchAll(/\b(?:vdb|vm|vp|vr|vi|v|i)\(\s*([^()]+?)\s*\)/gi)]
       .some((m) => m[1].split(',').some((n) => belongs(g, 'v(' + n.trim() + ')')));
-    const ls = el.value.split('\n'), sc = scope(kind); let done = false;
-    ctlLines(el.value).filter((L) => sc.lines.has(L.i)).forEach((L) => {
+    const ls = el.value.split('\n'), done = new Set();       /* plot and print each keep one line per circuit */
+    ctlLines(el.value).forEach((L) => {
       const body = L.rest.split(CTL_OPT)[0], tail = L.rest.slice(body.length), all = words(body);
       const others = all.filter((w) => !own(w));
       if (others.length === all.length) return;
       const out = [];
       if (others.length) out.push(L.ind + L.cmd + ' ' + others.join(' ') + tail);
-      if (!done) { out.push(L.ind + L.cmd + ' ' + vec + (others.length ? '' : tail)); done = true; }
+      const c = L.cmd.toLowerCase();
+      if (!done.has(c)) { out.push(L.ind + L.cmd + ' ' + vec + (others.length ? '' : tail)); done.add(c); }
       ls[L.i] = out.length ? out.join('\n') : null;
     });
-    if (!done) {
+    if (!done.size) {
       const at = (re) => ls.findIndex((l) => l !== null && re.test(l));
       const ci = at(/^\s*\.control\b/i), ei = at(/^\s*\.endc\b/i);
-      if (sc.cmd) ls.splice(sc.cmd.line + 1, 0, '  plot ' + vec);           /* right after its own command */
-      else if (ci >= 0 && ei > ci) {                                        /* with "run", before the first command */
-        const first = sc.A.items.find((a) => a.ctl), pos = first ? first.line : ei;
-        const ran = ls.slice(ci, pos).some((l) => /^\s*run\b/i.test(l || ''));
-        ls.splice(pos, 0, ...(ran ? [] : ['  run']), '  plot ' + vec);
-      } else {
-        const end = at(/^\s*\.end\s*$/i);
-        ls.splice(end >= 0 ? end : ls.length, 0, '.control', '  run', '  plot ' + vec, '.endc');
-      }
+      if (ci >= 0 && ei > ci) ls.splice(ei, 0, 'plot ' + vec);
+      else { const end = at(/^\s*\.end\s*$/i); ls.splice(end >= 0 ? end : ls.length, 0, '.control', 'run', 'plot ' + vec, '.endc'); }
     }
     const text = ls.filter((l) => l !== null).join('\n');
     if (text === el.value) return;
