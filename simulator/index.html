@@ -17,6 +17,14 @@ try{if(window.self!==window.top)document.documentElement.classList.add("in-frame
 <style>html.booting body{visibility:hidden}</style>
 <script>document.documentElement.classList.add("booting");
 setTimeout(function(){document.documentElement.classList.remove("booting")},3000); /* safety */</script>
+<!-- Only the 16 tabs on the toolbar: extra buttons never show there (they still work inside the Edit / View menus) -->
+<style>.tools>:is(#tCopy,#tAll,#tPaste,#tZi,#tZo,.viewsw){display:none!important}</style>
+<!-- While loading, only the 16 toolbar buttons may show; the extra ones stay off -->
+<style>
+html:not(.built) .tools>:is(#tCopy,#tPaste,#tAll,#tZi,#tZo,.viewsw){display:none!important}
+html:not(.built) .tools>#viewMenu{order:98}
+html:not(.built) .tools>#exMenu{order:99}
+</style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
 <div class="work">
@@ -885,6 +893,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelector('.tools').appendChild(document.getElementById('exMenu'));   /* Example comes after View */
     var sw=document.querySelector('.tools .viewsw');
     if(sw)document.getElementById('viewList').appendChild(sw);
+    document.documentElement.classList.add('built');
     if(window.fitTools)window.fitTools();
     document.documentElement.classList.remove('booting');
   },0)});
