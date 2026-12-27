@@ -126,8 +126,8 @@ header.site #user-name{display:inline!important;max-width:none!important;overflo
   </div>
   </div>
  </div>
- <div class="screen"><div class="bar"><i></i><i></i><i></i><b>Live simulator &middot; Amplitude Modulation</b><a id="openSimEx116" style ="color: orange;" href="/simulator?topic=10&amp;ex=116" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" style="width:auto;height:auto;background:none;border-radius:0"></i> Open the Circuit</a></div>
-  <iframe id="heroSim" title="Live NGSpice simulator: amplitude modulation" loading="eager"></iframe></div>
+ <div class="screen"><div class="bar"><i></i><i></i><i></i><b>Live simulator &middot; Full-Wave Rectifier</b><a id="openSimFWR" style ="color: orange;" href="/simulator?topic=4&amp;ex=51" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" style="width:auto;height:auto;background:none;border-radius:0"></i> Open the Circuit</a></div>
+  <iframe id="heroSim" title="Live NGSpice simulator: full-wave bridge rectifier" loading="eager"></iframe></div>
 </div></div>
 
 <div class="band"><div class="wrap"><div><b>200</b><span>Ready examples</span></div><div><b>20</b><span>Learning topics</span></div><div><b>100</b><span>Calculators with circuits</span></div><div><b>MIT</b><span>MIT license Terms</span></div></div></div>
@@ -2284,14 +2284,16 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
  })();
  </script>
 <script>
-/* Hero: real simulator, example 116 (amplitude modulation), dark theme, auto-run */
+/* Hero: real simulator, example 51 (full-wave bridge rectifier), dark theme, auto-run, circuit canvas and VirtuScope */
 (function(){
  var f=document.getElementById('heroSim');if(!f)return;
- var want=null, TOPIC=10, EX=116;   /* topic 11 "555 Timer Circuits", example #116 (amplitude modulation) */
+ var want=null, TOPIC=4, EX=51;   /* topic 5 "Diodes and Rectifiers", example #51 (full-wave bridge rectifier) */
  var CSS="html,body{overflow:hidden!important;height:100%!important}body{display:flex!important;flex-direction:column!important}"+
- "header.top,footer.site-footer,aside.side,#rzSide,#compPanel,#rzPal{display:none!important}"+
+ "header.top,footer.site-footer,aside.side,#rzSide,#compPanel,#rzPal,#exMenu{display:none!important}"+
+ ".work .center{display:grid!important;grid-template-rows:minmax(0,1fr) 8px minmax(0,1fr)!important;flex:1 1 0!important;height:100%!important;min-height:0!important}"+
+ ".work .canvas-wrap,.work .dock{min-height:0!important}.work .dock{height:auto!important}"+
  ".work{display:grid!important;grid-template-columns:minmax(0,1fr)!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;padding:6px!important;margin:0!important;gap:0!important;overflow:auto!important}"+
- ".work>.center{width:auto!important;max-width:none!important;min-width:0!important;height:100%!important;min-height:0!important}"+
+ ".work>.maincol{display:flex!important;flex-direction:column!important;width:auto!important;min-width:0!important;height:100%!important;min-height:0!important}"+
  ".work{scrollbar-width:thin;scrollbar-color:#3a5a78 #0e2033}.work::-webkit-scrollbar{width:10px}.work::-webkit-scrollbar-track{background:#0e2033;border-radius:8px}.work::-webkit-scrollbar-thumb{background:#3a5a78;border-radius:8px;border:2px solid #0e2033}.work::-webkit-scrollbar-thumb:hover{background:#4f7aa3}";
  function fit(d){try{var b=d.getElementById('tFit');if(b)b.click()}catch(e){}}
  function isDark(d,w){try{var c=w.getComputedStyle(d.body).backgroundColor.match(/\d+/g);return !!c&&(0.299*c[0]+0.587*c[1]+0.114*c[2])<110}catch(e){return false}}
@@ -2307,9 +2309,9 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
   var tp=d.getElementById('topic'),ex=d.getElementById('exsel');
   if(!tp||!ex||tp.options.length<=TOPIC)return false;
   if(tp.value!==String(TOPIC)){tp.value=TOPIC;tp.onchange()}
-  /* pick the example by name first (amplitude modulation), then by number 116 */
+  /* pick the example by name first (full-wave bridge rectifier), then by number 51 */
   var pick=null,i,o;
-  for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(/amplitude\s*modulat/i.test(o.text))pick=o}
+  for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(/full-wave bridge rectifier/i.test(o.text))pick=o}
   for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(o.value===String(EX)||o.text.indexOf(EX+'.')===0)pick=o}
   if(!pick)return false;
   want=pick.value;ex.value=want;ex.onchange();return true;
@@ -2325,12 +2327,7 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
      else if(++ok>=3){
       clearInterval(iv);
       [200,700,1400,2400].forEach(function(ms){setTimeout(function(){fit(d)},ms)});
-      /* no empty space: make the frame exactly as tall as the circuit + VirtuScope */
-      function contentBottom(){var c=d.querySelector('.work>.center');if(!c)return 0;var m=0;
-       [].forEach.call(c.children,function(ch){var cs=w.getComputedStyle(ch);if(cs.display==='none'||cs.position==='absolute'||cs.position==='fixed')return;var r=ch.getBoundingClientRect();if(r.height>0)m=Math.max(m,r.bottom)});return m}
-      function autosize(){try{var b=contentBottom();if(!b)return;var nh=(function(){var big=window.innerWidth>1024,cap=big?Math.min(600,Math.max(380,window.innerHeight-190)):600,lo=big?380:440;return Math.max(lo,Math.min(cap,Math.ceil(b+6)))})();
-       if(Math.abs(nh-f.clientHeight)>8){f.style.height=nh+'px';setTimeout(function(){fit(d)},250)}}catch(e){}}
-      var tm;function refit(){clearTimeout(tm);tm=setTimeout(function(){fit(d);setTimeout(autosize,300)},150)}
+      var tm;function refit(){clearTimeout(tm);tm=setTimeout(function(){fit(d)},200)}
       w.addEventListener('resize',refit);if(w.ResizeObserver)new w.ResizeObserver(refit).observe(d.documentElement);
       /* auto-run: open Time Domain Analysis, then switch the simulation ON (retried so it never gets missed) */
       /* circuit power: make sure electron flow / power is running (never toggles it off) */
@@ -2345,26 +2342,17 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
        if(on){['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){try{on.dispatchEvent(new w.MouseEvent(t,{bubbles:true,cancelable:true,view:w}))}catch(e){}})}
        ['runSimulation','runSim','startSim','startSimulation'].forEach(function(n){try{if(typeof w[n]==='function'&&!on)w[n]()}catch(e){}});
       }
-      /* keep the VirtuScope panel large (maximized) under the circuit */
-      function scopePanel(){var c=d.querySelector('.work>.center');if(!c)return null;var k=[].slice.call(c.children);
-       for(var i=0;i<k.length;i++){if(/VirtuScope/.test(k[i].textContent||'')&&k[i].querySelectorAll('*').length>20)return k[i]}return null}
-      function maximizeScope(){try{var c=d.querySelector('.work>.center'),sp=scopePanel();if(!c||!sp)return;
-       c.style.setProperty('display','flex','important');c.style.setProperty('flex-direction','column','important');
-       [].forEach.call(c.children,function(k){var cs=w.getComputedStyle(k);if(cs.display==='none'||cs.position==='absolute'||cs.position==='fixed')return;
-        if(k===sp){k.style.setProperty('flex','1 1 62%','important');k.style.setProperty('min-height','0','important');k.style.setProperty('height','auto','important')}
-        else if(k.getBoundingClientRect().height>24){k.style.setProperty('flex','0 1 38%','important');k.style.setProperty('min-height','0','important')}})}catch(e){}}
       setTimeout(function(){var td=findBtn(d,/^Time Domain Analysis$/i);if(td)td.click()},500);
       /* switch the circuit and the simulation ON, then keep checking until the scope really shows a trace */
       var n2=0,civ=setInterval(function(){n2++;
        try{
         powerCircuit();
-        var done=/\bv\([^)]*\)\s*=\s*-?\d/.test(d.body.innerText||'');
+        var done=!!d.querySelector('#out svg');
         if(n2===1||n2===2||(!done&&(n2===6||n2===10||n2===14)))pressOn();
-        if(done&&n2>=3){clearInterval(civ);setTimeout(function(){maximizeScope();fit(d);autosize()},500)}
+        if(done&&n2>=3){clearInterval(civ);var tab=findBtn(d,/^Time Domain Analysis$/i);if(tab)tab.click();setTimeout(function(){fit(d)},500)}
        }catch(e){}
        if(n2>16)clearInterval(civ);
       },1200);
-      [900,1800,3200,5000,7500].forEach(function(ms){setTimeout(function(){maximizeScope();autosize();setTimeout(function(){fit(d)},300)},ms)});
      }
     }
    }catch(e){}
@@ -2378,10 +2366,10 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
 })();
 </script>
 <script>
-/* "Open Simulator" in the live bar: open a new tab and select example 116 (Amplitude Modulation) in it, same way the preview frame does */
+/* "Open the Circuit" in the live bar: open a new tab and select example 51 (full-wave bridge rectifier) in it, same way the preview frame does */
 (function(){
- var a=document.getElementById('openSimEx116');if(!a)return;
- var TOPIC=10,EX=116;
+ var a=document.getElementById('openSimFWR');if(!a)return;
+ var TOPIC=4,EX=51;
  a.addEventListener('click',function(e){
   var w;try{w=window.open(a.href,'_blank')}catch(x){w=null}
   if(!w)return;           /* popup blocked: normal link behaviour */
@@ -2394,7 +2382,7 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
      if(want===null||tp.value!==String(TOPIC)||ex.value!==want){
       if(tp.value!==String(TOPIC)){tp.value=TOPIC;if(tp.onchange)tp.onchange();else tp.dispatchEvent(new w.Event('change',{bubbles:true}))}
       var pick=null,i,o;
-      for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(/amplitude\s*modulat/i.test(o.text))pick=o}
+      for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(/full-wave bridge rectifier/i.test(o.text))pick=o}
       for(i=0;i<ex.options.length&&!pick;i++){o=ex.options[i];if(o.value===String(EX)||o.text.indexOf(EX+'.')===0)pick=o}
       if(pick){want=pick.value;ex.value=want;if(ex.onchange)ex.onchange();else ex.dispatchEvent(new w.Event('change',{bubbles:true}));ok=0}
      }else if(++ok>=3)clearInterval(iv);
