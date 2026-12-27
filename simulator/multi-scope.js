@@ -156,6 +156,17 @@
     try { return run0.apply(this, arguments); } finally { S.P = P0; }
   };
 
+  /* for switch-ui.js: is the circuit on view cut by switch p?  null = only one circuit, false = p belongs to another one */
+  window.MSCOPE = {
+    cut(p) {
+      if (list.length < 2) return null;
+      const name = String(p.n).toLowerCase(), g = findCircuits(document.getElementById('src').value).find((c) => c.names.has(name));
+      if (!g || !list[cur].names.has(name)) return false;
+      if (window.CIRC && window.CIRC.deadZone().parts.has(p.id)) return true;
+      return !isOn(g, runSim(S.P));
+    }
+  };
+
   const bar = document.createElement('div');
   bar.id = 'circBar';
   bar.style.cssText = 'display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;flex:none;font-size:13px';
@@ -183,7 +194,7 @@
       note += '<span>No .' + TAB + ' for circuit ' + (cur + 1) + '.</span><button type="button" data-an="' + TAB + '" ' + btn + '>Add .' + TAB + ' for ' + esc(g.srcs[0].name) + '</button>';
     else if (TAB !== 'op' && !ctlTraces(RES.tr.filter((t) => belongs(g, t.name))).length)
       note += '<span>No plot line in the code.</span><button type="button" data-add ' + btn + '>Add to code</button>';
-    bar.innerHTML = list.map((c, i) => '<button type="button" data-c="' + i + '"' + (c.on ? '' : ' disabled') +
+    bar.innerHTML = list.map((c, i) => '<button type="button" data-c="' + i + '"' + (c.on ? '' : ' aria-disabled="true" title="Switch is OFF"') +
       ' style="padding:4px 10px;border-radius:6px;border:1px solid #2e7368;cursor:pointer;' + (i === cur ? 'background:#1f6f5f;color:#fff' : '') + (c.on ? '' : ';opacity:.5') + '">Circuit ' +
       (i + 1) + ' (' + esc(c.srcs[0].name) + ')' + (c.on ? ' · ' + uses(i).map((a) => a.k).join(' ') : ' · OFF') + '</button>').join('') + note;
   };
@@ -242,8 +253,22 @@
     else if (SIMLIVE) startAnim(tab === 'op' ? 'op' : animPick());
   }
 
+  /* a circuit that is switched OFF cannot be viewed: say why (toast + line under the buttons), keep the current view */
+  function offMsg(i) {
+    const msg = 'Circuit ' + (i + 1) + ' (' + list[i].srcs[0].name + ') switch is OFF or not connected. Turn the switch ON to view it.';
+    let n = bar.querySelector('[data-off]');
+    if (!n) {
+      n = document.createElement('span'); n.setAttribute('data-off', ''); n.setAttribute('role', 'alert');
+      n.style.cssText = 'flex-basis:100%;font-weight:600;color:var(--err,#c62828)';
+      bar.appendChild(n);
+    }
+    n.textContent = msg;
+    toast(msg, 'info');
+  }
+
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !RES) return;
+    if (b.dataset.c && !list[+b.dataset.c].on) { offMsg(+b.dataset.c); return; }
     if (b.dataset.an) { addAnalysis(b.dataset.an); return; }
     if (b.hasAttribute('data-add')) {
       const el = document.getElementById('src');
@@ -260,7 +285,7 @@
   window.probe = function (net) {
     if (isMulti()) {
       const i = list.findIndex((c) => belongs(c, 'v(' + net + ')'));
-      if (i >= 0 && i !== cur) { if (!list[i].on) return; cur = i; rerun(); }
+      if (i >= 0 && i !== cur) { if (!list[i].on) { offMsg(i); return; } cur = i; rerun(); }
     }
     const name = 'v(' + net + ')';
     if (!net || !RES || !RES.tr || !RES.tr.some((t) => t.name === name) || !['tran', 'ac', 'dc'].some((k) => RES[k])) return;
