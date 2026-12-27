@@ -7,8 +7,8 @@
 h1{font-size:clamp(30px,3.2vw,46px);line-height:1.12;margin:0 0 18px}.lead{font-size:17.5px;color:#b3c5d6;max-width:520px;margin:0 0 30px}
 .screen{background:#0a1724;border:1px solid rgba(255,255,255,.14);border-radius:10px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.4)}.screen .bar{display:flex;gap:6px;padding:10px 14px;background:#0e2033;border-bottom:1px solid rgba(255,255,255,.08)}.screen .bar i{width:10px;height:10px;border-radius:50%;background:#35506a}.screen svg{display:block;width:100%;height:auto}
 .screen .bar{align-items:center}.screen .bar b{margin-left:10px;font:600 12px/1 monospace;color:#7fe3c0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.screen .bar a{color:#9fc4e8;font-size:12px;text-decoration:none;white-space:nowrap}.screen .bar a:hover{text-decoration:underline}
-.screen iframe{display:block;width:100%;height:clamp(380px,calc(100vh - 190px),600px);border:0;background:#0a1724}
-@media(max-width:1024px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:36px}.hero .wrap>div:first-child{max-width:720px}.hero .screen{max-width:760px;justify-self:start}.screen iframe{height:560px}}@media(max-width:600px){.screen iframe{height:600px}}
+.screen iframe{display:block;width:100%;height:535px;border:0;background:#0a1724}
+@media(max-width:1024px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:36px}.hero .wrap>div:first-child{max-width:720px}.hero .screen{max-width:760px;justify-self:start}.screen iframe{height:520px}}@media(max-width:600px){.screen iframe{height:640px}}
 .flow{stroke-dasharray:6 8;animation:fl 1s linear infinite}@keyframes fl{to{stroke-dashoffset:-14}}.glow{animation:gl 2s ease-in-out infinite}@keyframes gl{50%{opacity:.4}}
 @media(prefers-reduced-motion:reduce){.flow,.glow{animation:none}}
 .band{background:var(--panel);border-bottom:1px solid var(--line)}.band .wrap{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
@@ -2291,13 +2291,16 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
  var CSS="html,body{overflow:hidden!important;height:100%!important}body{display:flex!important;flex-direction:column!important}"+
  "header.top,footer.site-footer,aside.side,#rzSide,#compPanel,#rzPal,#exMenu{display:none!important}"+
  ".work .center{display:grid!important;grid-template-rows:minmax(0,1fr) 8px minmax(0,1fr)!important;flex:1 1 0!important;height:100%!important;min-height:0!important}"+
+ "@media(min-width:480px){.work .center{grid-template-rows:minmax(0,1fr) 8px 242px!important}}"+
  ".work .center.min{grid-template-rows:minmax(0,1fr) 8px 46px!important}.work .center.min #out{display:none!important}"+
  ".work .center.big{grid-template-rows:minmax(0,.35fr) 8px minmax(0,1fr)!important}"+
  ".work .canvas-wrap,.work .dock{min-height:0!important}.work .dock{height:auto!important}"+
  ".work{display:grid!important;grid-template-columns:minmax(0,1fr)!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;padding:6px!important;margin:0!important;gap:0!important;overflow:auto!important}"+
  ".work>.maincol{display:flex!important;flex-direction:column!important;width:auto!important;min-width:0!important;height:100%!important;min-height:0!important}"+
  ".work{scrollbar-width:thin;scrollbar-color:#3a5a78 #0e2033}.work::-webkit-scrollbar{width:10px}.work::-webkit-scrollbar-track{background:#0e2033;border-radius:8px}.work::-webkit-scrollbar-thumb{background:#3a5a78;border-radius:8px;border:2px solid #0e2033}.work::-webkit-scrollbar-thumb:hover{background:#4f7aa3}";
- function fit(d){try{var b=d.getElementById('tFit');if(b)b.click()}catch(e){}}
+ /* fit the circuit, then trim the editor's wide drawing margins so the circuit fills the small preview canvas */
+ var TIGHT="(function(){var g=document.getElementById('scene'),r=svg.getBoundingClientRect(),st=document.querySelector('.status');if(!g||!r.width||!r.height)return;var bb=g.getBBox(),vh=Math.min(r.height,st?st.getBoundingClientRect().top-r.top:r.height);if(!bb.width||vh<20)return;var k=Math.max((bb.width+20)/r.width,bb.height/(vh*0.9)),w=r.width*k,h=r.height*k;S.vb={x:bb.x+bb.width/2-w/2,y:bb.y+bb.height/2-k*vh/2,w:w,h:h};setVB()})()";
+ function fit(d){try{var b=d.getElementById('tFit');if(b)b.click();d.defaultView.eval(TIGHT)}catch(e){}}
  function isDark(d,w){try{var c=w.getComputedStyle(d.body).backgroundColor.match(/\d+/g);return !!c&&(0.299*c[0]+0.587*c[1]+0.114*c[2])<110}catch(e){return false}}
  function findBtn(d,re){var l=d.querySelectorAll('button,[role=button]');for(var i=0;i<l.length;i++){if(re.test((l[i].textContent||'').replace(/\s+/g,' ').trim()))return l[i]}return null}
  function forceDark(d,w){
@@ -2329,8 +2332,8 @@ pool=chooseList();fitList();selI=Math.floor(Math.random()*cur.length);mark();sho
      else if(++ok>=3){
       clearInterval(iv);
       [200,700,1400,2400].forEach(function(ms){setTimeout(function(){fit(d)},ms)});
-      /* VirtuScope starts minimized; the ▁ / ❐ button restores it */
-      var dt=d.getElementById('dockT'),ce=d.querySelector('.work .center');if(dt&&ce&&!ce.classList.contains('min'))dt.click();
+      /* VirtuScope is shown open, under the circuit */
+      var dt=d.getElementById('dockT'),ce=d.querySelector('.work .center');if(dt&&ce&&ce.classList.contains('min'))dt.click();
       var tm;function refit(){clearTimeout(tm);tm=setTimeout(function(){fit(d)},200)}
       w.addEventListener('resize',refit);if(w.ResizeObserver){var ro=new w.ResizeObserver(refit);ro.observe(d.documentElement);var cv=d.getElementById('cv');if(cv)ro.observe(cv)} /* re-fit the circuit after minimize / enlarge */
       /* auto-run: open Time Domain Analysis, then switch the simulation ON (retried so it never gets missed) */
