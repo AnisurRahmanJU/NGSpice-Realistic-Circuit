@@ -13,8 +13,8 @@ try{if(window.self!==window.top)document.documentElement.classList.add("in-frame
 <link rel="stylesheet" href="styles.css?v=ink1">
 <!-- Google sign-in is loaded by ../site.js (shared header) -->
 <style>.center.min #circBar{display:none!important}</style>
-<!-- Workspace stays hidden only until the one-line toolbar is built (does not wait for images / outside files) -->
-<style>html.booting .work{visibility:hidden}</style>
+<!-- Header and workspace appear together, once the one-line toolbar is built (does not wait for images / outside files) -->
+<style>html.booting body{visibility:hidden}</style>
 <script>document.documentElement.classList.add("booting");
 setTimeout(function(){document.documentElement.classList.remove("booting")},3000); /* safety */</script>
 </head>
