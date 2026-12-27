@@ -416,12 +416,15 @@
     return edit0.apply(this, arguments);
   };
 
-  /* ---------- Run / ON with nothing on the canvas and no parts in the code -> danger message ---------- */
+  /* ---------- Run / ON / Calculator with nothing on the canvas and no parts in the code -> danger message ---------- */
   const NO_CIRC = 'No circuit found, please create a circuit first for simulating';
   const noCircuit = () => !S.M.parts.some((p) => SYMS[p.t].pre) &&
     !parse(document.getElementById('src').value).els.some((e) => !/^rwire/i.test(e.n)) &&
     !parse(document.getElementById('src').value).errs.length;
+  const NO_CALC = 'No circuit found, create a circuit first for calculating';
   window.addEventListener('click', (ev) => {
+    const calc = ev.target.closest && ev.target.closest('#bCalc, #tabCalc');     /* Circuit to Calculator */
+    if (calc && ev.isTrusted && noCircuit()) { ev.stopImmediatePropagation(); ev.preventDefault(); toast(NO_CALC); return; }
     const b = ev.target.closest && ev.target.closest('#bRunSim, #bRunNet, #bRun, #tabs button');
     if (!ev.isTrusted || !b || !noCircuit()) return;          /* automatic re-runs stay silent */
     ev.stopImmediatePropagation(); ev.preventDefault();
