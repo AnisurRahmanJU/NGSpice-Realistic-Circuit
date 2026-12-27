@@ -13,6 +13,19 @@ try{if(window.self!==window.top)document.documentElement.classList.add("in-frame
 <link rel="stylesheet" href="styles.css?v=ink1">
 <!-- Google sign-in is loaded by ../site.js (shared header) -->
 <style>.center.min #circBar{display:none!important}</style>
+<!-- Show only the final layout: the workspace stays hidden until the one-line toolbar is built -->
+<style>html.booting .work{visibility:hidden}</style>
+<script>
+(function(){
+  var d=document.documentElement,done=false;d.classList.add("booting");
+  function show(){done=true;d.classList.remove("booting")}
+  addEventListener("load",function(){setTimeout(function(){
+    var f=document.fonts?document.fonts.ready:Promise.resolve();
+    f.then(function(){requestAnimationFrame(show)});
+  },200)});
+  setTimeout(function(){if(!done)show()},8000); /* safety: never leave the page blank */
+})();
+</script>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
 <div class="work">
