@@ -1033,3 +1033,404 @@ html.realistic .center #out:has(>.two)::-webkit-scrollbar-thumb{background:#5fb8
   #out:has(>.two),
   html.realistic .center #out:has(>.two){scrollbar-color:#5fb8a6 rgba(0,0,0,.25) !important}
 }
+
+/* ==================== moved from index.html ==================== */
+.auto {
+  display: none !important;
+}
+#bRun {
+  display: none !important;
+}
+#grpUndo {
+  display: none !important;
+}
+.simctl label,
+#aProg,
+#aTime {
+  display: none !important;
+}
+/* Zoom panel hidden (box zoom is switched on by script below) */
+.zoomctl {
+  display: none !important;
+}
+.status{align-items:center}
+.stabs button{padding:10px 3px;font-size:12px}
+.status #bCalc{height:24px;min-height:0;line-height:1;display:inline-flex;align-items:center;gap:5px}
+@media(max-width:700px),(pointer:coarse){
+.status{gap:8px;padding:3px 8px;flex-wrap:nowrap;white-space:nowrap}
+.status #sCoord,.status .sp{display:none}
+.status #sView{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.status #sCount{flex:none}
+.status #bCalc{height:30px}
+}
+
+.tools{flex-wrap:wrap;max-width:calc(100% - 20px);gap:2px}
+.tools button{width:auto;min-width:48px;height:auto;padding:4px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:15px;line-height:1}
+.tools button i{width:auto;margin:0;background:none;color:#1f8fe0;font-size:15px}
+.tools button span{font-size:10px;font-weight:600;letter-spacing:.2px;white-space:nowrap;color:var(--mut)}
+.tools button:hover i{color:#1583d4}
+.tools button.on i,.tools button.on span{color:#fff}
+.tools #tDel i{color:#d64545}
+.tools #tDel:hover i{color:#b83232}
+.tools i.sep{width:1px;height:auto;background:var(--line);margin:3px 2px;align-self:stretch}
+
+#pProp button .pi-ic{margin-right:6px;color:#1f8fe0}
+#pProp button:hover .pi-ic{color:#1583d4}
+#pProp button .pi-ic.del{color:#d64545}
+
+#bTheme .th-sun{display:none;color:#ffc83d}
+#bTheme .th-moon{display:inline-block;color:#cfe3ff}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) #bTheme .th-moon{display:none}
+  :root:not([data-theme="light"]) #bTheme .th-sun{display:inline-block}
+}
+:root[data-theme="dark"] #bTheme .th-moon{display:none}
+:root[data-theme="dark"] #bTheme .th-sun{display:inline-block}
+:root[data-theme="light"] #bTheme .th-sun{display:none}
+:root[data-theme="light"] #bTheme .th-moon{display:inline-block}
+
+/* Simulation dock: icon buttons (state follows .center.min / .center.big) */
+#dockT,#dockB{font-size:0;line-height:1;padding:4px 9px;min-width:32px}
+#dockT::before,#dockB::before{font-family:"Font Awesome 6 Free";font-weight:900;font-size:13px;color:#1f8fe0;display:inline-block}
+#dockT::before{content:"\f2d1"}
+.center.min #dockT::before{content:"\f2d2"}
+#dockB::before{content:"\f065"}
+.center.big #dockB::before{content:"\f066"}
+#dockT:hover::before,#dockB:hover::before{color:#1583d4}
+
+/* --- site-chrome --- */
+/* ===== Shared site header + footer (built by ../site.js, same look as the other pages) ===== */
+header.site,footer.site{--top:#0f2236;font:16px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;letter-spacing:normal}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.site,:root:not([data-theme="light"]) footer.site{--top:#09111a}}
+:root[data-theme="dark"] header.site,:root[data-theme="dark"] footer.site{--top:#09111a}
+html.in-frame header.site,html.in-frame footer.site{display:none!important} /* the home / docs pages embed this page: no second header or footer inside the frame */
+header.site{flex:none;position:sticky;top:0;z-index:20;background:var(--top);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
+header.site::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--top);z-index:30}
+header.site .wrap,footer.site .wrap{width:100%;max-width:none;margin:0 auto;padding:0 20px}
+header.site .nav{display:flex;align-items:center;gap:14px;height:68px}
+header.site .brand{display:flex;align-items:center;gap:11px;color:#eaf1f8;font-weight:700;font-size:16.5px;line-height:1.2;letter-spacing:.1px;white-space:nowrap;flex-shrink:0;text-decoration:none}
+header.site .brand div{white-space:nowrap}
+header.site .brand b{color:#fff;font-weight:700}
+header.site .brand span{font-weight:400;opacity:.72;white-space:pre}
+header.site nav.links{margin-left:auto;display:flex;align-items:center;gap:2px;white-space:nowrap;flex-wrap:nowrap}
+header.site nav.links a{color:#c8d6e4;padding:8px 11px;border-radius:6px;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.1px;white-space:nowrap;text-decoration:none}
+header.site nav.links a:hover,header.site nav.links a.on{background:rgba(255,255,255,.1);color:#fff}
+header.site nav.links a.cta{background:#2f7fd1;color:#fff;padding:9px 16px;margin-left:10px;border-radius:7px;box-shadow:0 2px 8px rgba(47,127,209,.35)}
+header.site nav.links a.cta:hover{background:#3a8ce0}
+header.site nav.links a.cta.live{background:#1f9d63;box-shadow:0 2px 8px rgba(31,157,99,.4)}
+header.site nav.links a.cta.live:hover{background:#27b274}
+header.site nav.links a.cta.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#b9ffd9;margin-right:8px;vertical-align:middle;box-shadow:0 0 0 3px rgba(185,255,217,.25)}
+header.site .ib{flex-shrink:0;background:none;border:1px solid rgba(255,255,255,.2);color:#eaf1f8;width:38px;height:38px;padding:0;border-radius:6px;cursor:pointer;font-size:15px}
+header.site .ib:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+header.site #burger{display:none;margin-left:auto}
+header.site .th-sun{display:none}
+:root[data-theme="dark"] header.site .th-sun{display:inline}:root[data-theme="dark"] header.site .th-moon{display:none}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.site .th-sun{display:inline}:root:not([data-theme="light"]) header.site .th-moon{display:none}}
+header.site #auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:6px}
+header.site #login-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:7px;border:1px solid #2d6ca2;background:linear-gradient(180deg,#2589d8,#186cb0);color:#fff;font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(24,108,176,.3)}
+header.site #login-btn:hover{background:linear-gradient(180deg,#3097e8,#1e7bc4);border-color:#4cb4ff}
+header.site #login-btn i{color:#fff}
+header.site #user-chip{display:none;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;background:#17324d;border:1px solid #2d527a;color:#eaf1f8}
+header.site #user-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #4cc3ff;background:#0f2740;flex-shrink:0}
+header.site #user-name{font-size:13px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.site #logout-btn{padding:4px 8px;border-radius:999px;border:1px solid #2d527a;background:#1f4166;color:#ffd6d6;font-size:12px;cursor:pointer}
+header.site #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff}
+header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important} /* simulator: show the full login name */
+/* simulator: show the signed-in user name in full (site.js hides / shortens it on narrower screens) */
+header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
+/* simulator: same font sizes and same gaps between the menu buttons as site.js on the other pages */
+/* simulator: the menu stays horizontal. From 1700px down to 1450px the font sizes stay close to the site.js values and mostly the gaps shrink; only below 1450px (strong zoom) does the menu button appear */
+@media(min-width:1450px) and (max-width:1699px){
+ header.site .wrap{padding:0 clamp(8px,calc(8px + (100vw - 1300px) * 0.03000),20px)}
+ header.site .nav{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.02500),14px)}
+ header.site .brand{font-size:clamp(15px,calc(15px + (100vw - 1300px) * 0.00375),16.5px);gap:clamp(7px,calc(7px + (100vw - 1300px) * 0.01000),11px)}
+ header.site nav.links a{font-size:clamp(13.5px,calc(13.5px + (100vw - 1300px) * 0.00125),14px);padding:8px clamp(3px,calc(3px + (100vw - 1300px) * 0.02000),11px)}
+ header.site nav.links a.cta{padding:9px clamp(7px,calc(7px + (100vw - 1300px) * 0.02250),16px);margin-left:clamp(3px,calc(3px + (100vw - 1300px) * 0.01750),10px)}
+ header.site #auth-area{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.01000),8px);margin-left:clamp(0px,calc(0px + (100vw - 1300px) * 0.01500),6px)}
+ header.site #user-chip{gap:clamp(3px,calc(3px + (100vw - 1300px) * 0.00750),6px)}
+ header.site #user-name{font-size:clamp(12.5px,calc(12.5px + (100vw - 1300px) * 0.00125),13px)}
+}
+@media(max-width:1449px){
+ header.site #burger{display:block;margin-left:0}
+ header.site #auth-area{margin-left:auto}
+ header.site nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+ header.site nav.links.open{display:flex}
+ header.site nav.links a{padding:11px 12px;font-size:15px}
+ header.site nav.links a.cta{margin:8px 0 0;text-align:center}
+}
+/* simulator: the logo name is always shown in full ("NGSpice Realistic Circuit Simulator"); on phones it sits on two lines */
+header.site .brand span{display:inline!important}
+@media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
+@media(max-width:700px){header.site #user-name{display:none!important}}
+@media(max-width:380px){header.site .brand{font-size:15px}header.site #login-btn span{display:none}}
+footer.site{flex:none;margin-top:10px;background:var(--top);color:#93a6b8;padding:30px 0;font-size:14px}
+footer.site .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer.site a{color:#c8d6e4;margin-left:16px;text-decoration:none}
+/* login pop-up (created by site.js) */
+#login-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,18,28,.62);align-items:center;justify-content:center;padding:14px}
+#login-modal{position:relative;width:350px;max-width:92vw;padding:28px 24px 24px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 48px rgba(0,0,0,.45);text-align:center}
+#login-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer}
+#login-modal-close:hover{color:var(--ink)}
+.login-modal-icon{font-size:32px;color:var(--accent);margin-bottom:8px}
+#login-modal h3{margin:4px 0 8px;font-size:17px;font-weight:700}
+#login-modal p{margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--mut)}
+#g_id_signin_container{display:flex;justify-content:center;min-height:44px}
+
+/* --- sim-toolbar --- */
+/* gray horizontal line under the site header: exactly the same line as on the main index.html (1px, rgba(255,255,255,.08)) and the same header shadow */
+html:root header.site{border-bottom:1px solid rgba(255,255,255,.08)!important}
+/* ---- Mobile / tablet: keep the site header fixed at the top while the page scrolls ----
+   The page scrolls as a normal document at <=1100px, but html,body{height:100%} limited the sticky header to the first screen,
+   so it scrolled away. Letting html/body grow with the content keeps it stuck to the top the whole way down. */
+@media(max-width:1100px){
+ html{height:auto;min-height:100%}
+ body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:visible}
+ header.site{position:-webkit-sticky;position:sticky;top:0;z-index:50}
+}
+
+/* --- left-column --- */
+/* ===== Left column: Components (60%) above Examples (40%) ===== */
+@media(min-width:1101px){.work{grid-template-columns:var(--palW,236px) 10px minmax(0,1fr) 10px var(--sideW,340px)}}
+.leftcol{display:grid;grid-template-rows:minmax(0,3fr) minmax(0,2fr);gap:10px;min-height:0;min-width:0}
+.exbox{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+
+/* file tabs above the circuit window */
+.maincol{display:flex;flex-direction:column;min-width:0;min-height:0}
+.maincol>.center{flex:1 1 0}
+.ftabs{flex:none;display:flex;align-items:flex-end;gap:4px;padding:0 12px;min-width:0}
+.ftabs button{height:34px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 18px;margin:0;
+  background:var(--code);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;font:600 13px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}
+.ftabs button i{font-size:inherit;color:var(--accent)}
+.ftabs button:hover,.ftabs button:focus-visible{background:var(--panel);box-shadow:inset 0 3px 0 var(--accent)}
+.ftabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.ftabs #bSound{margin-left:auto}
+.ftabs #bSound[aria-pressed="true"] i{color:#d64545}
+@media(max-width:700px){
+  .ftabs{gap:2px;padding:0 4px}
+  .ftabs button{flex:1 1 0;min-width:0;height:46px;flex-direction:column;gap:4px;padding:0;font-size:10.5px}
+  .ftabs #bSound{margin-left:0}
+}
+/* topic, example, search */
+.exbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px;overflow:auto}
+.exfield{flex:none;display:grid;gap:3px}
+.exfield label{font-size:11.5px;font-weight:700;color:var(--mut)}
+.exfield select,.exsearch input{width:100%;min-width:0;height:32px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
+.exfield #topic,.exfield #exsel{flex:none;width:100%}
+.exfield select{padding:0 6px;text-overflow:ellipsis;cursor:pointer}
+.exfield select:focus,.exsearch input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.exsearch{flex:none;position:relative;display:flex;flex-direction:column;min-height:0}
+.exsearch>i{position:absolute;left:11px;top:10px;font-size:12px;color:var(--accent);pointer-events:none}
+.exsearch input{flex:none;padding:0 8px 0 31px}
+.exsearch input::placeholder{color:var(--mut)}
+
+/* examples of the chosen topic; search results take its place while searching */
+#exList{flex:1;min-height:90px;overflow:auto;border-top:1px solid var(--line);padding-top:4px}
+#exList button,#exResults .exr-item{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:7px;color:var(--ink);font:inherit;padding:6px 8px;cursor:pointer}
+#exList button{font-size:12.5px;line-height:1.35}
+#exList button:hover,#exResults .exr-item:hover,#exResults .exr-item.on{background:var(--symf,#eaf3fb)}
+#exList button[aria-current="true"]{background:var(--accent);color:#fff;font-weight:600}
+.exbody:has(#exResults:not([hidden])) .exsearch{flex:1 0 180px}
+.exbody:has(#exResults:not([hidden])) #exList,.exbody:has(#exResults:not([hidden])) .exfield{display:none}
+#exResults{flex:1;min-height:0;overflow:auto;margin-top:6px}
+#exResults[hidden]{display:none}
+#exResults .exr-head,#exResults .exr-none{padding:6px 8px;font-size:11.5px;color:var(--mut)}
+#exResults .exr-t{display:block;font-size:12.5px;font-weight:700;line-height:1.3}
+#exResults .exr-m{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+#exResults .exr-m b{color:var(--accent)}
+#exResults mark{background:rgba(255,196,0,.35);color:inherit;border-radius:3px}
+
+/* desktop: the workspace fills the whole screen under the site header */
+@media(min-width:1101px){
+  .work{flex:none;height:calc(100vh - 69px);height:calc(100dvh - 69px);min-height:600px}
+  html.in-frame .work{height:100vh;height:100dvh}
+  .leftcol .palette{height:auto}
+}
+/* phones / tablets: stacked, Components, Examples, then tabs + circuit */
+@media(max-width:1100px){
+  .maincol>.center{flex:none}
+  .leftcol{display:flex;flex-direction:column}
+  .leftcol .palette{flex:none}
+  .exbox{flex:none;height:440px}
+}
+
+/* ---- original toolbar type ---- */
+:root{--sb-label:#d46a00}
+:root[data-theme="dark"]{--sb-label:#ff9f2e}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--sb-label:#ff9f2e}}
+.ftabs button{font:600 13.5px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.exfield label{color:var(--sb-label);font-size:11.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase}
+.exfield select,.exsearch input{height:34px;font-size:13.5px}
+.exfield select{font-weight:500}
+.exsearch>i{top:11px}
+#exList button,#exResults .exr-item,#exResults .exr-t{font-size:12.5px}
+#exResults .exr-head,#exResults .exr-m{font-size:11.5px}
+@media(max-width:600px){.ftabs button{font-size:12px}}
+@media(max-width:380px){.ftabs button{font-size:11px}}
+/* Sound: same as the original toolbar (13.5px, icon only up to 900px) */
+.ftabs #bSound{font-size:13.5px}
+@media(max-width:900px){.ftabs #bSound .snd{display:none}}
+
+/* short desktop screens: the whole Examples panel scrolls as one (no scrollbar inside a scrollbar) */
+@media(min-width:1101px) and (max-height:820px){
+  .exbody{gap:6px;padding:8px}
+  #exList{flex:none;min-height:0;overflow:visible}
+}
+
+/* ---- adjustable heights ---- */
+.leftcol{display:flex;flex-direction:column;gap:0}
+.leftcol .palette{flex:3 1 0;min-height:0}
+.exbox{flex:2 1 0}
+.leftcol.sized .exbox{flex:0 0 var(--exH)}
+.rzex{flex:none;height:12px;position:relative;cursor:row-resize;touch-action:none}
+.rzex::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:4px;margin:-2px 0 0 -23px;border-radius:4px;background:var(--line)}
+.rzex:hover::after,.rzex:focus-visible::after,.rzex.drag::after{background:var(--accent)}
+
+/* phones / tablets: tabs, Examples, Components, circuit */
+@media(max-width:1100px){
+  .work{display:flex;flex-direction:column}
+  .maincol{display:contents}
+  /* .leftcol and .maincol dissolve so every block can be ordered directly */
+  .leftcol{display:contents}
+  .work>*,.leftcol>*,.maincol>*{order:5}
+  .maincol>.ftabs{order:6}
+  .leftcol>.palette{order:4}
+  .work>#rzPal{order:5}
+  .maincol>.center{order:7}
+  .work>#rzSide{order:8}
+  .work>.side{order:9}
+  .leftcol .palette{flex:none}
+  .leftcol>.exbox,.leftcol.sized>.exbox{order:2;flex:none;height:var(--exH,320px)}
+  .leftcol>.rzex{order:3;height:20px}
+  .work>.hsplit{height:20px;touch-action:none}
+}
+
+/* Flow menu: Electron Flow / Conventional Flow, stop and start (behaviour: convent-flow.js) */
+#flowMenu{position:relative;display:flex}
+#flowMenu #tEl{min-width:86px}
+#flowMenu #tEl b{font-weight:600}
+#flowList{position:absolute;top:calc(100% + 8px);left:0;width:250px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+#flowList[hidden]{display:none}
+#flowMenu #flowList button{width:100%;flex-direction:row;gap:9px;padding:7px 8px;text-align:left;line-height:1.3}
+#flowList .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#ffd23f;border:1px solid #c98a00}
+#flowMenu #flowList span.nm{flex:1;font-size:12px;color:var(--ink)}
+#flowList small{display:block;font-size:10px;font-weight:500;color:var(--mut)}
+#flowMenu #flowList span.act{min-width:34px;text-align:center;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+
+/* LED colour group: "Red LED" opens four more colour LEDs */
+#plist .ledsub{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;padding:6px;border:1px dashed var(--line);border-radius:10px;background:color-mix(in srgb,var(--code) 70%,transparent)}
+#plist .ledsub[hidden]{display:none}
+#plist .ledsub .pi span small{display:block;color:var(--muted,#6b7a8c);font-size:10px}
+#plist .pi.ledmain{position:relative}
+#plist .pi.ledmain .car{position:absolute;top:3px;right:6px;font-size:10px;color:var(--accent);transition:transform .15s}
+#plist .pi.ledmain.open .car{transform:rotate(180deg)}
+
+/* --- bCalc --- */
+.status #bCalc{font:700 12px system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 10px;cursor:pointer;pointer-events:auto;white-space:nowrap;flex:none}
+
+/* ==================== clear tab borders + near-black text ==================== */
+:root{--tx:#0b1220;--tabline:#475569}
+:root[data-theme="dark"]{--tx:#eef4fb;--tabline:#8aa0b8}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--tx:#eef4fb;--tabline:#8aa0b8}}
+
+/* New / Open / Save / SVG / PNG / Sound */
+.ftabs{gap:6px;padding:0 4px 6px}
+html:root .work .ftabs button{color:var(--tx);background:var(--panel);border:1.5px solid var(--tabline);border-radius:9px;box-shadow:0 2px 0 rgba(15,23,42,.14)}
+html:root .work .ftabs button:hover,html:root .work .ftabs button:focus-visible{border-color:var(--accent);background:var(--symf,#eaf3fb);box-shadow:0 2px 0 var(--accent)}
+html:root .work .ftabs button:active{transform:translateY(1px);box-shadow:none}
+/* logged-out visitors: keep these tabs sharp, not faded */
+html.ng-guest .ftabs #bNew,html.ng-guest .ftabs #bOpen,html.ng-guest .ftabs #bCir,html.ng-guest .ftabs #bSvg,html.ng-guest .ftabs #bPng{opacity:1}
+
+/* Properties / Editable NGSpice / Circuit to Calculator */
+html:root .work .stabs button{color:var(--tx);border:1.5px solid var(--tabline);border-radius:8px 8px 0 0;margin:4px 2px 0}
+html:root .work .stabs button.on{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+
+/* text */
+.work .tools button:not(.on) span,.work .tools .viewsw .vl:not(.on),.work .pi span,.work .pg>h4,
+.work .exfield select,.work .exsearch input,.work #psearch,.work #exList button:not([aria-current="true"]),
+.work .side .field,.work .side .hint,.work .side #pbox{color:var(--tx)}
+
+/* ==================== two-line file tabs + Download menu ==================== */
+.ftabs{flex-wrap:wrap;align-items:stretch}
+html:root .work .ftabs button{flex:none;flex-direction:row;height:auto;min-height:46px;gap:9px;padding:5px 14px;text-align:left}
+.ftabs .tl{display:block;line-height:1.25}
+.ftabs .tl small{display:block;font-size:11px;font-weight:400;opacity:.75}
+.ftabs .dl{position:relative;display:flex}
+#dlList{position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:215px;padding:6px;display:grid;gap:6px;background:var(--panel);border:1.5px solid var(--tabline);border-radius:10px;box-shadow:var(--shadow)}
+#dlList[hidden]{display:none}
+html:root .work .ftabs #dlList button{width:100%;justify-content:flex-start}
+html.ng-guest .ftabs #bDl{opacity:1}
+/* phones: three tabs in the first row, two in the second */
+@media(max-width:700px){
+  .ftabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .ftabs>*{grid-column:span 2}
+  .ftabs>.dl,.ftabs>#bSound{grid-column:span 3}
+  html:root .work .ftabs>button,html:root .work .ftabs .dl>button{width:100%;justify-content:center;gap:6px;padding:5px 3px}
+  .ftabs #bSound{margin-left:0}
+  #dlList{width:max(100%,215px)}
+}
+
+/* Mobile: all five toolbar buttons on one line, icon above centred text */
+@media(max-width:700px){
+  .ftabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .ftabs>*,.ftabs>.dl,.ftabs>#bSound{grid-column:auto;min-width:0}
+  html:root .work .ftabs>button,html:root .work .ftabs .dl>button{width:100%;height:100%;min-height:58px;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:6px 2px;text-align:center;font-size:10.5px;line-height:1.2}
+  html:root .work .ftabs>button i,html:root .work .ftabs .dl>button i{font-size:16px}
+  .ftabs .tl{line-height:1.2}
+  .ftabs .tl small{font-size:9.5px}
+  html:root .work .ftabs #bSound{font-size:10.5px}
+  .ftabs #bSound .snd{display:block}
+  #dlList{left:auto;right:0}
+}
+/* Very narrow phones: let labels wrap onto two lines */
+@media(max-width:380px){
+  html:root .work .ftabs button .tl{white-space:normal;font-size:10px}
+  html:root .work .ftabs button .tl small{font-size:9px}
+}
+
+/* ---------- Toolbar docked above the circuit window, with File menu ---------- */
+.work .canvas-wrap{display:flex;flex-direction:column}
+.work .canvas-wrap>.tools{position:relative;top:auto;left:auto;flex:none;width:100%;max-width:none;box-sizing:border-box;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
+.work .canvas-wrap>#svg{position:relative;inset:auto;flex:1 1 0;min-height:0}
+.tools .tmenu{position:relative;display:flex}
+.tools .mlist{position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:220px;max-height:min(330px,45vh);overflow-y:auto;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.tools .mlist[hidden]{display:none}
+.work .tools .mlist button{width:100%;min-height:34px;flex-direction:row;justify-content:flex-start;gap:10px;padding:6px 10px;text-align:left}
+.work .tools .mlist button i{width:18px;margin:0;background:none;text-align:center}
+.work .tools .mlist button span{font-size:13px}
+.work .tools .mlist #bSound[aria-pressed="true"] i{color:#d64545}
+.work .tools .mlist button:disabled{opacity:.35}
+.tools .mlist .viewsw{align-self:stretch;justify-content:center;padding:8px 4px 4px;margin-top:4px;border-top:1px solid var(--line)}
+.tools .mlist .viewsw .vl{display:inline}
+.work .tools .mlist .viewsw button.rocker{width:42px;min-width:42px;min-height:22px;height:22px;padding:0;display:block;flex:none}
+/* Paste is part of "Copy and Paste"; the button stays in the page so Ctrl+V and scripts keep working */
+.work .tools #tPaste{display:none}
+/* Example dropdown (toolbar, after View): topic, search and a vertical list of examples */
+.tools #exDrop{width:min(340px,92vw);max-height:70vh;overflow:hidden;padding:8px}
+.tools #exDrop:not([hidden]){display:flex;flex-direction:column}
+#exDrop .exbody{display:flex;flex-direction:column;gap:8px;min-height:0;padding:0;overflow:hidden}
+#exDrop .exfield:has(#exsel){display:none}
+#exDrop select,#exDrop input{width:100%}
+#exDrop .exsearch{position:relative;flex:none}
+#exDrop #exResults{position:static;width:auto;max-height:42vh;overflow-y:auto;margin-top:6px}
+#exDrop .exsearch:has(#exResults:not([hidden]))~#exList{display:none}
+#exDrop #exList{display:flex;flex-direction:column;flex:none;max-height:45vh;overflow-y:auto}
+.work .tools #exDrop button{flex:none;height:auto;white-space:normal}
+/* Example dropdown order: Select Topic, Select Example (list), search at the bottom */
+#exDrop .exfield:has(#exsel){display:block;order:1}
+#exDrop #exsel{display:none}
+#exDrop #exList{order:2;max-height:36vh}
+#exDrop .exsearch{order:3;display:flex;flex-direction:column}
+#exDrop .exsearch>i{top:auto;bottom:11px;transform:none}
+#exDrop #exResults{order:-1;margin:0 0 6px;max-height:36vh}
+#exDrop .exbody:has(#exResults:not([hidden])) .exfield:has(#exsel){display:none}
+
+/* File menu: black text, strong solid icons (light on the dark theme) */
+.work .tools #fileList button:not(:disabled) span{color:#000;font-weight:500}
+.work .tools #fileList button:not(:disabled) i,.work .tools #fileList button:not(:disabled) i::before{color:#0057b8;opacity:1;font-size:18px}
+:root[data-theme="dark"] .work .tools #fileList button:not(:disabled) span{color:#fff}
+:root[data-theme="dark"] .work .tools #fileList button:not(:disabled) i,:root[data-theme="dark"] .work .tools #fileList button:not(:disabled) i::before{color:#6cc0ff}
+/* Every dropdown uses the same text colour as the Electron Flow menu (--ink follows light / dark theme) */
+.work .tools :is(#fileList,#editList,#viewList,#nodeMenu>div,#exDrop) :is(button:not(:disabled):not([aria-current="true"]),button:not(:disabled):not([aria-current="true"]) span,label,option,select,input),
+.work .tools #fileList button:not(:disabled) span,
+:root[data-theme="dark"] .work .tools #fileList button:not(:disabled) span,
+.work .tools #tElSpd,.work .tools #tElSpd option{color:var(--ink)}

@@ -25,6 +25,7 @@
     const frame = (sel.k === 'tran' || sel.k === 'dc') && R[sel.k] && R[sel.k].X[sel.i];
     const x = frame || R.op.x;
     const amps = window.WIRE_AMPS(R, x, sel);
+    const dz = window.CIRC && window.CIRC.deadZone ? window.CIRC.deadZone() : null;
     const segs = extract(S.M).segs, idx = R.C.idx, out = new Map();
     S.M.wires.forEach((w) => {
       const seg = segs.find((s) => s.w === w), net = seg && seg.net != null ? String(seg.net) : null;
@@ -36,6 +37,7 @@
       }
       let i = amps.get(w) || 0;
       if (i < 1e-9) i = 0;
+      if (dz && net != null && dz.nets.has(net)) { v = 0; i = 0; }   /* wire of a switched-off circuit */
       const r = window.wireReadResistance(w);
       out.set(w, { gnd: net === '0', v, i, p: w.fb ? 0 : i * i * r, g: w.fb ? 0 : r > 0 ? 1 / r : Infinity, drop: i * r });
     });

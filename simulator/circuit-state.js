@@ -26,9 +26,9 @@
      power switch: no electron flow, no glow, meters read nothing.  Wired = every signal pin of a 2-pin switch / push button shares its net
      with a pin of another part (or ground); a DPDT needs at least one common and one throw wired. */
   const isSwT = (p) => p.t === 'SW' || p.t === 'SWM' || p.t === 'PBTN' || p.t === 'DPDT';
-  function looseSwitch() {
+  function looseSwitches() {
     try {
-      if (!S.M.parts.some(isSwT)) return false;
+      if (!S.M.parts.some(isSwT)) return [];
       const X = extract(S.M), cnt = new Map();
       /* An AWG wire is a RWIRE resistor between two nets (wire resistance).  For the "is the switch wired in?" test those nets are ONE connection,
          so join them first (union-find); otherwise every wire end looks like a lone pin and the circuit is wrongly switched OFF. */
@@ -37,7 +37,7 @@
       const gnd0 = fd('0'), norm = (n) => fd(n);
       S.M.parts.forEach((p) => { if (!SYMS[p.t]) return; partPins(p).forEach((q) => { const n = X.pin[p.id + '.' + q.name]; if (n != null) cnt.set(norm(n), (cnt.get(norm(n)) || 0) + 1); }); });
       const con = (p, q) => { const n = X.pin[p.id + '.' + q.name]; return n != null && (norm(n) === gnd0 || cnt.get(norm(n)) > 1); };
-      return S.M.parts.some((p) => {
+      return S.M.parts.filter((p) => {
         if (!isSwT(p)) return false;
         const pins = partPins(p);
         if (p.t === 'DPDT') {
@@ -46,13 +46,38 @@
         }
         return !pins.every((q) => con(p, q));
       });
-    } catch (e) { return false; }
+    } catch (e) { return []; }
   }
   /* POWER MODE: an SPST switch (RSWPn) or DPDT switch (XSWPn) in power mode is a Power switch: OFF (SPST open / DPDT in its OFF position)
      cuts the whole circuit, wherever it sits, with no "something else still flows" exception.  The mode is the "P" in the element name. */
   const pwrMode = (p) => !!p && (p.t === 'SW' || p.t === 'DPDT') && /^(rswp|xswp)(\d|_|$)/i.test(String(p.n || ''));
   const pwrOpen = (p) => p.t === 'DPDT' ? /_o\s*$/i.test(String(p.v)) : !closed(p);
-  const swmOff = () => { try { return looseSwitch() || S.M.parts.some((p) => (p.t === 'SWM' && !closed(p)) || (pwrMode(p) && pwrOpen(p))); } catch (e) { return false; } };
+  /* The separate circuits on the canvas that have their own supply, each as a Set of parts.  Parts belong together when they share a net other
+     than ground: two circuits that only both touch a ground symbol stay independent. */
+  function supplyCircuits() {
+    const X = extract(S.M), par = new Map();
+    const fd = (a) => { if (!par.has(a)) par.set(a, a); while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+    const un = (a, b) => par.set(fd(a), fd(b));
+    (X.resistors || []).forEach((r) => { if (r.a != null && r.b != null) un(r.a, r.b); });
+    const gnd = fd('0'), own = new Map();
+    S.M.parts.forEach((p) => {
+      if (!SYMS[p.t]) return;
+      const nets = partPins(p).map((q) => X.pin[p.id + '.' + q.name]).filter((n) => n != null && fd(n) !== gnd);
+      if (!nets.length) return;
+      own.set(p, nets[0]); nets.forEach((n) => un(nets[0], n));
+    });
+    const groups = new Map();
+    own.forEach((n, p) => { const k = fd(n); if (!groups.has(k)) groups.set(k, new Set()); groups.get(k).add(p); });
+    return [...groups.values()].filter((g) => [...g].some((p) => /^[vi]/i.test(String(p.n || '')) && !/^(vam|vdmm)/i.test(String(p.n))));
+  }
+  /* Everything is dead only when EVERY circuit is cut by one of its own switches.  With one circuit on the canvas any open power switch (or loose
+     switch) cuts it, as before.  With several, a circuit that is switched OFF carries no current by itself and the others keep running. */
+  const swmOff = () => { try {
+    const bad = looseSwitches().concat(S.M.parts.filter((p) => (p.t === 'SWM' && !closed(p)) || (pwrMode(p) && pwrOpen(p))));
+    if (!bad.length) return false;
+    const c = supplyCircuits();
+    return c.length < 2 || c.every((g) => bad.some((p) => g.has(p)));
+  } catch (e) { return false; } };
   const othOff = () => { try { return S.M.parts.some((p) => (p.t === 'SW' && !closed(p)) || (p.t === 'DPDT' && /_o\s*$/i.test(String(p.v)))); } catch (e) { return false; } };
   const srcText = () => { const s = $id('src'); return s ? s.value : ''; };
   const okRes = (R) => !!(R && R.op && R.C && !(R.errs && R.errs.length));
@@ -224,6 +249,34 @@
     } catch (e) { return false; }
   }
   const dead = () => { if (off()) return true; try { const R = raw(); return !!(R && idle(R)); } catch (e) { return false; } };
-  window.CIRC = { OPENMSG, open, dead, off, MSG, keep() { try { if (okRes(RES) && RUNSIG !== null) cache = { key: RUNSIG, R: RES }; } catch (e) { /* ignore */ } }, stopOutput, rerun: false };
+  /* some circuits are switched off while others keep running: electronflow.js then hides the dots on the wires that carry nothing */
+  const partlyOff = () => { try { return !off() && (looseSwitches().length > 0 || S.M.parts.some((p) => (p.t === 'SWM' && !closed(p)) || (pwrMode(p) && pwrOpen(p)))); } catch (e) { return false; } };
+  /* The circuits that are switched off while another one keeps running: their part ids and nets (ground excluded).
+     Meters there must read nothing - otherwise they show the leakage through the open switch (4.5 V / 1 GOhm = 4.5 nA). */
+  const deadZone = () => {
+    const z = { parts: new Set(), nets: new Set() };
+    try {
+      const open1 = (p) => ((p.t === 'SW' || p.t === 'SWM') && !closed(p)) || (p.t === 'DPDT' && /_o\s*$/i.test(String(p.v)));
+      const bad = new Set(looseSwitches().concat(S.M.parts.filter((p) => (p.t === 'SWM' && !closed(p)) || (pwrMode(p) && pwrOpen(p)))));
+      if (!bad.size && !S.M.parts.some(open1)) return z;
+      const R = CR(); if (!R) return z;                               /* everything is off: handled by CR() itself */
+      const X = extract(S.M);
+      supplyCircuits().forEach((g) => {
+        const ps = [...g];
+        let dead = ps.some((p) => bad.has(p));
+        if (!dead && ps.some(open1)) {                                /* plain SPST / DPDT OFF: dead only if its supplies drive nothing */
+          const names = new Set(ps.map((p) => String(p.n || '').toLowerCase()));
+          const vs = R.C.devs.filter((d) => d.t === 'V' && d.k != null && names.has(String(d.nm).toLowerCase()));
+          dead = !R.tran && !R.ac && vs.length > 0 && vs.every((d) => Math.abs(R.op.x[d.k]) < 1e-7);
+        }
+        if (dead) ps.forEach((p) => {
+          z.parts.add(p.id);
+          partPins(p).forEach((q) => { const n = X.pin[p.id + '.' + q.name]; if (n != null && String(n) !== '0') z.nets.add(String(n)); });
+        });
+      });
+    } catch (e) { /* ignore */ }
+    return z;
+  };
+  window.CIRC = { deadZone, partlyOff, OPENMSG, open, dead, off, MSG, keep() { try { if (okRes(RES) && RUNSIG !== null) cache = { key: RUNSIG, R: RES }; } catch (e) { /* ignore */ } }, stopOutput, rerun: false };
   window.fullStopSim = stopOutput;   /* kept for older callers: Stop = output only */
 })();

@@ -549,6 +549,7 @@
                (q.t === "DMM" && window.DMM && window.DMM.mode(q) === "off");   /* DMM dial on OFF = open circuit */
       });
     } catch (e) { burnt = false; }
+    if (window.CIRC && window.CIRC.partlyOff && window.CIRC.partlyOff()) burnt = true;   /* a switched-off circuit beside a running one */
 
     dots.forEach(function (d) {
       var I = d.e.I, rel = imax > 0 ? Math.abs(I) / imax : 0, idle = !(rel >= CFG.threshold);

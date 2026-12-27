@@ -10,312 +10,32 @@ try{if(window.self!==window.top)document.documentElement.classList.add("in-frame
 <title>NGSpice Simulator – NGSpice Realistic Circuit Simulator</title>
 <meta name="description" content="Browser-based NGSpice circuit simulator with live burn-out effects (LED with Max current 15-30 mA property, bulb with Max voltage / Max power properties (current calculated), fan and buzzer with Max voltage / Max power properties (current calculated), capacitor with Max voltage 50 V / Max frequency 90 kHz properties, inductor with Rated 60 Hz / Min frequency 10 Hz properties, fuse) and 160 examples, including 10 relay circuits and 8 real-life transformer circuits, 5 buzzer circuits (step-down, step-up, isolation, rectifier supplies, regulated supply, microphone transformer).">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=ink1">
 <!-- Google sign-in is loaded by ../site.js (shared header) -->
-<style>
-.auto {
-  display: none !important;
-}
-#bRun {
-  display: none !important;
-}
-#grpUndo {
-  display: none !important;
-}
-.simctl label,
-#aProg,
-#aTime {
-  display: none !important;
-}
-/* Zoom panel hidden (box zoom is switched on by script below) */
-.zoomctl {
-  display: none !important;
-}
-.status{align-items:center}
-.stabs button{padding:10px 3px;font-size:12px}
-.status #bCalc{height:24px;min-height:0;line-height:1;display:inline-flex;align-items:center;gap:5px}
-@media(max-width:700px),(pointer:coarse){
-.status{gap:8px;padding:3px 8px;flex-wrap:nowrap;white-space:nowrap}
-.status #sCoord,.status .sp{display:none}
-.status #sView{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.status #sCount{flex:none}
-.status #bCalc{height:30px}
-}
-</style>
-<style>
-.top .grp button i{margin-right:4px;color:#4cc3ff}
-.top .grp button:hover i{color:#fff}
-</style>
-<style>
-.tools{flex-wrap:wrap;max-width:calc(100% - 20px);gap:2px}
-.tools button{width:auto;min-width:48px;height:auto;padding:4px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:15px;line-height:1}
-.tools button i{width:auto;margin:0;background:none;color:#1f8fe0;font-size:15px}
-.tools button span{font-size:10px;font-weight:600;letter-spacing:.2px;white-space:nowrap;color:var(--mut)}
-.tools button:hover i{color:#1583d4}
-.tools button.on i,.tools button.on span{color:#fff}
-.tools #tDel i{color:#d64545}
-.tools #tDel:hover i{color:#b83232}
-.tools i.sep{width:1px;height:auto;background:var(--line);margin:3px 2px;align-self:stretch}
-</style>
-<style>
-#pProp button .pi-ic{margin-right:6px;color:#1f8fe0}
-#pProp button:hover .pi-ic{color:#1583d4}
-#pProp button .pi-ic.del{color:#d64545}
-</style>
-<style>
-#bTheme .th-sun{display:none;color:#ffc83d}
-#bTheme .th-moon{display:inline-block;color:#cfe3ff}
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) #bTheme .th-moon{display:none}
-  :root:not([data-theme="light"]) #bTheme .th-sun{display:inline-block}
-}
-:root[data-theme="dark"] #bTheme .th-moon{display:none}
-:root[data-theme="dark"] #bTheme .th-sun{display:inline-block}
-:root[data-theme="light"] #bTheme .th-sun{display:none}
-:root[data-theme="light"] #bTheme .th-moon{display:inline-block}
-</style>
-<style>
-/* Simulation dock: icon buttons (state follows .center.min / .center.big) */
-#dockT,#dockB{font-size:0;line-height:1;padding:4px 9px;min-width:32px}
-#dockT::before,#dockB::before{font-family:"Font Awesome 6 Free";font-weight:900;font-size:13px;color:#1f8fe0;display:inline-block}
-#dockT::before{content:"\f2d1"}
-.center.min #dockT::before{content:"\f2d2"}
-#dockB::before{content:"\f065"}
-.center.big #dockB::before{content:"\f066"}
-#dockT:hover::before,#dockB:hover::before{color:#1583d4}
-</style>
-<style>
-/* Buzzer sound toggle */
-.top #bSound{white-space:nowrap;background:#17324d;border-color:#27466a;color:var(--topink)}
-.top #bSound i{color:#4cc3ff}
-.top #bSound[aria-pressed="true"] i{color:#ff9a8a}
-#bSound[aria-pressed="true"]{opacity:.7}
-@media (max-width:900px){#bSound .snd{display:none}}
-</style>
-<style>
-/* Example search (header, after Select Example) */
-.exsearch{position:relative;display:flex;align-items:center;flex:1000 1 240px;min-width:150px;margin-left:4px}
-.exsearch>i{position:absolute;left:10px;font-size:12px;color:#4cc3ff;pointer-events:none}
-.exsearch input{width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;border-radius:999px;background:#17324d;border:1px solid #27466a;color:var(--topink);font:inherit;font-size:13px;outline:none}
-.exsearch input::placeholder{color:#8fb2cf}
-.exsearch input:focus{border-color:#4cc3ff;box-shadow:0 0 0 3px rgba(76,195,255,.2)}
-#exResults{position:absolute;top:calc(100% + 8px);left:0;width:max(100%,420px);max-width:min(560px,calc(100vw - 24px));max-height:min(62vh,460px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 44px rgba(8,20,34,.38);z-index:2000;padding:6px}
-#exResults[hidden]{display:none}
-#exResults .exr-head{padding:6px 10px 8px;font-size:11.5px;color:var(--mut);border-bottom:1px solid var(--line);margin-bottom:4px}
-#exResults .exr-item{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer}
-#exResults .exr-item:hover,#exResults .exr-item.on{background:var(--symf,#eaf3fb)}
-#exResults .exr-item.on{outline:2px solid var(--accent);outline-offset:-2px}
-#exResults .exr-t{display:block;font-size:13.5px;font-weight:700;line-height:1.3}
-#exResults .exr-m{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.35}
-#exResults .exr-m b{color:var(--accent);font-weight:700}
-#exResults mark{background:rgba(255,196,0,.35);color:inherit;border-radius:3px;padding:0 1px}
-#exResults .exr-none{padding:14px 10px;font-size:13px;color:var(--mut)}
-.exbreak{display:none}
-@media(min-width:1101px){
-  /* Select Topic, Select Example and Search examples: three equal-width controls on one row */
-  header.top{row-gap:6px}
-  header.top .ex{display:contents}
-  header.top .ex label[for="topic"]{margin-left:18px}
-  header.top .ex label[for="exsel"]{margin-left:10px}
-  header.top .ex select{flex:1 1 0;width:auto;min-width:170px;max-width:none;box-sizing:border-box}
-  header.top .exsearch{flex:1 1 48px;min-width:170px;margin:0 0 0 10px} /* 48px = the selects' padding + border, so all three grow from the same base */
-  header.top .exsearch input{height:34px;padding:0 12px 0 32px;border-radius:9px;border-color:#2d527a;font-size:13.5px;box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.05)}
-  header.top .exsearch>i{left:12px}
-  header.top #exResults{left:auto;right:0}   /* search sits at the far right: open the results leftwards so they stay on screen */
-  .exbreak{display:block;flex:0 0 100%;height:0}   /* buttons start on the second header row */
-}
-@media(min-width:701px){.top > .sp{display:none}} /* its empty flex slot + gap left a 12px strip after the search bar */
-@media(max-width:720px){.exsearch{flex:1 1 100%;margin:0}#exResults{width:100%;max-width:100%}}
-</style>
-<style id="site-chrome">
-/* ===== Shared site header + footer (built by ../site.js, same look as the other pages) ===== */
-header.site,footer.site{--top:#0f2236;font:16px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;letter-spacing:normal}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.site,:root:not([data-theme="light"]) footer.site{--top:#09111a}}
-:root[data-theme="dark"] header.site,:root[data-theme="dark"] footer.site{--top:#09111a}
-html.in-frame header.site,html.in-frame footer.site{display:none!important} /* the home / docs pages embed this page: no second header or footer inside the frame */
-header.site{flex:none;position:sticky;top:0;z-index:20;background:var(--top);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 1px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.18)}
-header.site::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--top);z-index:30}
-header.site .wrap,footer.site .wrap{width:100%;max-width:none;margin:0 auto;padding:0 20px}
-header.site .nav{display:flex;align-items:center;gap:14px;height:68px}
-header.site .brand{display:flex;align-items:center;gap:11px;color:#eaf1f8;font-weight:700;font-size:16.5px;line-height:1.2;letter-spacing:.1px;white-space:nowrap;flex-shrink:0;text-decoration:none}
-header.site .brand div{white-space:nowrap}
-header.site .brand b{color:#fff;font-weight:700}
-header.site .brand span{font-weight:400;opacity:.72;white-space:pre}
-header.site nav.links{margin-left:auto;display:flex;align-items:center;gap:2px;white-space:nowrap;flex-wrap:nowrap}
-header.site nav.links a{color:#c8d6e4;padding:8px 11px;border-radius:6px;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.1px;white-space:nowrap;text-decoration:none}
-header.site nav.links a:hover,header.site nav.links a.on{background:rgba(255,255,255,.1);color:#fff}
-header.site nav.links a.cta{background:#2f7fd1;color:#fff;padding:9px 16px;margin-left:10px;border-radius:7px;box-shadow:0 2px 8px rgba(47,127,209,.35)}
-header.site nav.links a.cta:hover{background:#3a8ce0}
-header.site nav.links a.cta.live{background:#1f9d63;box-shadow:0 2px 8px rgba(31,157,99,.4)}
-header.site nav.links a.cta.live:hover{background:#27b274}
-header.site nav.links a.cta.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#b9ffd9;margin-right:8px;vertical-align:middle;box-shadow:0 0 0 3px rgba(185,255,217,.25)}
-header.site .ib{flex-shrink:0;background:none;border:1px solid rgba(255,255,255,.2);color:#eaf1f8;width:38px;height:38px;padding:0;border-radius:6px;cursor:pointer;font-size:15px}
-header.site .ib:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
-header.site #burger{display:none;margin-left:auto}
-header.site .th-sun{display:none}
-:root[data-theme="dark"] header.site .th-sun{display:inline}:root[data-theme="dark"] header.site .th-moon{display:none}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.site .th-sun{display:inline}:root:not([data-theme="light"]) header.site .th-moon{display:none}}
-header.site #auth-area{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:6px}
-header.site #login-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:7px;border:1px solid #2d6ca2;background:linear-gradient(180deg,#2589d8,#186cb0);color:#fff;font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(24,108,176,.3)}
-header.site #login-btn:hover{background:linear-gradient(180deg,#3097e8,#1e7bc4);border-color:#4cb4ff}
-header.site #login-btn i{color:#fff}
-header.site #user-chip{display:none;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:999px;background:#17324d;border:1px solid #2d527a;color:#eaf1f8}
-header.site #user-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #4cc3ff;background:#0f2740;flex-shrink:0}
-header.site #user-name{font-size:13px;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-header.site #logout-btn{padding:4px 8px;border-radius:999px;border:1px solid #2d527a;background:#1f4166;color:#ffd6d6;font-size:12px;cursor:pointer}
-header.site #logout-btn:hover{background:#753734;border-color:#d64545;color:#fff}
-header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important} /* simulator: show the full login name */
-/* simulator: show the signed-in user name in full (site.js hides / shortens it on narrower screens) */
-header.site #user-name{display:inline!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
-/* simulator: same font sizes and same gaps between the menu buttons as site.js on the other pages */
-/* simulator: the menu stays horizontal. From 1700px down to 1450px the font sizes stay close to the site.js values and mostly the gaps shrink; only below 1450px (strong zoom) does the menu button appear */
-@media(min-width:1450px) and (max-width:1699px){
- header.site .wrap{padding:0 clamp(8px,calc(8px + (100vw - 1300px) * 0.03000),20px)}
- header.site .nav{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.02500),14px)}
- header.site .brand{font-size:clamp(15px,calc(15px + (100vw - 1300px) * 0.00375),16.5px);gap:clamp(7px,calc(7px + (100vw - 1300px) * 0.01000),11px)}
- header.site nav.links a{font-size:clamp(13.5px,calc(13.5px + (100vw - 1300px) * 0.00125),14px);padding:8px clamp(3px,calc(3px + (100vw - 1300px) * 0.02000),11px)}
- header.site nav.links a.cta{padding:9px clamp(7px,calc(7px + (100vw - 1300px) * 0.02250),16px);margin-left:clamp(3px,calc(3px + (100vw - 1300px) * 0.01750),10px)}
- header.site #auth-area{gap:clamp(4px,calc(4px + (100vw - 1300px) * 0.01000),8px);margin-left:clamp(0px,calc(0px + (100vw - 1300px) * 0.01500),6px)}
- header.site #user-chip{gap:clamp(3px,calc(3px + (100vw - 1300px) * 0.00750),6px)}
- header.site #user-name{font-size:clamp(12.5px,calc(12.5px + (100vw - 1300px) * 0.00125),13px)}
-}
-@media(max-width:1449px){
- header.site #burger{display:block;margin-left:0}
- header.site #auth-area{margin-left:auto}
- header.site nav.links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;background:var(--top);padding:12px 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 12px 24px rgba(0,0,0,.25)}
- header.site nav.links.open{display:flex}
- header.site nav.links a{padding:11px 12px;font-size:15px}
- header.site nav.links a.cta{margin:8px 0 0;text-align:center}
-}
-/* simulator: the logo name is always shown in full ("NGSpice Realistic Circuit Simulator"); on phones it sits on two lines */
-header.site .brand span{display:inline!important}
-@media(max-width:560px){header.site .brand{font-size:15px;gap:9px}header.site .brand span{display:block!important;font-size:12px;line-height:1.2}header.site .brand b{display:block;line-height:1.2}}
-@media(max-width:700px){header.site #user-name{display:none!important}}
-@media(max-width:380px){header.site .brand{font-size:15px}header.site #login-btn span{display:none}}
-footer.site{flex:none;margin-top:10px;background:var(--top);color:#93a6b8;padding:30px 0;font-size:14px}
-footer.site .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-footer.site a{color:#c8d6e4;margin-left:16px;text-decoration:none}
-/* login pop-up (created by site.js) */
-#login-modal-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,18,28,.62);align-items:center;justify-content:center;padding:14px}
-#login-modal{position:relative;width:350px;max-width:92vw;padding:28px 24px 24px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 48px rgba(0,0,0,.45);text-align:center}
-#login-modal-close{position:absolute;top:10px;right:12px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer}
-#login-modal-close:hover{color:var(--ink)}
-.login-modal-icon{font-size:32px;color:var(--accent);margin-bottom:8px}
-#login-modal h3{margin:4px 0 8px;font-size:17px;font-weight:700}
-#login-modal p{margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--mut)}
-#g_id_signin_container{display:flex;justify-content:center;min-height:44px}
-</style>
-<style id="sim-toolbar">
-/* ===== Simulator toolbar: light card (follows the dark / light switch) aligned with the panels below ===== */
-header.top{--sb-label:#d46a00;--sb-shadow:0 1px 2px rgba(15,39,64,.07);--sb-ring:color-mix(in srgb,var(--accent) 26%,transparent);
-  flex:none;width:auto;margin:10px 10px 0;padding:12px 14px;gap:10px 12px;align-items:center;
-  background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-:root[data-theme="dark"] header.top{--sb-label:#ff9f2e}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header.top{--sb-label:#ff9f2e}}
-header.top .ex{order:0;margin-left:0}
-header.top label{flex:none;color:var(--sb-label);font-size:11.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;white-space:nowrap}
-header.top label b{font-weight:800}
-/* topic + example selects */
-header.top .ex select{max-width:none;height:34px;padding:0 34px 0 12px;font-size:13.5px;font-weight:500;color:var(--ink);background-color:var(--code);
-  border:1px solid var(--line);border-radius:9px;box-shadow:var(--sb-shadow);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  -webkit-appearance:none;appearance:none;background-repeat:no-repeat;background-position:right 12px center;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231f8fe0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-header.top .ex select:hover{background-color:var(--symf);border-color:var(--accent)}
-header.top .ex select:focus,header.top .ex select:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--sb-ring)}
-header.top .ex select option{background:var(--panel);color:var(--ink)}
-/* search */
-header.top .exsearch>i{left:12px;color:var(--accent)}
-header.top .exsearch input{height:34px;padding:0 12px 0 32px;border-radius:9px;background:var(--code);border:1px solid var(--line);color:var(--ink);font-size:13.5px;box-shadow:var(--sb-shadow)}
-header.top .exsearch input::placeholder{color:var(--mut)}
-header.top .exsearch input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--sb-ring)}
-/* New / Open / Save / SVG / PNG */
-header.top .grp{border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:var(--sb-shadow)}
-header.top .grp button{height:34px;padding:0 16px;font-weight:600;background:var(--panel);color:var(--ink);border-right:1px solid var(--line)}
-header.top .grp button:last-child{border-right:0}
-header.top .grp button:hover{background:var(--symf)}
-header.top .grp button i{color:var(--accent)}
-header.top .grp button:hover i{color:var(--accent)}
-/* sound + theme */
-header.top #bSound{height:34px;padding:0 14px;font-weight:600;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:var(--sb-shadow)}
-header.top #bSound:hover{background:var(--symf);border-color:var(--accent)}
-header.top #bSound i{color:var(--accent)}
-header.top #bSound[aria-pressed="true"] i{color:#e5645a}
-@media(min-width:1101px){
-  header.top{row-gap:12px}
-  header.top .ex label[for="topic"]{margin-left:0}
-  header.top .ex label[for="exsel"]{margin-left:6px}
-}
-@media(max-width:600px){
-  header.top{margin:8px 8px 0;padding:10px;gap:8px}
-  header.top .grp button{padding:0 6px;font-size:12px}
-  /* phones: each label sits above its select so both menus stay readable */
-  header.top .ex{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;align-items:center}
-  header.top .ex select{width:100%}
-}
-@media(max-width:380px){header.top .grp button{padding:0 3px;font-size:11px}}
-/* simulator: header + toolbar are ONE dark bar (same background, no card, no gap between them), dark in light and dark mode; these colours do not depend on the script, so there is no colour flash while the page loads */
-/* gray horizontal line under the site header: exactly the same line as on the main index.html (1px, rgba(255,255,255,.08)) and the same header shadow */
-html:root header.site{border-bottom:1px solid rgba(255,255,255,.08)!important}
-html:root header.top{
-  --panel:rgba(255,255,255,.07);--code:rgba(255,255,255,.08);--symf:rgba(255,255,255,.16);
-  --ink:#e8f0fa;--mut:#9db2c9;--line:rgba(255,255,255,.18);--sb-label:#ff9f2e;--sb-shadow:none;
-  --sb-ring:color-mix(in srgb,var(--accent) 38%,transparent);
-  margin:0!important;padding:16px max(20px,env(safe-area-inset-left,0px)) 14px!important; /* 16px = breathing space under the gray header line */
-  background:var(--top)!important;color:var(--ink);border:0!important;border-radius:0!important;
-  box-shadow:0 6px 18px rgba(0,0,0,.28)!important}
-html:root header.top .ex select{background-color:var(--code);color-scheme:dark}
-html:root header.top .ex select option{background:#12263c;color:#e8f0fa}
-html:root header.top .exsearch input{background:var(--code);color:var(--ink)}
-html:root header.top .grp,html:root header.top .grp button,html:root header.top #bSound{background:var(--code);color:var(--ink)}
-html:root header.top .grp button:hover,html:root header.top #bSound:hover{background:var(--symf)}
-html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rgba(255,255,255,.18)}
-/* ---- Mobile / tablet: keep the site header fixed at the top while the page scrolls ----
-   The page scrolls as a normal document at <=1100px, but html,body{height:100%} limited the sticky header to the first screen,
-   so it scrolled away. Letting html/body grow with the content keeps it stuck to the top the whole way down. */
-@media(max-width:1100px){
- html{height:auto;min-height:100%}
- body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:visible}
- header.site{position:-webkit-sticky;position:sticky;top:0;z-index:50}
-}
-</style>
-<style>
-/* Flow menu: Electron Flow / Conventional Flow, stop and start (behaviour: convent-flow.js) */
-#flowMenu{position:relative;display:flex}
-#flowMenu #tEl{min-width:86px}
-#flowMenu #tEl b{font-weight:600}
-#flowList{position:absolute;top:calc(100% + 8px);left:0;width:250px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
-#flowList[hidden]{display:none}
-#flowMenu #flowList button{width:100%;flex-direction:row;gap:9px;padding:7px 8px;text-align:left;line-height:1.3}
-#flowList .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#ffd23f;border:1px solid #c98a00}
-#flowMenu #flowList span.nm{flex:1;font-size:12px;color:var(--ink)}
-#flowList small{display:block;font-size:10px;font-weight:500;color:var(--mut)}
-#flowMenu #flowList span.act{min-width:34px;text-align:center;font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
-</style>
 </head>
 <body data-page="simulator" data-root="../"><div id="site-header"></div>
-<header class="top" aria-label="Simulator toolbar">
-  <div class="ex"><label for="topic"><b>Select Topic</b></label><select id="topic" title="Topics 14 = Relay, 15 = Transformer, 16 = Buzzer Circuits (5 real-life examples); last topic = 7-Segment Display Circuits (examples 191-200)"></select><label for="exsel"><b>Select Example</b></label><select id="exsel"></select></div>
-  <div class="exsearch" role="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="exSearch" type="search" placeholder="Or Search Examples…" autocomplete="off" spellcheck="false" aria-label="Search all examples" aria-controls="exResults" aria-expanded="false" role="combobox"><div id="exResults" role="listbox" aria-label="Matching examples" hidden></div></div>
-  <span class="exbreak" aria-hidden="true"></span>
-  <span class="sp"></span>
-  <div class="grp"><button id="bNew" title="New schematic"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> New</button><button id="bOpen" title="Open a .cir netlist"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Open</button><button id="bCir" title="Save netlist (.cir)"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save</button><button id="bSvg" title="Export circuit + simulation graph as SVG"><i class="fa-solid fa-bezier-curve" aria-hidden="true"></i> SVG</button><button id="bPng" title="Export circuit + simulation graph as PNG"><i class="fa-solid fa-file-image" aria-hidden="true"></i> PNG</button></div>
-  <div class="grp" id="grpUndo"><button id="bUndo" title="Undo (Ctrl+Z)">↶</button><button id="bRedo" title="Redo (Ctrl+Y)">↷</button></div>
-  <label class="auto"><input type="checkbox" id="auto"> Auto-run</label>
-  <button id="bRun" class="run">▶ Run</button>
-  <button id="bSound" title="Buzzer and fan sound on / off" aria-label="Buzzer and fan sound on or off"><i class="fa-solid fa-volume-high" aria-hidden="true"></i><span class="snd"> Sound</span></button>
-  <input type="file" id="fileIn" accept=".cir,.net,.sp,.txt,.spice" hidden>
-</header>
 <div class="work">
-  <aside class="palette" id="compPanel">
+  <div class="leftcol">
+    <aside class="palette" id="compPanel">
     <input id="psearch" type="search" placeholder="Search components…" aria-label="Search components">
     <div id="plist"></div>
   </aside>
+    <div hidden><div class="grp" id="grpUndo"><button id="bUndo" title="Undo (Ctrl+Z)">↶</button><button id="bRedo" title="Redo (Ctrl+Y)">↷</button></div><label class="auto"><input type="checkbox" id="auto"> Auto-run</label><button id="bRun" class="run">▶ Run</button><input type="file" id="fileIn" accept=".cir,.net,.sp,.txt,.spice" hidden></div>
+  </div>
   <div class="hsplit" id="rzPal" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize Components · double-click to reset"></div>
+  <div class="maincol">
   <section class="center">
     <div class="canvas-wrap" id="cv">
       <div class="tools">
+        <div class="tmenu" id="exMenu"><button class="mbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="exDrop" title="Examples"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Example ▾</span></button><div class="mlist" id="exDrop" hidden><div class="exbody">
+        <div class="exfield"><label for="topic"><b>Select Topic</b></label><select id="topic" title="Topics 14 = Relay, 15 = Transformer, 16 = Buzzer Circuits (5 real-life examples); last topic = 7-Segment Display Circuits (examples 191-200)"></select></div>
+        <div class="exfield"><label for="exsel"><b>Select Example</b></label><select id="exsel"></select></div>
+        <div class="exsearch" role="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="exSearch" type="search" placeholder="Or Search Examples…" autocomplete="off" spellcheck="false" aria-label="Search all examples" aria-controls="exResults" aria-expanded="false" role="combobox"><div id="exResults" role="listbox" aria-label="Matching examples" hidden></div></div>
+        <div id="exList" aria-label="Examples in this topic"></div>
+      </div></div></div>
+        <div class="tmenu" id="fileMenu"><button id="bFile" class="mbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileList" title="File"><i class="fa-solid fa-file" aria-hidden="true"></i><span>File ▾</span></button><div class="mlist" id="fileList" hidden><button id="bNew" type="button"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i><span>Create a new circuit</span></button><button id="bOpen" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>Open a circuit (.cir)</span></button><button id="bCir" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Save the circuit (.cir)</span></button><button id="bSvg" type="button"><i class="fa-solid fa-bezier-curve" aria-hidden="true"></i><span>Download as SVG</span></button><button id="bPng" type="button"><i class="fa-solid fa-file-image" aria-hidden="true"></i><span>Download as PNG</span></button></div></div><div class="tmenu" id="editMenu"><button id="bEdit" class="mbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="editList"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Edit ▾</span></button><div class="mlist" id="editList" hidden></div></div><div class="tmenu" id="viewMenu"><button id="bView" class="mbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="viewList"><i class="fa-solid fa-eye" aria-hidden="true"></i><span>View ▾</span></button><div class="mlist" id="viewList" hidden><button id="bSound" type="button" title="Buzzer and fan sound on / off" aria-label="Buzzer and fan sound on or off"><i class="fa-solid fa-volume-high" aria-hidden="true"></i><span class="snd"> Sound</span></button></div></div><i class="sep"></i>
         <button data-tool="select" class="on" title="Select / move (Esc) · drag on empty space = box select (left to right: inside, right to left: touching) · Shift = add · pan: middle / right button or Alt+drag"><i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i><span>Select</span></button><button data-tool="wire" title="Draw wire (W)"><i class="fa-solid fa-pen-ruler" aria-hidden="true"></i><span>Wire</span></button><i class="sep"></i>
-        <button id="tRot" title="Rotate 45° each click (R) · Shift+click or Shift+R = back 45° · 0, 45, 90 ... 315, 360 = 0"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Rotate</span></button><button id="tMir" title="Flip (M) - swaps the two ends of the part (LED anode/cathode, battery +/-, diode, transistor...)"><i class="fa-solid fa-left-right" aria-hidden="true"></i><span>Flip</span></button><button id="tUndo" title="Undo (Ctrl+Z)"><i class="fa-solid fa-reply" aria-hidden="true"></i><span>Undo</span></button><button id="tRedo" title="Redo (Ctrl+Y)"><i class="fa-solid fa-share" aria-hidden="true"></i><span>Redo</span></button><button id="tDel" title="Delete (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Delete</span></button><button id="tCopy" title="Copy the selected parts (Ctrl+C) · Ctrl+X = cut"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copy</span></button><button id="tPaste" title="Paste copied parts (Ctrl+V)"><i class="fa-solid fa-paste" aria-hidden="true"></i><span>Paste</span></button><button id="tAll" title="Select all parts (Ctrl+A)"><i class="fa-solid fa-object-group" aria-hidden="true"></i><span>All</span></button><i class="sep"></i>
+        <button id="tRot" title="Rotate 45° each click (R) · Shift+click or Shift+R = back 45° · 0, 45, 90 ... 315, 360 = 0"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Rotate</span></button><button id="tMir" title="Flip (M) - swaps the two ends of the part (LED anode/cathode, battery +/-, diode, transistor...)"><i class="fa-solid fa-left-right" aria-hidden="true"></i><span>Flip</span></button><button id="tUndo" title="Undo (Ctrl+Z)"><i class="fa-solid fa-reply" aria-hidden="true"></i><span>Undo</span></button><button id="tRedo" title="Redo (Ctrl+Y)"><i class="fa-solid fa-share" aria-hidden="true"></i><span>Redo</span></button><button id="tDel" title="Delete (Del)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Delete</span></button><button id="tCopy" title="Copy the selected parts and paste them · Ctrl+V pastes again"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copy and Paste <kbd>Ctrl+V</kbd></span></button><button id="tPaste" title="Paste copied parts (Ctrl+V)"><i class="fa-solid fa-paste" aria-hidden="true"></i><span>Paste</span></button><button id="tAll" title="Select all parts (Ctrl+A)"><i class="fa-solid fa-object-group" aria-hidden="true"></i><span>Select all Components</span></button><i class="sep"></i>
         <button id="tFit" title="Fit to view (F)"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Fit</span></button><button id="tZi" title="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i><span>Zoom In</span></button><button id="tZo" title="Zoom out"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i><span>Zoom Out</span></button><i class="sep"></i>
         <div id="flowMenu">
           <button id="tEl" class="on" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="flowList" title="Choose Electron Flow or Conventional Flow, stop or start"><i class="fa-solid fa-bolt" aria-hidden="true"></i><span><b id="flowNow">Electron</b> ▾</span></button>
@@ -324,6 +44,7 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
             <button type="button" data-flow="conventional"><em class="dot"></em><span class="nm">Conventional Flow<small>Positive (+) to negative (−)</small></span><span class="act">Start</span></button>
           </div>
         </div>
+        
         <div class="viewsw" title="Swap component drawing: Schematic symbols ⇄ Realistic components (T)">
           <span class="vl on" id="vlSch">Schematic</span>
           <button id="viewRocker" class="rocker" type="button" role="switch" aria-checked="false" aria-label="Swap between Schematic and Realistic components"><b class="knob"></b></button>
@@ -335,7 +56,7 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
         <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gp)"/><rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gp2)"/>
         <g id="scene"></g><g id="over"></g>
       </svg>
-      <div class="status"><span id="sCoord">x 0 · y 0</span><span id="sView">Schematic View</span><span id="sHint" hidden></span><span class="sp"></span><span id="sCount"></span><button id="bCalc" type="button" title="Calculate this circuit" style="font:700 12px system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 10px;cursor:pointer;pointer-events:auto;white-space:nowrap;flex:none"><i class="fa-solid fa-calculator" aria-hidden="true"></i>Circuit to Calculator</button></div>
+      <div class="status"><span id="sCoord">x 0 · y 0</span><span id="sView">Schematic View</span><span id="sHint" hidden></span><span class="sp"></span><span id="sCount"></span><button id="bCalc" type="button" title="Calculate this circuit"><i class="fa-solid fa-calculator" aria-hidden="true"></i>Circuit to Calculator</button></div>
     </div>
     <div class="vsplit" id="split" title="Drag to resize · double-click to minimize"></div>
     <div class="dock">
@@ -354,6 +75,7 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
        <div id="out"></div>
     </div>
   </section>
+  </div>
   <div class="hsplit" id="rzSide" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize Properties / NGSpice · double-click to reset"></div>
   <aside class="side">
     <div class="stabs"><button data-p="prop" class="on">Properties</button><button data-p="net">Editable NGSpice</button><button data-p="calc" id="tabCalc" title="Circuit to Calculator">Circuit to Calculator</button></div>
@@ -387,16 +109,16 @@ html:root header.top #exResults{background:#12263c;color:#e8f0fa;border-color:rg
 <script src="realistic-com.js?v=view1-flip3"></script>
 <script src="relay-examples.js?v=awg22"></script>
 <script src="wire.js?v=awg22"></script>
-<script src="ngspice.js?v=awg22j"></script>
-<script src="circuit-state.js?v=wirefix3"></script>
-<script src="electronflow.js?v=awg22e"></script>
+<script src="ngspice.js?v=paste4"></script>
+<script src="circuit-state.js?v=dead1"></script>
+<script src="electronflow.js?v=multi1"></script>
 <script src="convent-flow.js?v=cv1"></script>
 <script src="dmm.js?v=switchdefault4-flip2"></script>
 <script src="dmm-examples.js?v=cs3"></script>
 <script src="potentiometer.js?v=1"></script>
 <script src="resistor-color.js?v=4"></script>
-<script src="live-effects.js?v=awg22"></script>
-<script src="wire-meters.js?v=3"></script>
+<script src="live-effects.js?v=dead1"></script>
+<script src="wire-meters.js?v=dead1"></script>
 <script src="insert-dialogs.js?v=cs3"></script>
 <script src="poten-examples.js"></script>
 <script src="seg7-display.js?v=4"></script>
@@ -518,15 +240,6 @@ document.addEventListener("DOMContentLoaded", function () {
   new MutationObserver(ensure).observe(btn, { attributes: true, attributeFilter: ["class"] });
 });
 </script>
-<style>
-/* LED colour group: "Red LED" opens four more colour LEDs */
-#plist .ledsub{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;padding:6px;border:1px dashed var(--line);border-radius:10px;background:color-mix(in srgb,var(--code) 70%,transparent)}
-#plist .ledsub[hidden]{display:none}
-#plist .ledsub .pi span small{display:block;color:var(--muted,#6b7a8c);font-size:10px}
-#plist .pi.ledmain{position:relative}
-#plist .pi.ledmain .car{position:absolute;top:3px;right:6px;font-size:10px;color:var(--accent);transition:transform .15s}
-#plist .pi.ledmain.open .car{transform:rotate(180deg)}
-</style>
 <script>
 /* LED colours: the palette shows one "Red LED"; clicking it opens Yellow / Green / Blue / White LED.
    Every colour LED gets its own .model whose forward voltage (at ~10 mA) matches the table:
@@ -1080,6 +793,138 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   document.addEventListener('mousedown',function(ev){if(!ev.target.closest('.exsearch'))close()});
   input.addEventListener('search',function(){if(!input.value)close()});
+})();
+</script>
+<script>
+/* Examples list in the left column: mirrors Select Example */
+(function(){
+  var sel=document.getElementById('exsel'),list=document.getElementById('exList');
+  if(!sel||!list)return;
+  function mark(){
+    Array.prototype.forEach.call(list.children,function(b){
+      var on=b.dataset.v===sel.value;b.setAttribute('aria-current',on);
+      if(on){var r=b.getBoundingClientRect(),l=list.getBoundingClientRect();
+        if(r.top<l.top)list.scrollTop-=l.top-r.top;else if(r.bottom>l.bottom)list.scrollTop+=r.bottom-l.bottom}
+    });
+  }
+  function draw(){
+    list.textContent='';
+    Array.prototype.forEach.call(sel.options,function(o){
+      var b=document.createElement('button');b.type='button';b.dataset.v=o.value;b.textContent=o.textContent;list.appendChild(b);
+    });
+    mark();
+  }
+  list.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    sel.value=b.dataset.v;sel.dispatchEvent(new Event('change'));
+  });
+  sel.addEventListener('change',mark);
+  new MutationObserver(draw).observe(sel,{childList:true});
+  draw();
+})();
+</script>
+<script>
+/* Drag the handle between Examples and Components to change their heights */
+(function(){
+  var bar=document.getElementById('rzEx'),ex=document.getElementById('exPanel'),col=bar&&bar.parentNode;
+  if(!bar||!ex)return;
+  var phone=matchMedia('(max-width:1100px)'),start=null;
+  function set(px){
+    /* phones: Examples is above the handle; desktop: below it */
+    var max=phone.matches?innerHeight*1.2:col.clientHeight-132;
+    col.style.setProperty('--exH',Math.round(Math.max(90,Math.min(max,px)))+'px');col.classList.add('sized');
+  }
+  function reset(){col.style.removeProperty('--exH');col.classList.remove('sized')}
+  bar.addEventListener('pointerdown',function(e){
+    e.preventDefault();start={y:e.clientY,h:ex.getBoundingClientRect().height};
+    bar.setPointerCapture(e.pointerId);bar.classList.add('drag');
+  });
+  bar.addEventListener('pointermove',function(e){
+    if(start)set(start.h+(e.clientY-start.y)*(phone.matches?1:-1));
+  });
+  function end(){start=null;bar.classList.remove('drag')}
+  bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+  bar.addEventListener('dblclick',reset);
+  bar.addEventListener('keydown',function(e){
+    var d=e.key==='ArrowDown'?20:e.key==='ArrowUp'?-20:0;if(!d)return;
+    e.preventDefault();set(ex.getBoundingClientRect().height+d*(phone.matches?1:-1));
+  });
+  phone.addEventListener('change',reset);
+})();
+</script>
+<script>
+/* File / Edit / View menus */
+(function(){
+  var menus=[].slice.call(document.querySelectorAll('.tools .tmenu'));
+  function show(m,on){var l=m.querySelector('.mlist');l.hidden=!on;m.querySelector('.mbtn').setAttribute('aria-expanded',on);
+    if(on){l.style.left='0';l.style.right='auto';
+      if(l.getBoundingClientRect().right>m.parentNode.getBoundingClientRect().right){l.style.left='auto';l.style.right='0'}}}
+  function closeAll(except){menus.forEach(function(m){if(m!==except)show(m,false)})}
+  menus.forEach(function(m){
+    var b=m.querySelector('.mbtn'),list=m.querySelector('.mlist');
+    b.addEventListener('click',function(){var open=list.hidden;closeAll(m);show(m,open)});
+    list.addEventListener('click',function(e){if(m.id==='exMenu'?e.target.closest('#exList button,.exr-item'):!e.target.closest('#tZi,#tZo,.viewsw'))show(m,false)});
+  });
+  document.addEventListener('pointerdown',function(e){closeAll(e.target.closest('.tmenu'))},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAll()});
+  /* Buttons stay in their original places while the other scripts start (they look for them there),
+     then move into the Edit and View menus. */
+  window.addEventListener('load',function(){setTimeout(function(){
+    function put(list,ids){var box=document.getElementById(list),first=box.firstChild;
+      ids.forEach(function(id){var el=document.getElementById(id);if(el)box.insertBefore(el,first)})}
+    put('editList',['tCopy','tAll']);
+    put('viewList',['tZi','tZo']);
+    /* View goes last on the toolbar, after Text */
+    document.querySelector('.tools').appendChild(document.getElementById('viewMenu'));
+    document.querySelector('.tools').appendChild(document.getElementById('exMenu'));   /* Example comes after View */
+    var sw=document.querySelector('.tools .viewsw');
+    if(sw)document.getElementById('viewList').appendChild(sw);
+  },0)});
+})();
+</script>
+<style id="menu-ink">
+/* all dropdown menus: same text colour as Electron Flow (kept here so no other stylesheet or old cache can override it) */
+html body .tools :is(#fileList,#editList,#viewList,#nodeMenu>div,#exDrop){opacity:1!important;filter:none!important}
+html body .tools :is(#fileList,#editList,#viewList,#nodeMenu>div,#exDrop) :is(button:not(:disabled):not([aria-current="true"]),button:not(:disabled):not([aria-current="true"]) span,label,label span,select,option,input){color:var(--ink,#14263a)!important;-webkit-text-fill-color:var(--ink,#14263a)!important;opacity:1!important;font-weight:600}
+html body .tools #fileList button:not(:disabled) :is(i,i::before){color:#003a8c!important;-webkit-text-fill-color:#003a8c!important;opacity:1!important;filter:none!important;font-weight:900!important;font-size:18px!important}
+html body .tools #fileMenu,html body .tools #fileList button:not(:disabled),html body .tools #fileList button:not(:disabled) *{opacity:1!important;filter:none!important}
+html[data-theme="dark"] body .tools #fileList button:not(:disabled) :is(i,i::before){-webkit-text-fill-color:#6cc0ff!important}
+html[data-theme="dark"] body .tools #fileList button:not(:disabled) :is(i,i::before){color:#6cc0ff!important}
+</style>
+<style id="one-line-tools">
+/* All toolbar tabs stay on ONE line; when the canvas is narrow they shrink together. The side panels stay resizable. */
+html body .work .canvas-wrap>.tools{flex-wrap:nowrap;gap:2px;padding:4px}
+html body .work .canvas-wrap>.tools>*:not(i.sep):not([hidden]){flex:1 0 auto}
+html body .work .canvas-wrap>.tools>i.sep{flex:0 0 1px;margin:3px 1px}
+html body .work .canvas-wrap>.tools>button,html body .work .canvas-wrap>.tools>div>button{min-width:0;padding-left:3px;padding-right:3px;align-items:center;justify-content:center}
+html body .work .canvas-wrap>.tools>div>button{width:100%}
+html body .work .canvas-wrap>.tools #flowMenu>#tEl{min-width:0;min-height:36px}
+html body .work .canvas-wrap>.tools>#tElSpd{width:auto;min-height:36px;padding:2px}
+html body .work .canvas-wrap>.tools :is(.mlist,#flowList){zoom:calc(1 / var(--tz,1))}
+@media(max-width:700px){
+ /* phones: line 1 = File ... Fit (with Select), line 2 = Electron ... Example */
+ html body .work .canvas-wrap>.tools{flex-wrap:wrap;gap:3px 1px;padding:3px}
+ html body .work .canvas-wrap>.tools::after{content:"";order:1;flex:0 0 100%;height:1px;background:var(--line)}
+ html body .work .canvas-wrap>.tools>i.sep{display:none}
+ html body .work .canvas-wrap>.tools>*:not(i.sep):not([hidden]){flex:1 1 0;min-width:0}
+ html body .work .canvas-wrap>.tools>#tFit~*{order:2}
+ html body .work .canvas-wrap>.tools>button,html body .work .canvas-wrap>.tools>div>button{padding-left:0;padding-right:0;min-height:38px}
+ html body .work .canvas-wrap>.tools>button span,html body .work .canvas-wrap>.tools>div>button span{font-size:9px;letter-spacing:0}
+}
+</style>
+<script>
+(function(){
+  var t=document.querySelector('.work .canvas-wrap>.tools');if(!t)return;
+  function fit(){
+    t.style.zoom='';t.style.setProperty('--tz',1);
+    if(matchMedia('(max-width:700px)').matches)return;   /* phones use two lines */
+    t.style.width='max-content';var need=t.offsetWidth;t.style.width='';
+    var z=Math.min(1,t.parentNode.clientWidth/(need+2));
+    if(z<1){t.style.zoom=z;t.style.setProperty('--tz',z)}
+  }
+  new ResizeObserver(fit).observe(t.parentNode);
+  addEventListener('load',function(){setTimeout(fit,100)});
+  if(document.fonts){document.fonts.ready.then(fit);document.fonts.addEventListener('loadingdone',fit)}
 })();
 </script>
 </body>

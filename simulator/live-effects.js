@@ -827,10 +827,12 @@
     RS = (window.CR ? window.CR() : ((typeof RES !== 'undefined' && RES && RES.op && RES.C && !(RES.errs && RES.errs.length)) ? RES : null));   /* circuit alive (power switch ON, netlist runnable) - not tied to Run / Stop */
     const on = live(), x = on ? cur() : null, R = on ? rated() : 12;
     const ease = (c, g, tr, tf) => c + (g - c) * (1 - Math.exp(-dt / (g > c ? tr : tf)));
+    const dz = window.CIRC && window.CIRC.deadZone ? window.CIRC.deadZone() : null;   /* switched-off circuit beside a running one */
     parts.forEach((p) => {
       const k = KIND[p.t]; if (!k) return;
       let v = vals.get(p.id); if (!v) { v = { l: 0, a: 0, s: 0, t: '', w: 0, u: '' }; vals.set(p.id, v); }
-      const t = on && !p.bn ? target(p, x, R) : null, ok = t != null && isFinite(t);
+      const live1 = on && !(dz && dz.parts.has(p.id));
+      const t = live1 && !p.bn ? target(p, x, R) : null, ok = t != null && isFinite(t);
       if (k === 'b') { const r = ok ? t * t : 0; v.l = ease(v.l, r < 0.003 ? 0 : 1 - Math.exp(-3.4 * r), 0.25, 0.12); if (v.l < 0.004) v.l = 0; }
       else if (k === 'l') {
         let g = ok && t > 2e-5 ? 1 - Math.exp(-t / 0.004) : 0;
@@ -845,7 +847,7 @@
         if (Math.abs(v.s) < 0.01) v.s = 0;
         v.a = (((v.a + v.s * 1100 * dt) % 360) + 360) % 360; v.w = (((v.w + v.s * 240 * dt) % 360) + 360) % 360;
       }
-      else if (k === 'd') { const r = on && !p.bn ? dmmRead(p, x) : { t: '', u: '' }; v.t = r.t; v.u = r.u; }
+      else if (k === 'd') { const r = live1 && !p.bn ? dmmRead(p, x) : { t: '', u: '' }; v.t = r.t; v.u = r.u; }
       else { v.t = ok ? fm(t, k === 'a' ? 'A' : 'V') : ''; v.u = v.t.replace(/^\S+\s*/, ''); }   /* v.u = unit (mA, µV ...) shown after the digits */
     });
     /* an LED that is reverse-biased (battery / source the wrong way round) can never glow: say so in the status bar,

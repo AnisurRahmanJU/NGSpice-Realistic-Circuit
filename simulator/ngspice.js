@@ -1275,13 +1275,32 @@ function copySel(){const ws0=selWires();if(!S.sel.size&&!ws0.length){hint('Selec
   const ws=new Set(ws0);S.M.wires.forEach(w=>{const a=w.pts[0],b=w.pts[w.pts.length-1];if(pk.has(K(a[0],a[1]))&&pk.has(K(b[0],b[1])))ws.add(w)});
   const wires=[...ws].map(w=>({pts:w.pts.map(q=>q.slice())}));
   S.clip={parts,wires,n:0};hint('Copied '+parts.length+' part(s), '+wires.length+' wire(s) - Ctrl+V to paste');return true}
+/* box [x0,y0,x1,y1] around a group of parts and wires, in grid units (null when empty) */
+function groupBox(parts,wires){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(a,b,c,d)=>{x0=Math.min(x0,a);y0=Math.min(y0,b);x1=Math.max(x1,c);y1=Math.max(y1,d)};
+  parts.forEach(p=>add(...partBox(p)));wires.forEach(w=>w.pts.forEach(z=>add(z[0],z[1],z[0],z[1])));return x1<x0?null:[x0,y0,x1,y1]}
+/* true when the point is inside a selected group (2 or more items), so the group can be dragged from anywhere inside it */
+function inSelection(wx,wy){const ws=selWires();if(S.sel.size+ws.length<2)return false;const b=groupBox(S.M.parts.filter(p=>S.sel.has(p.id)),ws);
+  return !!b&&wx>=b[0]*U&&wx<=b[2]*U&&wy>=b[1]*U&&wy<=b[3]*U}
+/* toolbar "Copy and Paste" */
+function copyPaste(){if(!S.sel.size&&!selWires().length){toast('Please select a component then click copy and paste button.');return}
+  if(copySel())pasteClip()}
 function pasteClip(){const c=S.clip;if(!c||(!c.parts.length&&!c.wires.length)){hint('Nothing copied yet (select parts / wires, then Ctrl+C)');return}
-  c.n++;const d=2*c.n+1;
+  /* paste 1 unit right and 4 down, so the copy sits close under the original like a parallel branch. It moves further down only while a pin or
+     wire end of the copy would touch the existing circuit (that would connect the two electrically). */
+  const dx=1;let dy=4;
+  {const ends=ws=>ws.flatMap(w=>[w.pts[0],w.pts[w.pts.length-1]]),pins=ps=>ps.flatMap(p=>partPins(p).map(q=>[q.x,q.y]));
+   const on=(pt,ws)=>ws.some(w=>w.pts.some((a,i)=>i&&segDist(pt[0]*U,pt[1]*U,w.pts[i-1],a)<.5));
+   const oldPins=pins(S.M.parts),oldPts=oldPins.concat(ends(S.M.wires));
+   const touches=d=>{const ps=c.parts.map(o=>Object.assign({},o,{x:rd3(o.x+dx),y:rd3(o.y+d)})),ws=c.wires.map(w=>({pts:w.pts.map(z=>[rd3(z[0]+dx),rd3(z[1]+d)])}));
+     const np=pins(ps).concat(ends(ws));
+     return np.some(n=>on(n,S.M.wires)||oldPins.some(o=>Math.hypot(o[0]-n[0],o[1]-n[1])<.05))||oldPts.some(o=>on(o,ws))};
+   while(dy<400&&touches(dy))dy++}
   mutate(()=>{const ns=new Set(),nw=new Set();
-    c.parts.forEach(o=>{const p=JSON.parse(JSON.stringify(o));p.id=uid(S.M);p.x=rd3(p.x+d);p.y=rd3(p.y+d);if(SYMS[p.t].pre)p.n=newName(SYMS[p.t].pre);S.M.parts.push(p);ns.add(p.id)});
-    c.wires.forEach(w=>{const q={pts:w.pts.map(z=>[rd3(z[0]+d),rd3(z[1]+d)]),net:''};S.M.wires.push(q);nw.add(q)});
+    c.parts.forEach(o=>{const p=JSON.parse(JSON.stringify(o));p.id=uid(S.M);p.x=rd3(p.x+dx);p.y=rd3(p.y+dy);if(SYMS[p.t].pre)p.n=newName(SYMS[p.t].pre);S.M.parts.push(p);ns.add(p.id)});
+    c.wires.forEach(w=>{const q={pts:w.pts.map(z=>[rd3(z[0]+dx),rd3(z[1]+dy)]),net:''};S.M.wires.push(q);nw.add(q)});
     S.sel=ns;S.selWs=nw;S.selW=null;S.selNet=null});
-  hint('Pasted '+c.parts.length+' part(s), '+c.wires.length+' wire(s)');needRun()}
+  hint('Pasted '+c.parts.length+' part(s), '+c.wires.length+' wire(s) - drag to move');
+  setTool('select');S.touched=false;fit();needRun()}
 function cutSel(){if(copySel())delSel()}
 const segHitBox=(a,b,x0,y0,x1,y1)=>{let t0=0,t1=1;const dx=b[0]-a[0],dy=b[1]-a[1];
   for(const[p,q]of[[-dx,a[0]-x0],[dx,x1-a[0]],[-dy,a[1]-y0],[dy,y1-a[1]]]){if(p===0){if(q<0)return false}else{const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r}else{if(r<t0)return false;if(r<t1)t1=r}}}return true};
@@ -1343,7 +1362,7 @@ function doDrag(gx,gy){const d=S.drag;let dx=gx-d.start[0],dy=gy-d.start[1];if(!
     else if(t.a){const na=[rd3(o[0][0]+dx),rd3(o[0][1]+dy)];t.w.pts=[na,...lr(na,o[n-1],t.a.ox!==0)]}
     else{const nb=[rd3(o[n-1][0]+dx),rd3(o[n-1][1]+dy)];t.w.pts=[o[0],...lr(o[0],nb,t.b.ox===0)]}});draw()}
 function endDrag(){const d=S.drag;S.drag=null;if(!d||!d.moved)return;S.hist.push(d.snap);S.fut=[];
-  S.M.wires.forEach(w=>{w.pts=normPts(w.pts)||[w.pts[0],w.pts[0]]});S.M.wires=S.M.wires.filter(w=>w.pts.length>1&&!(w.pts.length===2&&w.pts[0][0]===w.pts[1][0]&&w.pts[0][1]===w.pts[1][1]));afterEdit()}
+  S.M.wires.forEach(w=>{w.pts=normPts(w.pts)||[w.pts[0],w.pts[0]]});S.M.wires=S.M.wires.filter(w=>w.pts.length>1&&!(w.pts.length===2&&w.pts[0][0]===w.pts[1][0]&&w.pts[0][1]===w.pts[1][1]));afterEdit();if(d.ids.size>1){S.touched=false;fit()}}
 /* ---------- hit testing ---------- */
 function pinAt(wx,wy,tol){tol=tol||8;let best=null,bd=tol;S.M.parts.forEach(p=>partPins(p).forEach(q=>{const d=Math.hypot(q.x*U-wx,q.y*U-wy);if(d<bd){bd=d;best={p,q}}}));return best}
 function partAt(wx,wy){let best=null,ba=1e9;S.M.parts.forEach(p=>{const b=partBox(p),m=p.t==='GND'||p.t==='LBL'?1.2:.6;if(wx>=(b[0]-m)*U&&wx<=(b[2]+m)*U&&wy>=(b[1]-m)*U&&wy<=(b[3]+m)*U){const a=(b[2]-b[0]+2*m)*(b[3]-b[1]+2*m);if(a<ba){ba=a;best=p}}});return best}
@@ -1368,6 +1387,7 @@ svg.addEventListener('pointerdown',e=>{svg.focus();const[wx,wy]=toWorld(e),gx=Ma
   const pin=pinAt(wx,wy,7);
   if(S.tool==='wire'||pin){const q=pin&&pin.q;startWire(q?[q.x,q.y]:[gx,gy],q);return}
   const part=partAt(wx,wy);
+  if(!part&&!e.shiftKey&&!wireAt(wx,wy)&&inSelection(wx,wy)){startDrag(new Set(S.sel),[gx,gy]);return}
   if(part){if(e.shiftKey){S.sel.has(part.id)?S.sel.delete(part.id):S.sel.add(part.id)}else if(!S.sel.has(part.id)){S.sel=new Set([part.id]);S.selWs=new Set()}
     S.selW=null;S.selNet=null;startDrag(new Set(S.sel),[gx,gy]);draw();inspect();return}
   const w=wireAt(wx,wy);
@@ -1400,7 +1420,7 @@ addEventListener('keydown',e=>{const t=e.target,typing=/INPUT|TEXTAREA|SELECT/.t
   if(typing)return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
   if(c&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(c&&k==='y'){e.preventDefault();redo()}else if(c&&k==='d'){e.preventDefault();dupSel()}else if(c&&k==='c'){e.preventDefault();copySel()}else if(c&&k==='x'){e.preventDefault();cutSel()}else if(c&&k==='v'){e.preventDefault();pasteClip()}
   else if(k==='delete'||k==='backspace'){e.preventDefault();delSel()}else if(k==='r'&&!c)rotSel(e.shiftKey?-45:45);else if(k==='m')mirSel();else if(k==='w')setTool('wire');else if(k==='f'){S.touched=false;fit()}
-  else if(k==='a'&&c){e.preventDefault();S.sel=new Set(S.M.parts.map(p=>p.id));draw();inspect()}});
+  else if(k==='a'&&c){e.preventDefault();selAll()}});
 function undo(){if(!S.hist.length)return;S.fut.push(JSON.stringify(S.M));S.M=JSON.parse(S.hist.pop());S.sel.clear();S.selW=null;afterEdit()}
 function redo(){if(!S.fut.length)return;S.hist.push(JSON.stringify(S.M));S.M=JSON.parse(S.fut.pop());S.sel.clear();S.selW=null;afterEdit()}
 const updUndo=()=>{$('#bUndo').disabled=!S.hist.length;$('#bRedo').disabled=!S.fut.length;const a=$('#tUndo'),b=$('#tRedo');if(a)a.disabled=!S.hist.length;if(b)b.disabled=!S.fut.length};
@@ -2061,7 +2081,7 @@ $('#bSvg').onclick=()=>{if(!exReady())return;const s=svgString();if(s)dl(fname()
 $('#bPng').onclick=()=>{if(!exReady())return;const s=svgString();if(!s)return;const m=/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(s),k=Math.min(2,8000/Math.max(+m[1],+m[2])),w=Math.round(+m[1]*k),h=Math.round(+m[2]*k),img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);c.toBlob(bl=>dl(fname()+'.png',bl))};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
 /* ---------- chrome ---------- */
-$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tUndo').onclick=undo;$('#tRedo').onclick=redo;$('#tCopy').onclick=copySel;$('#tPaste').onclick=pasteClip;$('#tAll').onclick=selAll;$('#tRot').onclick=e=>rotSel(e&&e.shiftKey?-45:45);$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#tUndo').onclick=undo;$('#tRedo').onclick=redo;$('#tCopy').onclick=copyPaste;$('#tPaste').onclick=pasteClip;$('#tAll').onclick=selAll;$('#tRot').onclick=e=>rotSel(e&&e.shiftKey?-45:45);$('#tMir').onclick=mirSel;$('#tDel').onclick=delSel;
 $('#tFit').onclick=()=>{S.touched=false;fit()};$('#tZi').onclick=()=>zoom(.8);$('#tZo').onclick=()=>zoom(1.25);
 document.querySelectorAll('.tools [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 if($('#bTheme'))$('#bTheme').onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.dataset.theme=d?'light':'dark'};
