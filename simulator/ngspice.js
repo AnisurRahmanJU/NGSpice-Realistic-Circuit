@@ -1282,7 +1282,7 @@ function groupBox(parts,wires){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(a,b,
 function inSelection(wx,wy){const ws=selWires();if(S.sel.size+ws.length<2)return false;const b=groupBox(S.M.parts.filter(p=>S.sel.has(p.id)),ws);
   return !!b&&wx>=b[0]*U&&wx<=b[2]*U&&wy>=b[1]*U&&wy<=b[3]*U}
 /* toolbar "Copy and Paste" */
-function copyPaste(){if(!S.sel.size&&!selWires().length){toast('Please select a component then click copy and paste button.');return}
+function copyPaste(){if(!S.sel.size&&!selWires().length){toast('Please select a component then click copy and paste.');return}
   if(copySel())pasteClip()}
 function pasteClip(){const c=S.clip;if(!c||(!c.parts.length&&!c.wires.length)){hint('Nothing copied yet (select parts / wires, then Ctrl+C)');return}
   /* paste 1 unit right and 4 down, so the copy sits close under the original like a parallel branch. It moves further down only while a pin or
