@@ -902,14 +902,14 @@ html body .work .canvas-wrap>.tools #flowMenu>#tEl{min-width:0;min-height:36px}
 html body .work .canvas-wrap>.tools>#tElSpd{width:auto;min-height:36px;padding:2px}
 html body .work .canvas-wrap>.tools :is(.mlist,#flowList){zoom:calc(1 / var(--tz,1))}
 @media(max-width:700px){
- /* phones: line 1 = File ... Fit (with Select), line 2 = Electron ... Example */
- html body .work .canvas-wrap>.tools{flex-wrap:wrap;gap:3px 1px;padding:3px}
- html body .work .canvas-wrap>.tools::after{content:"";order:1;flex:0 0 100%;height:1px;background:var(--line)}
+ /* phones: 16 tabs as 8 on top and 8 below, all the same size */
+ html body .work .canvas-wrap>.tools{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:46px;gap:2px;padding:2px;align-items:stretch}
  html body .work .canvas-wrap>.tools>i.sep{display:none}
- html body .work .canvas-wrap>.tools>*:not(i.sep):not([hidden]){flex:1 1 0;min-width:0}
- html body .work .canvas-wrap>.tools>#tFit~*{order:2}
- html body .work .canvas-wrap>.tools>button,html body .work .canvas-wrap>.tools>div>button{padding-left:0;padding-right:0;min-height:38px}
- html body .work .canvas-wrap>.tools>button span,html body .work .canvas-wrap>.tools>div>button span{font-size:9px;letter-spacing:0}
+ html body .work .canvas-wrap>.tools>*:not(i.sep):not([hidden]){min-width:0;width:100%;height:100%;margin:0;box-sizing:border-box}
+ html body .work .canvas-wrap>.tools>div>button,html body .work .canvas-wrap>.tools #flowMenu>#tEl{width:100%;height:100%;min-height:0}
+ html body .work .canvas-wrap>.tools>button,html body .work .canvas-wrap>.tools>div>button{min-width:0;padding:2px 0;border:1px solid var(--line);border-radius:8px;justify-content:center;align-items:center;overflow:hidden}
+ html body .work .canvas-wrap>.tools>button span,html body .work .canvas-wrap>.tools>div>button span,html body .work .canvas-wrap>.tools>div>button b{font-size:clamp(6.8px,2.05vw,10px);letter-spacing:0;white-space:nowrap}
+ html body .work .canvas-wrap>.tools>#tElSpd{min-height:0;padding:0;border-radius:8px;font-size:clamp(6.8px,2.05vw,10px);text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none}
 }
 </style>
 <script>
