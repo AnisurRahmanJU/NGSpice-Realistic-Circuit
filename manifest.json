@@ -1,0 +1,23 @@
+{
+  "name": "NGSpice Realistic Circuit Simulator",
+  "short_name": "NGSpice",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#122235",
+  "theme_color": "#122235",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
