@@ -1,3 +1,21 @@
+/* ===== Same app icon as the home page, on every page that loads site.js ===== */
+(function(src){
+  function add(selector,tag,attrs){
+    if(document.head.querySelector(selector))return;
+    var el=document.createElement(tag);
+    for(var k in attrs)el.setAttribute(k,attrs[k]);
+    document.head.appendChild(el);
+  }
+  /* paths are taken from where site.js is, so sub-folders like /simulator work too */
+  /* "?v=2" makes the browser fetch the icon again; old icon tags are replaced */
+  var icon=new URL("icon.png?v=2",src).href;
+  [].forEach.call(document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]'),function(el){el.parentNode.removeChild(el)});
+  add('link[rel~="icon"]',"link",{rel:"icon",type:"image/png",sizes:"512x512",href:icon});
+  add('link[rel="apple-touch-icon"]',"link",{rel:"apple-touch-icon",href:icon});
+  add('link[rel="manifest"]',"link",{rel:"manifest",href:new URL("manifest.json",src).href});
+  add('meta[name="theme-color"]',"meta",{name:"theme-color",content:"#122235"});
+})(document.currentScript.src);
+
 (function(){
 var page=document.body.getAttribute("data-page")||""; 
 /* data-root: path back to the site root for pages in a sub-folder (the simulator uses data-root="../") */
