@@ -2,7 +2,7 @@
 
 <div align="center">
   <a href="#">
-    <img src="logo.png" alt="NGSpice Realistic Circuit Simulator" width="200"> 
+    <img src="logo.png" alt="NGSpice Realistic Circuit Simulator" width="200">
   </a>
 </div>
 
