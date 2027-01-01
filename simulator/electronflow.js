@@ -267,7 +267,7 @@
   }
 
   function partPinCurrents(st) {
-    var C = RS.C, M = S.M, X = (isAm555() || isAstable555()) && !hasRwire() ? idealNets() : geom.X, res = new Map(), byName = new Map();
+    var C = RS.C, M = S.M, X = (st.anim || isAm555() || isAstable555()) && !hasRwire() ? idealNets() : geom.X, res = new Map(), byName = new Map();
     C.devs.forEach(function (d) { byName.set(String(d.nm).toLowerCase(), d); });
 
     /* swept source value for DC sweeps of current sources */
@@ -606,7 +606,7 @@
       if (flowCache.res !== RS) { flowCache.res = RS; flowCache.key = ""; }
 
       var st = currentState();
-      if (st.key !== flowCache.key) { flowCache.key = st.key; if (window.SWSTATE) window.SWSTATE.apply(st.mode, st.idx); solveFlows(st); }
+      if (st.key !== flowCache.key) { flowCache.key = st.key; if (window.SWSTATE) window.SWSTATE.apply(st.mode, st.idx); st.anim = true; solveFlows(st); }
       step(dt);
     } catch (err) {
       if (!frame.warned) { frame.warned = true; console.warn("electronflow:", err); }
